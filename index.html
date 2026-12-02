@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd23f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Baby Power-Up">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Baby Power-Up!</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<script>
+/* ───────────── INSTELLING ─────────────
+   Adres van je Cloudflare Worker (zonder / aan het eind), na `wrangler deploy`.
+   Leeg laten = de lijst blijft alleen op dit toestel staan. */
+const API_URL = "https://baby.a-khodaie1.workers.dev";
+</script>
+<style>
+:root{
+  --ink:#1a1a3a; --sun:#ffd23f; --sky:#4cc9f0; --pink:#ff8fab; --mint:#7bdcb5;
+  --coral:#ff7f6e; --violet:#b794f6; --paper:#fffaf0; --white:#fff;
+  --shadow:4px 4px 0 var(--ink);
+  --font-head:'Bangers', Impact, 'Arial Black', sans-serif;
+  --font-body:'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{
+  margin:0; font-family:var(--font-body); font-weight:600; color:var(--ink);
+  background:
+    radial-gradient(circle, rgba(26,26,58,.07) 1.5px, transparent 2px) 0 0/16px 16px,
+    var(--paper);
+  padding-bottom:calc(92px + env(safe-area-inset-bottom));
+  min-height:100vh;
+}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+
+/* ============ HERO ============ */
+.hero{
+  position:relative; overflow:hidden; padding:10px 14px 12px;
+  border-bottom:5px solid var(--ink);
+  background:radial-gradient(circle at 50% 35%, #fff9c4 0, #ffe066 45%, #ffc107 100%);
+}
+.rays{
+  position:absolute; left:50%; top:30%; width:260vmax; height:260vmax; margin:-130vmax 0 0 -130vmax;
+  background:repeating-conic-gradient(from 0deg, rgba(255,255,255,.55) 0 5deg, transparent 5deg 12deg);
+  animation:spin 90s linear infinite; pointer-events:none;
+  -webkit-mask-image:radial-gradient(circle, transparent 0, #000 12%); mask-image:radial-gradient(circle, transparent 0, #000 12%);
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hero > *:not(.rays){position:relative}
+.sync-pill{
+  position:absolute!important; right:10px; top:10px; z-index:3;
+  border:3px solid var(--ink); background:#fff; border-radius:999px; padding:3px 10px; font-size:12px; font-weight:800;
+  box-shadow:2px 2px 0 var(--ink);
+}
+.sync-pill.ok{background:#c9f7e1}.sync-pill.err{background:#ffd0cc}.sync-pill.busy{background:#d8f3ff}
+.hero-inner{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px}
+.mascot{width:76px;height:76px;flex:none;filter:drop-shadow(3px 3px 0 rgba(26,26,58,.35))}
+.mascot .aura{transform-origin:60px 60px;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.08) rotate(6deg)}}
+h1{
+  margin:0; font-family:var(--font-head); font-weight:400; letter-spacing:2px; line-height:.95;
+  font-size:clamp(34px,9.5vw,58px); color:#fff; transform:rotate(-3deg) skew(-6deg);
+  -webkit-text-stroke:2.5px var(--ink); paint-order:stroke fill; text-shadow:4px 4px 0 var(--ink);
+}
+h1 span{display:block;color:var(--coral)}
+.countdown{
+  display:inline-block; margin-top:8px; background:var(--ink); color:#fff; border-radius:8px;
+  padding:2px 10px; font-size:13px; font-weight:800; transform:skew(-6deg);
+}
+.countdown:empty{display:none}
+
+.meter-wrap{max-width:520px;margin:8px auto 0}
+.meter-label{display:flex;justify-content:space-between;font-family:var(--font-head);letter-spacing:1.5px;font-size:18px}
+.meter{
+  position:relative; height:30px; border:4px solid var(--ink); background:#fff; border-radius:8px;
+  transform:skew(-10deg); overflow:hidden; box-shadow:var(--shadow);
+}
+.meter-fill{
+  height:100%; width:0; transition:width .8s cubic-bezier(.2,.9,.3,1.2);
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.35) 0 8px, transparent 8px 16px),
+    linear-gradient(90deg, var(--sky), var(--mint), var(--sun), var(--coral));
+  background-size:32px 32px, 100% 100%; animation:stripes 1.2s linear infinite;
+}
+@keyframes stripes{to{background-position:32px 0, 0 0}}
+.meter-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:1px;transform:skew(10deg);font-family:var(--font-head);font-size:22px;
+  -webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;color:#fff;letter-spacing:1px}
+.meter-sub{text-align:right;font-size:12px;font-weight:800;margin-top:4px}
+
+.orbs{display:flex;flex-wrap:nowrap;justify-content:center;gap:2px;margin-top:8px}
+.orb{
+  --c:#ccc; --p:0; background:none;border:0;padding:0;flex:1 1 0;max-width:62px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;
+}
+.orb .ball{
+  position:relative; width:40px;height:40px;border-radius:50%;border:3px solid var(--ink);
+  display:grid;place-items:center;font-size:18px;
+  background:radial-gradient(circle at 32% 28%, #fff 0 10%, var(--c) 42%, color-mix(in srgb, var(--c) 65%, #000) 100%);
+  filter:grayscale(.85) brightness(.95); opacity:.6; transition:all .4s;
+}
+.orb .ring{
+  position:absolute; inset:-8px; border-radius:50%; pointer-events:none;
+  background:conic-gradient(var(--ink) calc(var(--p) * 1%), rgba(26,26,58,.18) 0);
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+          mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+}
+.orb.lit .ball{filter:none;opacity:1;box-shadow:0 0 0 3px #fff, 0 0 20px 6px var(--c);animation:bob 2.2s ease-in-out infinite}
+.orb.lit .ring{background:conic-gradient(var(--ink) 100%, transparent 0)}
+.orb.sel .ball{outline:4px solid var(--ink);outline-offset:3px}
+.orb .lbl{font-size:9.5px;font-weight:800;line-height:1.05;text-align:center;background:rgba(255,255,255,.75);border-radius:6px;padding:1px 4px}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.orb.pop .ball{animation:pop .7s ease-out}
+@keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.5) rotate(10deg)}100%{transform:scale(1)}}
+
+/* ============ MAIN ============ */
+main{max-width:760px;margin:0 auto;padding:16px 14px}
+.quick{display:flex;gap:8px;margin-bottom:12px}
+.quick input{flex:1;min-width:0}
+input,select,textarea{
+  border:3px solid var(--ink);border-radius:12px;background:#fff;padding:10px 12px;width:100%;font-weight:700;
+}
+.quick select{width:auto;max-width:130px}
+input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 4px var(--sky)}
+.btn{
+  border:3px solid var(--ink);background:#fff;border-radius:12px;padding:9px 14px;font-weight:800;box-shadow:3px 3px 0 var(--ink);
+  transition:transform .08s, box-shadow .08s;
+}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+.btn.pow{background:var(--sun)}
+.btn.danger{background:#ffd0cc}
+.filebtn{display:inline-block}
+
+.searchrow{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.searchrow input{flex:1;min-width:150px}
+.segs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+.segs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+.seg{
+  flex:1 0 auto;border:3px solid var(--ink);background:#fff;border-radius:10px;padding:6px 9px;font-weight:800;font-size:13px;
+  transform:skew(-8deg);
+}
+.seg b{background:var(--ink);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-left:3px}
+.seg.on{background:var(--sky);box-shadow:3px 3px 0 var(--ink)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
+.chip2{
+  flex:none;border:3px solid var(--ink);background:#fff;border-radius:999px;padding:5px 12px;font-weight:800;font-size:13.5px;white-space:nowrap;
+}
+.chip2.on{background:var(--pink);box-shadow:2px 2px 0 var(--ink)}
+#mustToggle.on{background:var(--coral)}
+
+.summary{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 12px}
+.summary span{background:var(--ink);color:#fff;border-radius:8px;padding:3px 10px;font-size:13px;font-weight:800}
+
+.group{margin-bottom:20px}
+.group h2{
+  display:flex;align-items:center;gap:8px;margin:0 0 8px;font-family:var(--font-head);font-weight:400;letter-spacing:1.5px;font-size:24px;
+}
+.group h2 .gem{
+  width:30px;height:30px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-size:15px;
+  background:radial-gradient(circle at 32% 28%, #fff 0 10%, var(--c) 45%, color-mix(in srgb, var(--c) 65%, #000));
+}
+.group h2 small{font-family:var(--font-body);font-size:13px;font-weight:800;opacity:.65;letter-spacing:0}
+
+.item{
+  display:flex;align-items:stretch;gap:0;margin-bottom:8px;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;
+}
+.item .chk{
+  width:54px;flex:none;border:0;border-right:3px solid var(--ink);background:#f4f1e6;font-size:22px;display:grid;place-items:center;
+}
+.item.st-binnen .chk{background:var(--mint)}
+.item.st-wens .chk{background:#e9defc}
+.item .body{flex:1;min-width:0;padding:9px 12px;cursor:pointer}
+.item .name{font-weight:800;font-size:16px;line-height:1.2}
+.item.st-binnen .name{text-decoration:line-through;opacity:.55}
+.item .qty{font-family:var(--font-head);letter-spacing:1px;color:var(--coral);font-size:18px;margin-left:4px}
+.item .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;font-size:13px}
+.item .note{font-size:13px;opacity:.75;margin-top:3px;font-weight:600}
+.badge{border:2px solid var(--ink);border-radius:6px;padding:0 6px;font-size:11px;font-weight:800;text-transform:uppercase}
+.badge.must{background:var(--coral)}.badge.handig{background:var(--sky)}.badge.luxe{background:var(--violet)}
+.price{font-weight:800}
+.item a{color:inherit;font-weight:800}
+.empty{text-align:center;padding:30px 10px;font-weight:800;opacity:.7}
+
+/* ============ TIPS ============ */
+.tip{
+  position:relative;background:#fff;border:3px solid var(--ink);border-radius:18px;padding:12px 14px 12px;margin:0 0 16px 14px;box-shadow:var(--shadow);cursor:pointer;
+}
+.tip::before{ /* spraakwolk-staartje */
+  content:"";position:absolute;left:-17px;top:20px;width:0;height:0;border:10px solid transparent;border-right:14px solid var(--ink);
+}
+.tip::after{
+  content:"";position:absolute;left:-11px;top:22px;width:0;height:0;border:8px solid transparent;border-right:11px solid #fff;
+}
+.tip h4{margin:0 0 4px;font-size:16.5px;display:flex;gap:8px;align-items:center}
+.tip h4 .em{font-size:20px}
+.tip p{margin:0;font-size:14.5px;line-height:1.4;font-weight:600}
+.tip .foot2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.tip .bron{font-size:12px;font-weight:800;opacity:.6}
+.tip .bron.mine{opacity:1;background:var(--sun);border:2px solid var(--ink);border-radius:6px;padding:0 6px}
+.tip .btn{padding:4px 10px;font-size:13px}
+.tip.have{background:#f3fff9}.tip.have::after{border-right-color:#f3fff9}
+
+/* ============ CARDS (instellingen) ============ */
+.card{background:#fff;border:3px solid var(--ink);border-radius:16px;box-shadow:var(--shadow);padding:14px;margin-bottom:16px}
+.card h3{margin:0 0 10px;font-family:var(--font-head);font-weight:400;letter-spacing:1.5px;font-size:22px}
+.card label{display:block;font-weight:800;font-size:14px;margin-bottom:10px}
+.card label input{margin-top:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.hint{font-size:13px;opacity:.75;margin:6px 0 10px}
+.foot{text-align:center;font-size:12px;opacity:.5;font-weight:800}
+
+/* ============ NAV / FAB ============ */
+.bottom{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:#fff;border-top:4px solid var(--ink);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.tabbtn{flex:1;border:0;background:none;padding:8px 0 6px;font-size:22px;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.1}
+.tabbtn span{font-size:11px;font-weight:800}
+.tabbtn.on{background:var(--sun);box-shadow:inset 0 4px 0 var(--ink)}
+.fab{
+  position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;width:62px;height:62px;border-radius:50%;
+  border:4px solid var(--ink);background:var(--coral);font-family:var(--font-head);font-size:38px;line-height:1;color:#fff;
+  -webkit-text-stroke:1.5px var(--ink);box-shadow:4px 4px 0 var(--ink);
+}
+.fab:active{transform:translate(4px,4px);box-shadow:none}
+.fab[hidden]{display:none}
+
+/* ============ DIALOG ============ */
+dialog{
+  border:4px solid var(--ink);border-radius:20px;padding:0;width:min(520px,94vw);max-height:92vh;overflow:auto;
+  box-shadow:8px 8px 0 var(--ink);background:var(--paper);color:var(--ink);
+}
+dialog::backdrop{background:rgba(26,26,58,.55)}
+dialog form{padding:16px}
+dialog h3{margin:0 0 12px;font-family:var(--font-head);font-weight:400;font-size:28px;letter-spacing:1.5px}
+dialog label.f{display:block;font-weight:800;font-size:14px;margin-bottom:10px}
+dialog label.f > input,dialog label.f > select,dialog label.f > textarea{margin-top:4px}
+dialog textarea{min-height:76px;resize:vertical}
+.pick{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.pick label{margin:0}
+.pick input{position:absolute;opacity:0;pointer-events:none;width:0;height:0}
+.pick span{display:inline-block;border:3px solid var(--ink);background:#fff;border-radius:10px;padding:6px 12px;font-weight:800;font-size:14px;cursor:pointer}
+.pick input:checked + span{background:var(--sun);box-shadow:2px 2px 0 var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.actions .left{margin-right:auto}
+.actions .btn{padding:8px 12px}
+
+/* ============ TOAST / CELEBRATE ============ */
+.toast{
+  position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;pointer-events:none;
+  z-index:60;background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;font-weight:800;max-width:90vw;text-align:center;transition:all .3s;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.celebrate{
+  position:fixed;inset:0;z-index:80;display:none;place-items:center;background:radial-gradient(circle, #fff6a8, #ffc107);
+  overflow:hidden;text-align:center;padding:20px;
+}
+.celebrate.on{display:grid;animation:flash .6s ease-out}
+@keyframes flash{0%{filter:brightness(3)}100%{filter:none}}
+.celebrate h2{
+  margin:0;font-family:var(--font-head);font-weight:400;font-size:clamp(48px,16vw,110px);letter-spacing:3px;color:#fff;line-height:.95;
+  -webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:6px 6px 0 var(--ink);transform:rotate(-4deg) skew(-6deg);
+}
+.celebrate p{font-weight:800;font-size:18px;max-width:420px;margin:14px auto}
+.fly{position:absolute;bottom:-70px;width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-size:24px;
+  background:radial-gradient(circle at 32% 28%, #fff 0 10%, var(--c) 45%, color-mix(in srgb, var(--c) 65%, #000));
+  box-shadow:0 0 22px 6px var(--c);animation:fly 3.2s ease-in infinite}
+@keyframes fly{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(-120vh) rotate(360deg)}}
+
+@media (min-width:700px){
+  .orb{width:76px}.orb .ball{width:58px;height:58px;font-size:26px}
+  .fab{right:calc(50% - 360px)}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+
+/* ============ SITUATIES ============ */
+.hint{font-size:13px;opacity:.75;margin:6px 0 12px}
+.sitgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sitcard{
+  display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;background:#fff;
+  border:3px solid var(--ink);border-radius:16px;box-shadow:var(--shadow);min-height:112px;
+}
+.sitcard:active{transform:translate(4px,4px);box-shadow:none}
+.sitcard .em{font-size:30px;line-height:1}
+.sitcard b{font-size:15.5px;line-height:1.15}
+.sitcard small{font-size:12.5px;font-weight:800;opacity:.75}
+.sitcard small em{font-style:normal;color:#c2410c}
+.sitcard.add{background:var(--sun);justify-content:center;align-items:center;text-align:center}
+.sitcard.add .em{font-family:var(--font-head)}
+.back{margin-bottom:10px;padding:6px 12px;font-size:14px}
+.sithead{margin:4px 0 8px;font-family:var(--font-head);font-weight:400;letter-spacing:1.5px;font-size:32px;display:flex;gap:8px;align-items:center}
+.sitbar{position:relative;height:26px;border:3px solid var(--ink);border-radius:8px;background:#fff;overflow:hidden;margin-bottom:10px;box-shadow:3px 3px 0 var(--ink)}
+.sitbar div{height:100%;background:linear-gradient(90deg,var(--sky),var(--mint));transition:width .4s}
+.sitbar span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:800}
+.sitactions{margin-bottom:12px}
+.sitactions .btn{padding:6px 12px;font-size:14px}
+.badge.missing{background:#ffe08a}
+.sits{font-size:13px;letter-spacing:1px}
+.pklist{max-height:52vh;overflow:auto;border:3px solid var(--ink);border-radius:12px;background:#fff;padding:4px 10px;margin-bottom:12px}
+.pkh{margin:10px 0 2px;font-family:var(--font-head);font-weight:400;letter-spacing:1.2px;font-size:19px}
+.pk{display:flex;align-items:center;gap:10px;padding:6px 0;font-weight:700;font-size:15px;cursor:pointer}
+.pk input{width:22px;height:22px;accent-color:var(--ink);flex:none;margin:0;padding:0;box-shadow:none}
+@media (min-width:700px){.sitgrid{grid-template-columns:repeat(3,1fr)}}
+
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="rays"></div>
+  <button id="syncPill" class="sync-pill" data-act="syncnow" title="Synchroniseren">☁️ …</button>
+
+  <div class="hero-inner">
+    <svg class="mascot" viewBox="0 0 120 120" aria-hidden="true">
+      <g class="aura">
+        <path d="M60 4 L72 30 L96 14 L90 42 L116 46 L96 64 L112 90 L84 84 L80 112 L60 94 L40 112 L36 84 L8 90 L24 64 L4 46 L30 42 L24 14 L48 30 Z"
+              fill="#fff6a8" stroke="#ffb703" stroke-width="3" stroke-linejoin="round"/>
+      </g>
+      <circle cx="60" cy="68" r="32" fill="#ffd9b8" stroke="#1a1a3a" stroke-width="4"/>
+      <path d="M58 37 q-12 -12 0 -19 q11 4 3 13" fill="none" stroke="#1a1a3a" stroke-width="4" stroke-linecap="round"/>
+      <path d="M39 58 l14 5 M81 58 l-14 5" stroke="#1a1a3a" stroke-width="4" stroke-linecap="round"/>
+      <ellipse cx="48" cy="70" rx="5" ry="7" fill="#1a1a3a"/><ellipse cx="72" cy="70" rx="5" ry="7" fill="#1a1a3a"/>
+      <circle cx="49.5" cy="67" r="2" fill="#fff"/><circle cx="73.5" cy="67" r="2" fill="#fff"/>
+      <circle cx="38" cy="82" r="5" fill="#ff8fab" opacity=".75"/><circle cx="82" cy="82" r="5" fill="#ff8fab" opacity=".75"/>
+      <circle cx="60" cy="86" r="8" fill="#4cc9f0" stroke="#1a1a3a" stroke-width="3"/><circle cx="60" cy="86" r="3" fill="#fff"/>
+    </svg>
+
+    <div class="title-wrap">
+      <h1>Baby <span>Power-Up!</span></h1>
+      <div id="countdown" class="countdown"></div>
+    </div>
+  </div>
+
+  <div class="meter-wrap">
+    <div class="meter-label"><span>KRACHTMETER</span><span id="tier">…</span></div>
+    <div class="meter"><div id="meterFill" class="meter-fill"></div><div class="meter-pct"><b id="pct">0</b>%</div></div>
+    <div class="meter-sub">must-haves binnen</div>
+  </div>
+
+  <div id="orbs" class="orbs"></div>
+</header>
+
+<main>
+  <!-- ============ LIJST ============ -->
+  <section id="tab-lijst" class="tab">
+    <form id="quickAdd" class="quick" autocomplete="off">
+      <input id="quickName" type="text" placeholder="Snel toevoegen…" maxlength="120">
+      <select id="quickCat" aria-label="Categorie"></select>
+      <button class="btn pow" type="submit">＋</button>
+    </form>
+
+    <div class="searchrow">
+      <input id="search" type="search" placeholder="🔍 Zoeken…">
+      <button id="mustToggle" class="chip2" data-act="must">🔥 Alleen must-haves</button>
+    </div>
+    <div id="statusSeg" class="segs"></div>
+    <div id="catChips" class="chips"></div>
+
+    <div id="summary" class="summary"></div>
+    <div id="listBody"></div>
+  </section>
+
+  <!-- ============ SITUATIES ============ -->
+  <section id="tab-sits" class="tab" hidden>
+    <div id="sitBody"></div>
+  </section>
+
+  <!-- ============ TIPS ============ -->
+  <section id="tab-tips" class="tab" hidden>
+    <div class="segs two" id="tipKind"></div>
+    <div id="tipCats" class="chips"></div>
+    <div id="tipsBody"></div>
+  </section>
+
+  <!-- ============ INSTELLINGEN ============ -->
+  <section id="tab-instellingen" class="tab" hidden>
+    <div class="card">
+      <h3>📅 Uitgerekende datum</h3>
+      <input id="dueDate" type="date">
+    </div>
+
+    <div class="card">
+      <h3>☁️ Samen gebruiken</h3>
+      <p id="syncStatus" class="hint"></p>
+      <label>Deel deze link met je partner (één keer openen is genoeg)
+        <input id="shareLink" type="text" readonly>
+      </label>
+      <div class="row"><button class="btn pow" id="copyLink" type="button">Kopieer link</button></div>
+      <p class="hint">Tip: zet de app op je beginscherm via menu → Toevoegen aan startscherm (Android). Op iPhone: Delen → Zet op beginscherm.</p>
+    </div>
+
+    <div class="card">
+      <h3>💾 Data</h3>
+      <div class="row">
+        <button class="btn" id="exportBtn" type="button">⬇️ Exporteer JSON</button>
+        <label class="btn filebtn">⬆️ Importeer JSON<input id="importFile" type="file" accept="application/json" hidden></label>
+        <button class="btn danger" id="resetBtn" type="button">Alles wissen</button>
+      </div>
+      <p class="hint">Importeren voegt samen met wat er al staat (nieuwste wijziging wint).</p>
+    </div>
+
+    <p class="foot">Baby Power-Up! · v0.2</p>
+  </section>
+</main>
+
+<nav class="bottom">
+  <button class="tabbtn on" data-act="tab" data-v="lijst">📦<span>Lijst</span></button>
+  <button class="tabbtn" data-act="tab" data-v="sits">🎒<span>Situaties</span></button>
+  <button class="tabbtn" data-act="tab" data-v="tips">💡<span>Tips</span></button>
+  <button class="tabbtn" data-act="tab" data-v="instellingen">⚙️<span>Instellingen</span></button>
+</nav>
+
+<button id="fab" class="fab" data-act="add" aria-label="Toevoegen">＋</button>
+
+<dialog id="dlg"></dialog>
+<div id="toast" class="toast" role="status"></div>
+<div id="celebrate" class="celebrate" data-act="closeCel"></div>
+
+<script>
+/* ============================================================
+   Startdata: categorieën, uitzetlijst en tips (Nederlands)
+   ------------------------------------------------------------
+   LET OP — alleen BOVENAAN of ONDERAAN uitbreiden, nooit de
+   volgorde van bestaande items wijzigen: het id (s001, t001, …)
+   wordt uit de positie in de lijst afgeleid, en dat id gebruikt
+   de sync om items te herkennen.
+   Nieuwe items? Zet ze ONDERAAN de lijst.
+   ============================================================ */
+
+window.BABY_CATS = [
+  { id: 'slapen',     naam: 'Slapen',         emoji: '😴', kleur: '#8d99ff' },
+  { id: 'voeding',    naam: 'Voeding',        emoji: '🍼', kleur: '#ff9ecb' },
+  { id: 'verzorging', naam: 'Verzorging',     emoji: '🛁', kleur: '#4cc9f0' },
+  { id: 'kleding',    naam: 'Kleding',        emoji: '👕', kleur: '#ffd23f' },
+  { id: 'onderweg',   naam: 'Onderweg',       emoji: '🚗', kleur: '#7bdcb5' },
+  { id: 'kraamtijd',  naam: 'Kraamtijd',      emoji: '🏠', kleur: '#ff7f6e' },
+  { id: 'regelen',    naam: 'Regelzaken',     emoji: '📋', kleur: '#9be564' },
+  // Geen krachtbol: dit zijn "leuk om te hebben" (alles luxe), geen must-haves
+  { id: 'spelen',     naam: 'Spelen & extra', emoji: '🧸', kleur: '#b794f6', orb: false },
+];
+
+// Extra categorieën die alleen bij tips voorkomen
+window.BABY_EXTRA = [
+  { id: 'algemeen', naam: 'Algemeen',   emoji: '💡', kleur: '#999' },
+];
+
+/* [naam, categorie, prio (must|handig|luxe), aantal, notitie] */
+const ITEMS = [
+  // Slapen
+  ['Wieg, co-sleeper of ledikant', 'slapen', 'must', 1, 'Veel baby’s slapen de eerste weken of maanden bij de ouders op de kamer. Een opvouwbare wieg is handig onderweg, een ledikant gaat jaren mee.'],
+  ['Matras (stevig, passend)', 'slapen', 'must', 1, ''],
+  ['Hoeslakens', 'slapen', 'must', 3, ''],
+  ['Baby-slaapzak', 'slapen', 'must', 2, ''],
+  ['Wiegdekentje / laken', 'slapen', 'handig', 2, ''],
+  ['Nachtlampje', 'slapen', 'handig', 1, 'Fijn voor nachtvoedingen zonder fel licht.'],
+  ['Babyfoon', 'slapen', 'luxe', 1, 'Kan meestal wachten tot de baby op een eigen kamer slaapt.'],
+
+  // Voeding
+  ['Spuugdoekjes / slabbetjes', 'voeding', 'must', 6, ''],
+  ['Flesjes + spenen', 'voeding', 'handig', 3, 'Ook handig bij borstvoeding, bijvoorbeeld als iemand anders een voeding wil geven.'],
+  ['Flessenborstel', 'voeding', 'handig', 1, ''],
+  ['Voedingskussen', 'voeding', 'handig', 1, ''],
+  ['Zoogkompressen & tepelcrème', 'voeding', 'handig', 1, 'Alleen relevant bij borstvoeding.'],
+  ['Borstkolf (huren kan!)', 'voeding', 'luxe', 1, 'Overweeg eerst te huren: borstvoeding loopt niet altijd zoals gepland.'],
+  ['Kinderstoel, bestek & beker', 'voeding', 'luxe', 1, 'Kan wachten tot de baby gaat bijvoeden.'],
+
+  // Verzorging
+  ['Luiers maat 1 (pasgeboren)', 'verzorging', 'must', 2, 'Aantal = pakken. Niet te veel in één keer: baby’s groeien snel uit een maat.'],
+  ['Billendoekjes of watten', 'verzorging', 'must', 1, ''],
+  ['Commode of aankleedkussen', 'verzorging', 'must', 1, 'Komt er kraamzorg? Check de hoogte (Arbo-eisen voor de kraamverzorgende).'],
+  ['Babybad of badzitje', 'verzorging', 'must', 1, ''],
+  ['Badthermometer', 'verzorging', 'handig', 1, ''],
+  ['Digitale thermometer', 'verzorging', 'must', 1, ''],
+  ['Hydrofiele doeken', 'verzorging', 'must', 8, 'Ervaring: 6–12 is genoeg. Eén ouder kocht er 30 en gebruikte er 5.'],
+  ['Washandjes', 'verzorging', 'must', 6, ''],
+  ['Handdoek met capuchon', 'verzorging', 'handig', 2, ''],
+  ['Milde babyzeep / badolie', 'verzorging', 'must', 1, ''],
+  ['Billenzalf', 'verzorging', 'handig', 1, ''],
+  ['Nagelschaartje of vijltje voor baby’s', 'verzorging', 'must', 1, ''],
+  ['Fopspeen', 'verzorging', 'handig', 2, ''],
+  ['Luieremmer', 'verzorging', 'luxe', 1, 'Je kunt best zonder dure luieremmer.'],
+
+  // Kleding
+  ['Rompertjes met overslag (maat 50/56)', 'kleding', 'must', 6, 'Gaan niet over het hoofd: fijn in het begin.'],
+  ['Pakjes / pyjama’s (maat 56)', 'kleding', 'must', 6, 'Sommige baby’s passen niet eens in maat 50.'],
+  ['Mutsjes', 'kleding', 'must', 2, ''],
+  ['Broekjes', 'kleding', 'handig', 3, ''],
+  ['Truitjes / vestjes', 'kleding', 'handig', 3, ''],
+  ['Sokjes', 'kleding', 'handig', 4, ''],
+  ['Reserve in maat 62', 'kleding', 'handig', 3, 'Niet alles in één maat kopen.'],
+  ['Eerste outfit voor naar huis', 'kleding', 'handig', 1, ''],
+  ['Jasje / pakje voor buiten', 'kleding', 'handig', 1, 'Afhankelijk van het seizoen.'],
+
+  // Onderweg
+  ['Autostoeltje (i-Size)', 'onderweg', 'must', 1, 'Check of hij past in jullie auto (Isofix of gordel).'],
+  ['Kinderwagen', 'onderweg', 'must', 1, 'Grote items kunnen lange levertijden hebben: vroeg uitzoeken.'],
+  ['Draagzak of draagdoek', 'onderweg', 'handig', 1, ''],
+  ['Luiertas', 'onderweg', 'handig', 1, ''],
+  ['Regenhoes & voetenzak', 'onderweg', 'handig', 1, ''],
+
+  // Kraamtijd
+  ['Kraampakket', 'kraamtijd', 'must', 1, 'Via je zorgverzekeraar; uiterlijk 6 weken voor de uitgerekende datum in huis.'],
+  ['Kraamzorg geregeld', 'regelen', 'must', 1, 'Liefst vóór week 8 aanvragen: de capaciteit is in veel regio’s beperkt.'],
+  ['Bedverhogers voor het kraambed', 'kraamtijd', 'must', 1, 'Vraag je kraamzorg wat zij nodig hebben.'],
+  ['Ziekenhuistas / bevaltas ingepakt', 'kraamtijd', 'must', 1, ''],
+  ['Vriezer vullen met maaltijden', 'kraamtijd', 'handig', 1, ''],
+  ['Bedzeil (matrasbescherming)', 'kraamtijd', 'handig', 1, 'Vooral bij een thuisbevalling.'],
+  ['Desinfecterende zeep met pompje', 'kraamtijd', 'handig', 1, 'Vooral bij een thuisbevalling.'],
+
+  // Spelen & extra
+  ['Eerste knuffel', 'spelen', 'luxe', 1, 'Eén is genoeg: extra kopen als blijkt dat het de favoriet is.'],
+  ['Speelkleed / babygym', 'spelen', 'luxe', 1, ''],
+  ['Wipstoeltje', 'spelen', 'luxe', 1, ''],
+  ['Muziekdoosje of mobiel', 'spelen', 'luxe', 1, ''],
+  ['Fotoboek / geboorteboek', 'spelen', 'luxe', 1, ''],
+
+  // Regelzaken (nieuw: onderaan toegevoegd zodat de id's van bovenstaande items stabiel blijven)
+  ['Zorgverzekering aangepast / kind verzekeren', 'regelen', 'must', 1, 'Check bij je zorgverzekeraar hoe en wanneer je de baby aanmeldt.'],
+  ['Zwangerschaps- / geboorteverlof geregeld', 'regelen', 'must', 1, ''],
+  ['Kind erkennen (indien van toepassing)', 'regelen', 'must', 1, ''],
+  ['Geboorteaangifte', 'regelen', 'must', 1, 'Check de termijn bij je gemeente.'],
+  ['Kinderopvang geregeld', 'regelen', 'handig', 1, 'Begin op tijd met oriënteren.'],
+
+  // Voor onderweg / logeren (toegevoegd met de situaties)
+  ['Reisbedje / campingbedje', 'slapen', 'handig', 1, 'Voor logeren. Of kijk of opa & oma zelf een bedje kunnen regelen.'],
+  ['Opvouwbaar verschoonmatje', 'verzorging', 'handig', 1, ''],
+  ['Reservekleding voor onderweg', 'kleding', 'handig', 2, 'Een extra setje voor als er iets misgaat.'],
+  ['Zakjes voor vuile luiers & kleding', 'verzorging', 'handig', 1, ''],
+  ['Doseerbakje voor flesvoeding', 'voeding', 'handig', 1, 'Alles voor één dag in één bakje. Alleen bij flesvoeding.'],
+  ['Reservefles + thermosfles', 'voeding', 'handig', 1, 'Alleen bij flesvoeding.'],
+];
+
+/* Situaties: welke items horen erbij? (op itemnaam) */
+const L = 'Luiers maat 1 (pasgeboren)', DOEK = 'Billendoekjes of watten', SPUUG = 'Spuugdoekjes / slabbetjes';
+const BASIS_UIT = [L, DOEK, SPUUG, 'Fopspeen', 'Flesjes + spenen', 'Luiertas', 'Reservekleding voor onderweg',
+  'Opvouwbaar verschoonmatje', 'Zakjes voor vuile luiers & kleding', 'Mutsjes', 'Jasje / pakje voor buiten'];
+const SIT_ITEMS = {
+  bezoek: [...BASIS_UIT, 'Hydrofiele doeken', 'Autostoeltje (i-Size)', 'Kinderwagen', 'Draagzak of draagdoek', 'Regenhoes & voetenzak', 'Eerste knuffel'],
+  logeren: [...BASIS_UIT, 'Hydrofiele doeken', 'Autostoeltje (i-Size)', 'Kinderwagen', 'Baby-slaapzak', 'Hoeslakens', 'Reisbedje / campingbedje',
+    'Nachtlampje', 'Babyfoon', 'Digitale thermometer', 'Babybad of badzitje', 'Milde babyzeep / badolie', 'Billenzalf', 'Handdoek met capuchon',
+    'Washandjes', 'Pakjes / pyjama’s (maat 56)', 'Rompertjes met overslag (maat 50/56)', 'Doseerbakje voor flesvoeding', 'Reservefles + thermosfles',
+    'Voedingskussen', 'Eerste knuffel'],
+  uit: [...BASIS_UIT, 'Kinderwagen', 'Draagzak of draagdoek', 'Regenhoes & voetenzak', 'Doseerbakje voor flesvoeding', 'Reservefles + thermosfles'],
+  oppas: [L, DOEK, SPUUG, 'Flesjes + spenen', 'Fopspeen', 'Baby-slaapzak', 'Digitale thermometer', 'Babyfoon', 'Nachtlampje',
+    'Reservekleding voor onderweg', 'Commode of aankleedkussen', 'Pakjes / pyjama’s (maat 56)'],
+  ziekenhuis: ['Ziekenhuistas / bevaltas ingepakt', 'Eerste outfit voor naar huis', 'Autostoeltje (i-Size)', L, DOEK, 'Mutsjes', 'Sokjes',
+    'Rompertjes met overslag (maat 50/56)', 'Pakjes / pyjama’s (maat 56)', 'Fopspeen', 'Jasje / pakje voor buiten'],
+};
+const sitsOf = name => Object.keys(SIT_ITEMS).filter(k => SIT_ITEMS[k].includes(name));
+
+/* Situaties (volgorde = volgorde in de app). id's mogen niet veranderen. */
+window.BABY_SEED_SITS = [
+  { id: 'bezoek',     naam: 'Op bezoek bij opa & oma', emoji: '👵', verb: 'Meenemen' },
+  { id: 'logeren',    naam: 'Logeren',                 emoji: '🌙', verb: 'Meenemen' },
+  { id: 'oppas',      naam: 'Oppas komt',              emoji: '🍼', verb: 'Klaarleggen' },
+  { id: 'uit',        naam: 'Dagje uit',               emoji: '🚶', verb: 'Meenemen' },
+  { id: 'ziekenhuis', naam: 'Ziekenhuistas',           emoji: '🏥', verb: 'Inpakken' },
+];
+
+/* "Let op"-punten per situatie (tekst, geen item van de lijst). Alleen onderaan toevoegen. */
+const NOTES = [
+  // Oppas
+  ['oppas', 'Noodnummers goed zichtbaar: jullie mobiel, huisarts of huisartsenpost, 112 en het adres van het huis.'],
+  ['oppas', 'Spreek af waar jullie zijn, wanneer jullie terug zijn en wanneer de oppas mag bellen.'],
+  ['oppas', 'Voeding: wanneer, hoeveel en hoe. Laat ook zien hoe je de baby laat boeren.'],
+  ['oppas', 'Slapen: op de rug, in een slaapzak, in een leeg bedje. Nooit met bedekt hoofd.'],
+  ['oppas', 'Laat het slaapritueel zien en waaraan je merkt dat de baby moe is.'],
+  ['oppas', 'Huilen: troosten kan nooit kwaad. Nooit schudden: leg de baby veilig neer en neem even een pauze als het te veel wordt.'],
+  ['oppas', 'Baby nooit alleen laten op de commode of een andere verhoging.'],
+  ['oppas', 'Huisdieren niet alleen laten met de baby.'],
+  ['oppas', 'Zeg wat te doen als de baby er niet goed uitziet of koorts heeft: bel jullie of de huisarts(enpost).'],
+  ['oppas', 'Doe een rondje door het huis: waar liggen luiers, kleding, doekjes en de thermometer?'],
+  ['oppas', 'Eerste keer? Laat de oppas eerst kennismaken terwijl jullie er nog zijn. Geef je borstvoeding, laat de baby dan op tijd wennen aan de fles.'],
+  // Logeren
+  ['logeren', 'Leg alles op bed en kijk waar je echt niet zonder kan. Daarna pas inpakken.'],
+  ['logeren', 'Slaapplek bij opa & oma: op de rug, in een slaapzak, in een leeg bedje.'],
+  ['logeren', 'Dubbele spullen bij opa & oma (zoals een relax of autostoel) scheelt veel sjouwen.'],
+  ['logeren', 'Houd zoveel mogelijk de vaste tijden aan: baby’s hebben baat bij rust en regelmaat.'],
+  ['logeren', 'Check of alles in de auto past, inclusief kinderwagen en reisbedje.'],
+  // Op bezoek
+  ['bezoek', 'Laat de baby niet van hand tot hand gaan. Vraag bezoek om eerst de handen te wassen.'],
+  ['bezoek', 'Spreek een rustig plekje af om te voeden en de baby te laten slapen.'],
+  ['bezoek', 'Plan een eindtijd, zodat het niet te druk of te lang wordt.'],
+  // Dagje uit
+  ['uit', 'Check het weer: baby’s kunnen slecht tegen warmte of extreme kou.'],
+  ['uit', 'Controleer de luiertas voor je weggaat: luiers, doekjes, reservekleding, fopspeen.'],
+  // Ziekenhuis
+  ['ziekenhuis', 'Identiteitsbewijs en zorgverzekeringspas.'],
+  ['ziekenhuis', 'Telefoon, oplader en eventueel een powerbank.'],
+  ['ziekenhuis', 'Zet het autostoeltje van tevoren al eens in de auto.'],
+  ['ziekenhuis', 'Kraampakket thuis klaar en kraamzorg op de hoogte.'],
+];
+window.BABY_SEED_NOTES = NOTES.map(([sit, text], i) => ({ id: 'n' + String(i + 1).padStart(3, '0'), sit, text }));
+
+window.BABY_SEED_ITEMS = ITEMS.map(([name, cat, prio, qty, note], i) => ({
+  id: 's' + String(i + 1).padStart(3, '0'),
+  name, cat, prio, qty, note, sit: sitsOf(name),
+  status: prio === 'luxe' ? 'wens' : 'nodig',
+  price: null, url: '',
+}));
+
+/* ------------------------------------------------------------
+   TIPS
+   kind: 'know' = Good to know, 'have' = Good to have
+   item: (optioneel) naam waarmee "Op mijn lijst" het item toevoegt
+   ------------------------------------------------------------ */
+const TIPS = [
+  // ---------- Good to know ----------
+  { kind: 'know', cat: 'algemeen', title: 'Vraag het ouders die het net achter de rug hebben',
+    text: 'Jonge ouders in je omgeving weten precies wat ze onmisbaar vonden en wat ze nooit hebben gebruikt. Dat levert vaak meer op dan welke uitzetlijst ook.',
+    bron: 'Tip van verloskundigen en ouders' },
+
+  { kind: 'know', cat: 'algemeen', title: 'Wanneer beginnen met kopen?',
+    text: 'Veel ouders beginnen in het tweede trimester en wachten tot na de 20-wekenecho. Begin met de grote dingen (kinderwagen, meubels, autostoel): die kunnen een lange levertijd hebben. De basis staat het liefst een maand voor de uitgerekende datum klaar.',
+    bron: 'C&A-gids “Wanneer babyspullen kopen”' },
+
+  { kind: 'know', cat: 'algemeen', title: 'Spreid de kosten',
+    text: 'Vink je écht de hele uitzetlijst af, dan geef je meer dan tienduizend euro uit. Spreid aankopen, koop tweedehands, leen en let op bundelkortingen.',
+    bron: 'Ouders van Nu' },
+
+  { kind: 'know', cat: 'algemeen', title: 'Tweedehands is prima — spullen worden toch vies',
+    text: 'Babyspullen gaan met een baby erin verrassend snel achteruit (spuug, poep, kots). Tweedehands scheelt veel geld. Check wel op slijtage en losse onderdelen.',
+    bron: 'Ouders van Nu, Vlaamse overheid' },
+
+  { kind: 'know', cat: 'onderweg', title: 'Autostoeltje: liever nieuw of van bekenden',
+    text: 'Tweedehands alleen als je zeker weet dat de stoel nooit in een ongeluk heeft gezeten. Check ook of hij echt past in jullie auto: één ouder kocht een Isofix-stoel terwijl de auto geen Isofix had.',
+    bron: 'Algemeen veiligheidsadvies + ervaring uit Ouders van Nu' },
+
+  { kind: 'know', cat: 'regelen', title: 'Kraamzorg: regel het vroeg',
+    text: 'Idealiter vraag je kraamzorg aan vóór week 8. Door personeelstekorten is de capaciteit in veel regio’s beperkt.',
+    bron: 'Ouders van Nu' },
+
+  { kind: 'know', cat: 'regelen', title: 'Regelzaken-checklist',
+    text: 'Verloskundige kiezen, zorgverzekering aanpassen, kraamzorg regelen, zwangerschapsverlof aanvragen, kinderopvang regelen, kind erkennen, kind verzekeren en je papierwerk op orde brengen.',
+    bron: 'Kruidvat-checklist zwangerschap' },
+
+  { kind: 'know', cat: 'regelen', title: 'Kraambank als de uitzet te duur is',
+    text: 'Kun je de babyuitzet niet zelf betalen? Via kraambank.nl kun je hulp krijgen.',
+    bron: 'Kraamzorg Het Groene Kruis' },
+
+  { kind: 'know', cat: 'kraamtijd', title: 'Kraampakket op tijd in huis',
+    text: 'Krijg je het niet vergoed door je zorgverzekering, dan kun je het zelf kopen bij de apotheek of online. Zorg dat het uiterlijk 6 weken voor de uitgerekende datum klaarstaat.',
+    bron: 'Ouders van Nu' },
+
+  { kind: 'know', cat: 'kraamtijd', title: 'Bedverhogers en de hoogte van de commode',
+    text: 'Voor kraamverzorgenden gelden Arbo-eisen aan de hoogte van het kraambed en de commode. Vraag je kraamzorg wat ze nodig hebben; bedverhogers zijn vaak via hen te bestellen.',
+    bron: 'Ouders van Nu, Kraamzorg de Waarden' },
+
+  { kind: 'know', cat: 'kraamtijd', title: 'Boodschappen: regel iemand',
+    text: 'De kraamverzorgende kan in overleg ontbijt of lunch klaarmaken, maar het is de bedoeling dat iemand anders de boodschappen doet.',
+    bron: 'BabyHelp' },
+
+  { kind: 'know', cat: 'kleding', title: 'Niet alles in maat 50',
+    text: 'Pasgeboren baby’s groeien razendsnel: de eerste outfit is soms na een paar weken al te klein, en sommige baby’s passen er niet eens in. Koop ook maat 56 en 62.',
+    bron: 'C&A + ervaring uit Ouders van Nu' },
+
+  { kind: 'know', cat: 'kleding', title: 'Schoentjes? Pas nodig als hij of zij echt loopt',
+    text: 'Eén ouder noemde schoentjes een overbodige aankoop tot het kind goed loopt.',
+    bron: 'Ouders van Nu (reacties van ouders)' },
+
+  { kind: 'know', cat: 'verzorging', title: 'Hydrofiele doeken: minder dan je denkt',
+    text: 'Eén ouder kocht dertig hydrofiele doeken en gebruikte er vijf. Ouders van Nu adviseert 6 tot 12; het hangt vooral af van hoe vaak je wast.',
+    bron: 'Ouders van Nu, De Online Drogist' },
+
+  { kind: 'know', cat: 'verzorging', title: 'Niet alles hoeft luxe',
+    text: 'Een billendoekjesdoos bleek voor een ouder een “onding”, en een dure luieremmer is niet nodig.',
+    bron: 'Ouders van Nu (reacties van ouders)' },
+
+  { kind: 'know', cat: 'slapen', title: 'Babyfoon kan meestal wachten',
+    text: 'Veel baby’s slapen eerst bij de ouders op de kamer. Een babyfoon heb je dan nog niet nodig. Sommige ouders merken ook dat ze bij elk kuchje naar boven lopen.',
+    bron: 'Ouders van Nu, ID.nl' },
+
+  { kind: 'know', cat: 'slapen', title: 'Wieg of ledikant?',
+    text: 'Een ledikant kan tot ongeveer drie jaar mee, maar veel ouders laten de baby de eerste weken of maanden op de eigen kamer slapen. Een opvouwbare wieg is handiger als je ergens anders slaapt.',
+    bron: 'Elle' },
+
+  { kind: 'know', cat: 'voeding', title: 'Flessenwarmer en handkolf: wisselende ervaringen',
+    text: 'Eén ouder: de flessenwarmer deed er 30 minuten over, veel te lang met een huilende baby. Een handkolf werd maar één keer uit nood gebruikt; thuis was een elektrische kolf fijner.',
+    bron: 'Ouders van Nu (reacties van ouders)' },
+
+  { kind: 'know', cat: 'voeding', title: 'Kolf huren in plaats van kopen',
+    text: 'Borstvoeding kan sneller stoppen dan gepland. Een borstkolf kun je tijdelijk huren, dan koop je hem niet voor niets.',
+    bron: 'Ouders van Nu' },
+
+  { kind: 'know', cat: 'spelen', title: 'Knuffels: koop er één en wacht af',
+    text: 'Eén ouder kocht vier dezelfde knuffelkonijnen “voor als er één kwijtraakt”. Koop er pas extra als je weet dat het kind er echt aan gehecht is.',
+    bron: 'Ouders van Nu' },
+
+  // ---------- Good to have ----------
+  { kind: 'have', cat: 'kleding', title: 'Rompertjes met overslag', item: 'Rompertjes met overslag',
+    text: 'Zo’n rompertje gaat niet over het hoofd. Fijn in het begin, als je nog handigheid moet krijgen met aan- en uitkleden.',
+    bron: 'Ouders van Nu' },
+
+  { kind: 'have', cat: 'verzorging', title: 'Digitale thermometer', item: 'Digitale thermometer',
+    text: 'Staat op vrijwel elke lijst voor de eerste weken, naast hydrofiele doeken en luiers.',
+    bron: 'De Online Drogist' },
+
+  { kind: 'have', cat: 'verzorging', title: 'Stevig babybad + badthermometer', item: 'Babybad of badzitje',
+    text: 'Voor veilig en comfortabel wassen: een stevig bad, een badthermometer en milde verzorgingsproducten.',
+    bron: 'Ouders van Nu' },
+
+  { kind: 'have', cat: 'slapen', title: 'Nachtlampje', item: 'Nachtlampje',
+    text: 'Zacht licht voor de nachtvoedingen, zonder dat je het grote licht aan hoeft.',
+    bron: 'Algemeen advies' },
+
+  { kind: 'have', cat: 'kraamtijd', title: 'Extra’s bij een thuisbevalling',
+    text: 'Digitale thermometer, bedzeil als matrasbescherming en desinfecterende zeep (het liefst met pompje).',
+    bron: 'BabyHelp' },
+
+  { kind: 'have', cat: 'kraamtijd', title: 'Kraamkist met cadeaus',
+    text: 'Een idee van een ouder: een kist met allemaal kleine cadeautjes, zodat je de eerste twee weken na de geboorte elke dag iets kunt uitpakken.',
+    bron: 'Ouders van Nu' },
+
+  { kind: 'have', cat: 'kraamtijd', title: 'Luiers op de wensenlijst',
+    text: 'Als familie en vrienden vragen wat ze kunnen geven: aan luiers heb je nooit genoeg. Een luiertaart is een bekend kraamcadeau.',
+    bron: 'Kruidvat' },
+];
+
+window.BABY_SEED_TIPS = TIPS.map((t, i) => ({
+  id: 't' + String(i + 1).padStart(3, '0'),
+  ...t,
+}));
+
+</script>
+<script>
+/* ───────── Baby Power-Up! ─────────
+   Alles in één bestand, offline-first (localStorage) en gesynct via een Cloudflare Worker.
+   De lijst wordt gedeeld via de code in de link (#baby=…), net als bij Boodschappen. */
+(() => {
+'use strict';
+
+const CATS = window.BABY_CATS;
+const TIPCATS = [...CATS, ...window.BABY_EXTRA];
+const ORBS = CATS.filter(c => c.orb !== false); // categorieën met een krachtbol
+const COLL = ['items', 'tips', 'sits', 'notes', 'checks'];
+const STATUS = { nodig: 'Nog nodig', binnen: 'Binnen / geregeld ✓', wens: 'Wens' };
+const PRIO = { must: 'Must-have', handig: 'Handig', luxe: 'Luxe' };
+const KIND = { know: '🧠 Good to know', have: '🎁 Good to have' };
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const now = () => Date.now();
+const uid = () => 'u' + now().toString(36) + Math.random().toString(36).slice(2, 6);
+const eur = n => n.toLocaleString('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const cat = id => TIPCATS.find(c => c.id === id) || TIPCATS.find(c => c.id === 'algemeen');
+const safeUrl = u => (/^https?:\/\//i.test(u || '') ? u : '');
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+/* ───────── Lijstcode (#baby=…) ───────── */
+const hashCode = () => { const m = location.hash.match(/^#baby=([a-z0-9]{8,40})$/i); return m ? m[1].toLowerCase() : ''; };
+function newCode() {
+  const a = new Uint8Array(10); crypto.getRandomValues(a);
+  return [...a].map(b => (b % 36).toString(36)).join('');
+}
+let code = hashCode() || LS.get('bp:code', '') || newCode();
+LS.set('bp:code', code);
+try { history.replaceState(null, '', location.pathname + location.search + '#baby=' + code); } catch {}
+
+/* ───────── State ───────── */
+const blank = () => ({ items: {}, tips: {}, sits: {}, notes: {}, checks: {}, meta: {} });
+let state = { ...blank(), ...LS.get('bp:state:' + code, {}) };
+for (const k of COLL) state[k] = state[k] || {};
+state.meta = state.meta || {};
+const ui = { tab: 'lijst', status: 'alle', cat: 'alle', q: '', must: false, tipKind: 'know', tipCat: 'alle', sit: null, prevLit: null };
+
+function seed() {
+  let ch = false;
+  const add = (coll, list) => { for (const r of list) if (!state[coll][r.id]) { state[coll][r.id] = { ...r, upd: 0 }; ch = true; } };
+  add('items', window.BABY_SEED_ITEMS); add('tips', window.BABY_SEED_TIPS);
+  add('sits', window.BABY_SEED_SITS); add('notes', window.BABY_SEED_NOTES);
+  return ch;
+}
+const persist = () => LS.set('bp:state:' + code, state);
+let pushTimer;
+function commit() {
+  persist(); render();
+  clearTimeout(pushTimer); pushTimer = setTimeout(() => sync(true), 350);
+}
+
+/* Samenvoegen: per record wint de nieuwste `upd`. Verwijderen = tombstone (del:true). Geeft terug of a is veranderd. */
+function merge(a, b) {
+  let ch = false;
+  for (const k of COLL) {
+    a[k] = a[k] || {};
+    for (const [id, r] of Object.entries((b && b[k]) || {})) {
+      const l = a[k][id];
+      if (!l || (r.upd || 0) > (l.upd || 0)) { a[k][id] = r; ch = true; }
+    }
+  }
+  const bm = (b && b.meta) || {};
+  a.meta = a.meta || {};
+  if ((bm.dueUpd || 0) > (a.meta.dueUpd || 0)) { a.meta.due = bm.due; a.meta.dueUpd = bm.dueUpd; ch = true; }
+  return ch;
+}
+
+const live = coll => Object.values(state[coll]).filter(r => !r.del);
+const activeItems = () => live('items');
+const activeTips = () => live('tips');
+const activeSits = () => {
+  const order = window.BABY_SEED_SITS.map(s => s.id);
+  const rank = s => { const i = order.indexOf(s.id); return i < 0 ? 100 + (s.upd || 0) / 1e13 : i; };
+  return live('sits').sort((a, b) => rank(a) - rank(b));
+};
+
+/* ───────── Statistieken ───────── */
+function stats() {
+  const its = activeItems();
+  const must = its.filter(i => i.prio === 'must');
+  const per = ORBS.map(c => {
+    const m = must.filter(i => i.cat === c.id);
+    const done = m.filter(i => i.status === 'binnen').length;
+    return { c, total: m.length, done, pct: m.length ? Math.round(done / m.length * 100) : 0, lit: m.length > 0 && done === m.length };
+  });
+  const done = must.filter(i => i.status === 'binnen').length;
+  const cost = list => list.reduce((s, i) => s + (i.price ? i.price * (i.qty || 1) : 0), 0);
+  const todo = its.filter(i => i.status === 'nodig'), wish = its.filter(i => i.status === 'wens');
+  return { per, done, total: must.length, pct: must.length ? Math.round(done / must.length * 100) : 0, todo, wish, todoCost: cost(todo), wishCost: cost(wish) };
+}
+function tier(p) {
+  if (p >= 100) return 'VOLLEDIG OPGELADEN!';
+  if (p >= 75) return 'Bijna klaar!';
+  if (p >= 50) return 'Halverwege de power-up';
+  if (p >= 25) return 'Aan het opladen…';
+  return 'Net begonnen';
+}
+
+/* ───────── Render ───────── */
+function render() {
+  renderHero(); renderFilters(); renderList(); renderSits(); renderTips();
+  $('#fab').hidden = ui.tab === 'instellingen';
+}
+
+function renderHero() {
+  const s = stats();
+  $('#pct').textContent = s.pct;
+  $('#meterFill').style.width = s.pct + '%';
+  $('#tier').textContent = tier(s.pct);
+
+  const lit = s.per.filter(p => p.lit).map(p => p.c.id);
+  const newly = ui.prevLit ? lit.filter(x => !ui.prevLit.includes(x)) : [];
+  $('#orbs').innerHTML = s.per.map(p => `
+    <button class="orb ${p.lit ? 'lit' : ''} ${ui.cat === p.c.id ? 'sel' : ''} ${newly.includes(p.c.id) ? 'pop' : ''}"
+            style="--c:${p.c.kleur};--p:${p.pct}" data-act="orb" data-v="${p.c.id}"
+            title="${esc(p.c.naam)}: ${p.done}/${p.total} must-haves binnen">
+      <span class="ball"><i class="ring"></i>${p.c.emoji}</span>
+      <span class="lbl">${esc(p.c.naam)}</span>
+    </button>`).join('');
+  if (newly.length && lit.length !== ORBS.length) toast(`🔮 ${newly.map(id => cat(id).naam).join(', ')}-krachtbol opgeladen!`);
+  if (ui.prevLit && lit.length === ORBS.length && ui.prevLit.length < ORBS.length) celebrate();
+  ui.prevLit = lit;
+
+  const due = state.meta.due;
+  if (due) {
+    const days = Math.ceil((new Date(due + 'T12:00:00') - new Date()) / 864e5);
+    $('#countdown').textContent = days > 1 ? `Nog ${days} dagen te gaan` : days === 1 ? 'Nog 1 dag!' : days === 0 ? 'Vandaag is de dag!' : `${-days} dagen na de uitgerekende datum`;
+  } else $('#countdown').textContent = '';
+}
+
+function renderFilters() {
+  const its = activeItems();
+  const n = k => k === 'alle' ? its.length : its.filter(i => i.status === k).length;
+  $('#statusSeg').innerHTML = [['alle', 'Alles'], ['nodig', 'Nog nodig'], ['binnen', 'Binnen'], ['wens', 'Wensen']]
+    .map(([k, l]) => `<button class="seg ${ui.status === k ? 'on' : ''}" data-act="status" data-v="${k}">${l} <b>${n(k)}</b></button>`).join('');
+  $('#catChips').innerHTML = [{ id: 'alle', naam: 'Alle', emoji: '✨' }, ...CATS]
+    .map(c => `<button class="chip2 ${ui.cat === c.id ? 'on' : ''}" data-act="cat" data-v="${c.id}">${c.emoji} ${esc(c.naam)}</button>`).join('');
+  $('#mustToggle').classList.toggle('on', ui.must);
+  $('#quickCat').innerHTML = CATS.map(c => `<option value="${c.id}" ${ui.cat === c.id ? 'selected' : ''}>${c.emoji} ${esc(c.naam)}</option>`).join('');
+}
+
+const RANK_S = { nodig: 0, wens: 1, binnen: 2 }, RANK_P = { must: 0, handig: 1, luxe: 2 };
+
+function renderList() {
+  const s = stats();
+  $('#summary').innerHTML =
+    `<span>🛒 Nog kopen: ${s.todo.length}${s.todoCost ? ' · ±' + eur(s.todoCost) : ''}</span>` +
+    `<span>⭐ Wensen: ${s.wish.length}${s.wishCost ? ' · ±' + eur(s.wishCost) : ''}</span>`;
+
+  const q = ui.q.trim().toLowerCase();
+  const its = activeItems().filter(i =>
+    (ui.status === 'alle' || i.status === ui.status) &&
+    (ui.cat === 'alle' || i.cat === ui.cat) &&
+    (!ui.must || i.prio === 'must') &&
+    (!q || (i.name + ' ' + (i.note || '')).toLowerCase().includes(q)));
+
+  if (!its.length) { $('#listBody').innerHTML = `<div class="empty">Niks gevonden. Tik op ＋ om iets toe te voegen.</div>`; return; }
+  $('#listBody').innerHTML = CATS.map(c => {
+    const g = its.filter(i => (CATS.some(x => x.id === i.cat) ? i.cat : 'spelen') === c.id)
+      .sort((a, b) => RANK_S[a.status] - RANK_S[b.status] || RANK_P[a.prio] - RANK_P[b.prio] || a.name.localeCompare(b.name, 'nl'));
+    if (!g.length) return '';
+    const done = g.filter(i => i.status === 'binnen').length;
+    return `<div class="group">
+      <h2><span class="gem" style="--c:${c.kleur}">${c.emoji}</span>${esc(c.naam)} <small>${done}/${g.length}</small></h2>
+      ${g.map(itemHTML).join('')}
+    </div>`;
+  }).join('');
+}
+
+function itemHTML(i) {
+  const url = safeUrl(i.url);
+  const sits = (i.sit || []).map(id => state.sits[id]).filter(s => s && !s.del).map(s => s.emoji).join('');
+  return `<div class="item st-${i.status}" data-id="${esc(i.id)}">
+    <button class="chk" data-act="toggle" aria-label="Markeer als ${i.status === 'binnen' ? 'nog nodig' : 'binnen'}">${i.status === 'binnen' ? '✅' : i.status === 'wens' ? '⭐' : '⬜'}</button>
+    <div class="body" data-act="edit">
+      <div class="name">${esc(i.name)}${i.qty > 1 ? `<span class="qty">×${i.qty}</span>` : ''}</div>
+      <div class="meta">
+        <span class="badge ${i.prio}">${PRIO[i.prio]}</span>
+        ${i.price ? `<span class="price">${eur(i.price * (i.qty || 1))}</span>` : ''}
+        ${sits ? `<span class="sits" title="Gebruikt bij situaties">${sits}</span>` : ''}
+        ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">🔗 link</a>` : ''}
+      </div>
+      ${i.note ? `<div class="note">${esc(i.note)}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+/* ───────── Situaties ───────── */
+const ckey = (sit, id) => sit + ':' + id;
+const isDone = (sit, id) => !!(state.checks[ckey(sit, id)] && state.checks[ckey(sit, id)].done);
+function rowsFor(sitId) {
+  const items = activeItems().filter(i => (i.sit || []).includes(sitId))
+    .sort((a, b) => CATS.findIndex(c => c.id === a.cat) - CATS.findIndex(c => c.id === b.cat) || a.name.localeCompare(b.name, 'nl'));
+  const notes = live('notes').filter(n => n.sit === sitId).sort((a, b) => a.id.localeCompare(b.id));
+  return { items, notes };
+}
+function sitProgress(sitId) {
+  const { items, notes } = rowsFor(sitId);
+  const all = [...items, ...notes];
+  return { total: all.length, done: all.filter(r => isDone(sitId, r.id)).length, missing: items.filter(i => i.status !== 'binnen').length };
+}
+
+function renderSits() {
+  const el = $('#sitBody');
+  const sit = ui.sit && state.sits[ui.sit] && !state.sits[ui.sit].del ? state.sits[ui.sit] : null;
+  if (!sit) {
+    ui.sit = null;
+    el.innerHTML = `<p class="hint">Kies een situatie en zie in één oogopslag wat er mee moet of op gelet moet worden.</p>
+      <div class="sitgrid">${activeSits().map(s => {
+        const p = sitProgress(s.id);
+        return `<button class="sitcard" data-act="sit" data-v="${esc(s.id)}">
+          <span class="em">${s.emoji}</span><b>${esc(s.naam)}</b>
+          <small>${p.total ? `${p.done}/${p.total} klaar` : 'nog leeg'}${p.missing ? ` · <em>${p.missing} nog kopen</em>` : ''}</small>
+        </button>`;
+      }).join('')}
+        <button class="sitcard add" data-act="addsit"><span class="em">＋</span><b>Nieuwe situatie</b></button>
+      </div>`;
+    return;
+  }
+  const { items, notes } = rowsFor(sit.id);
+  const p = sitProgress(sit.id);
+  const row = (r, isItem) => {
+    const d = isDone(sit.id, r.id);
+    return `<div class="item st-${d ? 'binnen' : 'nodig'}" data-id="${esc(r.id)}">
+      <button class="chk" data-act="chk" aria-label="Afvinken">${d ? '✅' : '⬜'}</button>
+      <div class="body" data-act="${isItem ? 'edit' : 'editnote'}">
+        <div class="name">${esc(isItem ? r.name : r.text)}${isItem && r.qty > 1 ? `<span class="qty">×${r.qty}</span>` : ''}</div>
+        ${isItem && r.status !== 'binnen' ? `<div class="meta"><span class="badge missing">${r.status === 'wens' ? '⭐ wens' : '🛒 nog kopen'}</span></div>` : ''}
+        ${isItem && r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+      </div>
+    </div>`;
+  };
+  el.innerHTML = `
+    <button class="btn back" data-act="sitback">← Alle situaties</button>
+    <h2 class="sithead"><span>${sit.emoji}</span> ${esc(sit.naam)}</h2>
+    <div class="sitbar"><div style="width:${p.total ? Math.round(p.done / p.total * 100) : 0}%"></div><span>${p.done}/${p.total} klaar</span></div>
+    ${p.missing ? `<div class="summary"><span>🛒 ${p.missing} ${p.missing === 1 ? 'ding hebben' : 'dingen hebben'} we nog niet binnen</span></div>` : ''}
+    <div class="row sitactions">
+      <button class="btn" data-act="resetsit">↺ Opnieuw beginnen</button>
+      <button class="btn" data-act="picker">＋ Uit mijn lijst</button>
+      <button class="btn" data-act="editsit">✏️</button>
+    </div>
+    <form id="noteForm" class="quick" autocomplete="off">
+      <input id="noteIn" type="text" placeholder="Punt toevoegen (bijv. wifi-code, allergie…)" maxlength="300">
+      <button class="btn pow" type="submit">＋</button>
+    </form>
+    <div class="group"><h2>🎒 ${esc(sit.verb || 'Meenemen')} <small>${items.length}</small></h2>
+      ${items.length ? items.map(i => row(i, true)).join('') : '<div class="empty">Nog niks. Tik op “＋ Uit mijn lijst”.</div>'}</div>
+    <div class="group"><h2>⚠️ Let op <small>${notes.length}</small></h2>
+      ${notes.length ? notes.map(n => row(n, false)).join('') : '<div class="empty">Nog geen aandachtspunten.</div>'}</div>`;
+}
+
+function setCheck(sit, id, done) { state.checks[ckey(sit, id)] = { id: ckey(sit, id), done, upd: now() }; }
+function resetSit(sitId) {
+  const { items, notes } = rowsFor(sitId);
+  [...items, ...notes].forEach(r => { if (isDone(sitId, r.id)) setCheck(sitId, r.id, false); });
+  commit(); toast('Opnieuw beginnen ✨');
+}
+
+function openNote(id, sitId) {
+  const n = id ? state.notes[id] : { sit: sitId, text: '' };
+  $('#dlg').innerHTML = `<form id="noteDlg" data-id="${esc(id || '')}" data-sit="${esc(n.sit)}">
+    <h3>${id ? 'Punt aanpassen' : 'Nieuw punt'}</h3>
+    <label class="f">Tekst<textarea name="text" required maxlength="300">${esc(n.text)}</textarea></label>
+    <div class="actions">
+      ${id ? '<button type="button" class="btn danger left" data-act="delnote">Verwijderen</button>' : ''}
+      <button type="button" class="btn" data-act="closedlg">Annuleren</button>
+      <button class="btn pow" type="submit">Opslaan</button>
+    </div></form>`;
+  $('#dlg').showModal();
+}
+function openSit(id) {
+  const s = id ? state.sits[id] : { naam: '', emoji: '🎒', verb: 'Meenemen' };
+  $('#dlg').innerHTML = `<form id="sitForm" data-id="${esc(id || '')}">
+    <h3>${id ? 'Situatie aanpassen' : 'Nieuwe situatie'}</h3>
+    <div class="grid2">
+      <label class="f">Emoji<input name="emoji" maxlength="4" value="${esc(s.emoji)}"></label>
+      <label class="f">Naam<input name="naam" required maxlength="40" value="${esc(s.naam)}" placeholder="bijv. Weekendje weg"></label>
+    </div>
+    <div class="f">Lijstkop<div class="pick">${['Meenemen', 'Klaarleggen', 'Inpakken'].map(v =>
+      `<label><input type="radio" name="verb" value="${v}" ${s.verb === v ? 'checked' : ''}><span>${v}</span></label>`).join('')}</div></div>
+    <div class="actions">
+      ${id ? '<button type="button" class="btn danger left" data-act="delsit">Verwijderen</button>' : ''}
+      <button type="button" class="btn" data-act="closedlg">Annuleren</button>
+      <button class="btn pow" type="submit">Opslaan</button>
+    </div></form>`;
+  $('#dlg').showModal();
+}
+function openPicker(sitId) {
+  const sit = state.sits[sitId];
+  const groups = CATS.map(c => {
+    const g = activeItems().filter(i => i.cat === c.id).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+    return g.length ? `<h4 class="pkh">${c.emoji} ${esc(c.naam)}</h4>` +
+      g.map(i => `<label class="pk"><input type="checkbox" name="pick" value="${esc(i.id)}" ${(i.sit || []).includes(sitId) ? 'checked' : ''}><span>${esc(i.name)}</span></label>`).join('') : '';
+  }).join('');
+  $('#dlg').innerHTML = `<form id="pickForm" data-sit="${esc(sitId)}">
+    <h3>${sit.emoji} ${esc(sit.naam)}</h3>
+    <p class="hint">Vink aan wat bij deze situatie hoort.</p>
+    <div class="pklist">${groups}</div>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div>
+  </form>`;
+  $('#dlg').showModal();
+}
+
+/* ───────── Tips ───────── */
+function renderTips() {
+  $('#tipKind').innerHTML = Object.entries(KIND).map(([k, l]) =>
+    `<button class="seg ${ui.tipKind === k ? 'on' : ''}" data-act="tipkind" data-v="${k}">${l}</button>`).join('');
+  $('#tipCats').innerHTML = [{ id: 'alle', naam: 'Alle', emoji: '✨' }, ...TIPCATS]
+    .map(c => `<button class="chip2 ${ui.tipCat === c.id ? 'on' : ''}" data-act="tipcat" data-v="${c.id}">${c.emoji} ${esc(c.naam)}</button>`).join('');
+
+  const tips = activeTips().filter(t => t.kind === ui.tipKind && (ui.tipCat === 'alle' || t.cat === ui.tipCat))
+    .sort((a, b) => (b.upd || 0) - (a.upd || 0) || a.id.localeCompare(b.id));
+  $('#tipsBody').innerHTML = tips.length ? tips.map(t => {
+    const c = cat(t.cat), mine = !/^t\d/.test(t.id);
+    const onList = t.kind === 'have' && CATS.some(x => x.id === t.cat);
+    return `<article class="tip ${t.kind}" data-id="${esc(t.id)}" data-act="edittip">
+      <h4><span class="em">${c.emoji}</span>${esc(t.title)}</h4>
+      <p>${esc(t.text)}</p>
+      <div class="foot2">
+        <span class="bron ${mine ? 'mine' : ''}">${mine ? '✍️ Eigen tip' : '📖 ' + esc(t.bron || '')}</span>
+        ${onList ? `<button class="btn" data-act="tip2list">＋ Op mijn lijst</button>` : ''}
+      </div>
+    </article>`;
+  }).join('') : `<div class="empty">Nog geen tips hier. Tik op ＋ om er zelf een toe te voegen.</div>`;
+}
+
+/* ───────── Acties: items ───────── */
+function setTab(t) {
+  ui.tab = t;
+  for (const id of ['lijst', 'sits', 'tips', 'instellingen']) $('#tab-' + id).hidden = id !== t;
+  document.querySelectorAll('.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.v === t));
+  $('#fab').hidden = t === 'instellingen';
+  window.scrollTo({ top: 0 });
+}
+function upsertItem(rec) { state.items[rec.id] = { ...rec, upd: now() }; commit(); }
+function toggleItem(id) {
+  const i = state.items[id]; if (!i) return;
+  upsertItem({ ...i, status: i.status === 'binnen' ? 'nodig' : 'binnen' });
+}
+
+function openItem(id, preset) {
+  const i = id ? state.items[id] : {
+    name: '', cat: ui.cat !== 'alle' ? ui.cat : 'slapen', status: ui.status === 'wens' ? 'wens' : 'nodig',
+    prio: 'handig', qty: 1, price: null, note: '', url: '', sit: [], ...(preset || {}),
+  };
+  const radios = (name, obj, cur) => Object.entries(obj).map(([k, l]) =>
+    `<label><input type="radio" name="${name}" value="${k}" ${cur === k ? 'checked' : ''}><span>${l}</span></label>`).join('');
+  $('#dlg').innerHTML = `<form id="itemForm" data-id="${esc(id || '')}">
+    <h3>${id ? 'Item aanpassen' : 'Nieuw item'}</h3>
+    <label class="f">Naam<input name="name" required maxlength="120" value="${esc(i.name)}"></label>
+    <label class="f">Categorie<select name="cat">${CATS.map(c => `<option value="${c.id}" ${i.cat === c.id ? 'selected' : ''}>${c.emoji} ${esc(c.naam)}</option>`).join('')}</select></label>
+    <div class="f">Status<div class="pick">${radios('status', STATUS, i.status)}</div></div>
+    <div class="f">Belangrijkheid<div class="pick">${radios('prio', PRIO, i.prio)}</div></div>
+    <div class="f">Nodig bij (situaties)<div class="pick">${activeSits().map(s =>
+      `<label><input type="checkbox" name="sit" value="${esc(s.id)}" ${(i.sit || []).includes(s.id) ? 'checked' : ''}><span>${s.emoji} ${esc(s.naam)}</span></label>`).join('')}</div></div>
+    <div class="grid2">
+      <label class="f">Aantal<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${i.qty || 1}"></label>
+      <label class="f">Prijs per stuk (€)<input name="price" type="number" min="0" step="0.01" inputmode="decimal" value="${i.price ?? ''}"></label>
+    </div>
+    <label class="f">Notitie<textarea name="note" maxlength="500">${esc(i.note)}</textarea></label>
+    <label class="f">Link (optioneel)<input name="url" type="url" placeholder="https://…" value="${esc(i.url)}"></label>
+    <div class="actions">
+      ${id ? '<button type="button" class="btn danger left" data-act="delitem">Verwijderen</button>' : ''}
+      <button type="button" class="btn" data-act="closedlg">Annuleren</button>
+      <button class="btn pow" type="submit">Opslaan</button>
+    </div>
+  </form>`;
+  $('#dlg').showModal();
+}
+function saveItem(f) {
+  const d = new FormData(f), id = f.dataset.id || uid();
+  const old = state.items[id] || {};
+  const price = parseFloat(String(d.get('price')).replace(',', '.'));
+  upsertItem({
+    ...old, id, name: d.get('name').trim(), cat: d.get('cat'), status: d.get('status'), prio: d.get('prio'), sit: d.getAll('sit'),
+    qty: Math.max(1, parseInt(d.get('qty')) || 1), price: isFinite(price) && price > 0 ? price : null,
+    note: d.get('note').trim(), url: d.get('url').trim(),
+  });
+  $('#dlg').close();
+}
+
+function openTip(id) {
+  const t = id ? state.tips[id] : { kind: ui.tipKind, cat: ui.tipCat !== 'alle' ? ui.tipCat : 'algemeen', title: '', text: '', bron: 'Eigen ervaring' };
+  $('#dlg').innerHTML = `<form id="tipForm" data-id="${esc(id || '')}">
+    <h3>${id ? 'Tip aanpassen' : 'Nieuwe tip'}</h3>
+    <div class="f">Soort<div class="pick">${Object.entries(KIND).map(([k, l]) =>
+      `<label><input type="radio" name="kind" value="${k}" ${t.kind === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
+    <label class="f">Categorie<select name="cat">${TIPCATS.map(c => `<option value="${c.id}" ${t.cat === c.id ? 'selected' : ''}>${c.emoji} ${esc(c.naam)}</option>`).join('')}</select></label>
+    <label class="f">Titel<input name="title" required maxlength="120" value="${esc(t.title)}"></label>
+    <label class="f">Tekst<textarea name="text" required maxlength="1000">${esc(t.text)}</textarea></label>
+    <label class="f">Bron<input name="bron" maxlength="120" value="${esc(t.bron)}"></label>
+    <div class="actions">
+      ${id ? '<button type="button" class="btn danger left" data-act="deltip">Verwijderen</button>' : ''}
+      <button type="button" class="btn" data-act="closedlg">Annuleren</button>
+      <button class="btn pow" type="submit">Opslaan</button>
+    </div>
+  </form>`;
+  $('#dlg').showModal();
+}
+function saveTip(f) {
+  const d = new FormData(f), id = f.dataset.id || uid();
+  const old = state.tips[id] || {};
+  state.tips[id] = { ...old, id, kind: d.get('kind'), cat: d.get('cat'), title: d.get('title').trim(), text: d.get('text').trim(), bron: d.get('bron').trim(), upd: now() };
+  ui.tipKind = d.get('kind');
+  commit(); $('#dlg').close();
+}
+function tipToList(id) {
+  const t = state.tips[id]; if (!t) return;
+  const name = t.item || t.title;
+  if (activeItems().some(i => i.name.toLowerCase() === name.toLowerCase())) { toast('Staat al op je lijst 👍'); return; }
+  upsertItem({ id: uid(), name, cat: t.cat, status: 'nodig', prio: 'handig', qty: 1, price: null, note: '', url: '', sit: [] });
+  toast(`“${name}” staat nu op je lijst`);
+}
+function quickAdd(e) {
+  e.preventDefault();
+  const name = $('#quickName').value.trim(); if (!name) return;
+  upsertItem({ id: uid(), name, cat: $('#quickCat').value, status: ui.status === 'wens' ? 'wens' : 'nodig', prio: 'handig', qty: 1, price: null, note: '', url: '', sit: [] });
+  $('#quickName').value = ''; $('#quickName').focus();
+}
+
+/* ───────── Hulpjes ───────── */
+let toastT;
+function toast(msg) {
+  const el = $('#toast'); el.textContent = msg; el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600);
+}
+function celebrate() {
+  const el = $('#celebrate');
+  el.innerHTML = `${ORBS.map((c, i) => `<span class="fly" style="--c:${c.kleur};left:${6 + i * 13}%;animation-delay:${i * .25}s">${c.emoji}</span>`).join('')}
+    <div><h2>ALLES<br>BINNEN!</h2><p>Alle ${ORBS.length} krachtbollen zijn opgeladen. Jullie zijn klaar voor de kleine krijger! 💥</p><button class="btn pow" type="button">Yes! (tik om te sluiten)</button></div>`;
+  el.classList.add('on');
+}
+
+/* ───────── Sync (Cloudflare Worker, route /l/<code>) ───────── */
+let net = API_URL ? 'wait' : 'local', syncing = false, pendingPush = false;
+function setNet(s) {
+  net = s;
+  const p = $('#syncPill');
+  p.className = 'sync-pill ' + (s === 'ok' ? 'ok' : s === 'off' ? 'err' : s === 'wait' ? 'busy' : '');
+  p.textContent = s === 'ok' ? '☁️ gelijk' : s === 'off' ? '☁️ offline' : s === 'local' ? '☁️ alleen hier' : '☁️ …';
+  $('#syncStatus').textContent = s === 'ok' ? 'Verbonden. Wijzigingen staan binnen een paar seconden bij de ander.'
+    : s === 'off' ? 'Geen verbinding. Je kunt gewoon doorgaan; alles wordt bijgewerkt zodra je weer bereik hebt.'
+    : s === 'local' ? 'Nog niet gekoppeld aan de Cloudflare Worker: de lijst staat alleen op dit toestel.' : 'Bezig met verbinden…';
+}
+async function call(method, body) {
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const r = await fetch(API_URL.replace(/\/+$/, '') + '/l/' + code, {
+      method, signal: ctl.signal, cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(to); }
+}
+async function sync(push) {
+  if (!API_URL) return;
+  if (syncing) { if (push) pendingPush = true; return; }
+  syncing = true;
+  try {
+    let remote = await call(push ? 'POST' : 'GET', push ? state : null);
+    let changed = merge(state, remote);
+    if (!push && merge(JSON.parse(JSON.stringify(remote)), state)) { // lokaal is er iets nieuwer
+      remote = await call('POST', state);
+      changed = merge(state, remote) || changed;
+    }
+    if (changed) { persist(); render(); }
+    setNet('ok');
+  } catch { setNet('off'); }
+  syncing = false;
+  if (pendingPush) { pendingPush = false; sync(true); }
+}
+
+/* ───────── Events ───────── */
+document.addEventListener('click', e => {
+  if (e.target.closest('a')) return; // links gewoon laten openen
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act, v = el.dataset.v;
+  const id = el.closest('[data-id]')?.dataset.id;
+  switch (act) {
+    case 'tab': setTab(v); break;
+    case 'status': ui.status = v; render(); break;
+    case 'cat': ui.cat = v; render(); break;
+    case 'must': ui.must = !ui.must; render(); break;
+    case 'orb': setTab('lijst'); ui.cat = ui.cat === v ? 'alle' : v; render(); $('#listBody').scrollIntoView({ behavior: 'smooth', block: 'start' }); break;
+    case 'toggle': toggleItem(id); break;
+    case 'edit': openItem(id); break;
+    case 'add':
+      if (ui.tab === 'tips') openTip();
+      else if (ui.tab === 'sits') ui.sit ? openNote(null, ui.sit) : openSit();
+      else openItem();
+      break;
+    case 'tipkind': ui.tipKind = v; render(); break;
+    case 'tipcat': ui.tipCat = v; render(); break;
+    case 'edittip': openTip(id); break;
+    case 'tip2list': tipToList(id); break;
+    case 'sit': ui.sit = v; render(); window.scrollTo({ top: 0 }); break;
+    case 'sitback': ui.sit = null; render(); break;
+    case 'chk': setCheck(ui.sit, id, !isDone(ui.sit, id)); commit(); break;
+    case 'editnote': openNote(id, ui.sit); break;
+    case 'resetsit': resetSit(ui.sit); break;
+    case 'picker': openPicker(ui.sit); break;
+    case 'editsit': openSit(ui.sit); break;
+    case 'addsit': openSit(); break;
+    case 'closedlg': $('#dlg').close(); break;
+    case 'delitem': if (confirm('Dit item verwijderen?')) { const k = $('#itemForm').dataset.id; upsertItem({ ...state.items[k], del: true }); $('#dlg').close(); } break;
+    case 'deltip': if (confirm('Deze tip verwijderen?')) { const k = $('#tipForm').dataset.id; state.tips[k] = { ...state.tips[k], del: true, upd: now() }; commit(); $('#dlg').close(); } break;
+    case 'delnote': if (confirm('Dit punt verwijderen?')) { const k = $('#noteDlg').dataset.id; state.notes[k] = { ...state.notes[k], del: true, upd: now() }; commit(); $('#dlg').close(); } break;
+    case 'delsit': if (confirm('Deze situatie verwijderen?')) { const k = $('#sitForm').dataset.id; state.sits[k] = { ...state.sits[k], del: true, upd: now() }; ui.sit = null; commit(); $('#dlg').close(); } break;
+    case 'closeCel': $('#celebrate').classList.remove('on'); break;
+    case 'syncnow': API_URL ? sync(false) : setTab('instellingen'); break;
+  }
+});
+$('#dlg').addEventListener('click', e => { if (e.target === $('#dlg')) $('#dlg').close(); });
+$('#dlg').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, d = new FormData(f);
+  if (f.id === 'itemForm') saveItem(f);
+  else if (f.id === 'tipForm') saveTip(f);
+  else if (f.id === 'noteDlg') {
+    const id = f.dataset.id || uid(), old = state.notes[id] || {};
+    state.notes[id] = { ...old, id, sit: f.dataset.sit, text: d.get('text').trim(), upd: now() };
+    commit(); $('#dlg').close();
+  } else if (f.id === 'sitForm') {
+    const id = f.dataset.id || uid(), old = state.sits[id] || {};
+    state.sits[id] = { ...old, id, naam: d.get('naam').trim(), emoji: d.get('emoji').trim() || '🎒', verb: d.get('verb') || 'Meenemen', upd: now() };
+    commit(); $('#dlg').close();
+  } else if (f.id === 'pickForm') {
+    const sitId = f.dataset.sit, picked = new Set(d.getAll('pick'));
+    for (const i of activeItems()) {
+      const has = (i.sit || []).includes(sitId), want = picked.has(i.id);
+      if (has !== want) state.items[i.id] = { ...i, sit: want ? [...(i.sit || []), sitId] : (i.sit || []).filter(x => x !== sitId), upd: now() };
+    }
+    commit(); $('#dlg').close();
+  }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id === 'quickAdd') quickAdd(e);
+  else if (e.target.id === 'noteForm') {
+    e.preventDefault();
+    const text = $('#noteIn').value.trim(); if (!text) return;
+    const id = uid(); state.notes[id] = { id, sit: ui.sit, text, upd: now() };
+    commit(); $('#noteIn').focus();
+  }
+});
+$('#search').addEventListener('input', e => { ui.q = e.target.value; renderList(); });
+
+// Instellingen
+const shareLink = () => location.origin + location.pathname + '#baby=' + code;
+$('#shareLink').value = shareLink();
+$('#shareLink').addEventListener('click', e => e.target.select());
+$('#copyLink').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(shareLink()); toast('Link gekopieerd. Stuur hem naar je partner.'); }
+  catch { $('#shareLink').select(); toast('Selecteer en kopieer de link'); }
+});
+$('#dueDate').addEventListener('change', e => { state.meta = { ...state.meta, due: e.target.value || '', dueUpd: now() }; commit(); });
+$('#exportBtn').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+  a.download = 'baby-power-up-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click(); URL.revokeObjectURL(a.href);
+});
+$('#importFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const j = JSON.parse(await f.text()); if (!j.items) throw 0; merge(state, j); commit(); toast('Import gelukt'); }
+  catch { toast('Dat bestand kon ik niet lezen'); }
+  e.target.value = '';
+});
+$('#resetBtn').addEventListener('click', () => {
+  if (!confirm('ALLES wissen op dit apparaat? Gesyncte data op de server blijft staan en komt bij de volgende sync terug.')) return;
+  state = { ...blank() }; seed(); commit();
+});
+
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(false); });
+window.addEventListener('online', () => sync(true));
+window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
+setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 4000);
+
+/* ───────── Start ───────── */
+// Installeerbaar op Android. Op iPhone bewust niet: daar zou de lijstcode uit de link verloren gaan.
+if (!/iPad|iPhone|iPod/.test(navigator.userAgent)) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.json'; document.head.append(l); }
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+seed(); persist();
+$('#dueDate').value = state.meta.due || '';
+setNet(net);
+render();
+sync(false);
+})();
+
+</script>
+</body>
+</html>

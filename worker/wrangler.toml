@@ -1,0 +1,8 @@
+name = "baby"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# npx wrangler kv namespace create BABY_KV   -> plak het id hieronder
+[[kv_namespaces]]
+binding = "BABY_KV"
+id = "VERVANG_MET_JE_KV_ID"
