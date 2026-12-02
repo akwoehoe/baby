@@ -18,21 +18,30 @@
    Adres van je Cloudflare Worker (zonder / aan het eind), na `wrangler deploy`.
    Leeg laten = de lijst blijft alleen op dit toestel staan. */
 const API_URL = "https://baby.a-khodaie1.workers.dev";
+/* Thema vóór het schilderen toepassen, zodat je geen flits van licht krijgt. */
+(() => { try {
+  const th = JSON.parse(localStorage.getItem("bp:theme") || '"auto"'), mo = JSON.parse(localStorage.getItem("bp:motion") || '"on"');
+  document.documentElement.dataset.theme = th === "dark" || (th === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  document.documentElement.dataset.motion = mo;
+} catch {} })();
 </script>
 <style>
 :root{
   --ink:#1a1a3a; --sun:#ffd23f; --sky:#4cc9f0; --pink:#ff8fab; --mint:#7bdcb5;
   --coral:#ff7f6e; --violet:#b794f6; --paper:#fffaf0; --white:#fff;
-  --shadow:4px 4px 0 var(--ink);
+  --shadow:4px 4px 0 var(--shade);
+  /* Thema (licht): kleuren die per modus wisselen */
+  --text:#1a1a3a; --line:#1a1a3a; --shade:#1a1a3a; --card:#fff; --card2:#f4f1e6; --chip:#1a1a3a;
+  --dots:rgba(26,26,58,.07); --warn:#c2410c; --wens:#e9defc; --tiphave:#f3fff9;
   --font-head:'Bangers', Impact, 'Arial Black', sans-serif;
   --font-body:'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scroll-behavior:smooth}
 body{
-  margin:0; font-family:var(--font-body); font-weight:600; color:var(--ink);
+  margin:0; font-family:var(--font-body); font-weight:600; color:var(--text);
   background:
-    radial-gradient(circle, rgba(26,26,58,.07) 1.5px, transparent 2px) 0 0/16px 16px,
+    radial-gradient(circle, var(--dots) 1.5px, transparent 2px) 0 0/16px 16px,
     var(--paper);
   padding-bottom:calc(92px + env(safe-area-inset-bottom));
   min-height:100vh;
@@ -44,7 +53,7 @@ input,select,textarea{font:inherit;color:inherit}
 /* ============ HERO ============ */
 .hero{
   position:relative; overflow:hidden; padding:10px 14px 12px;
-  border-bottom:5px solid var(--ink);
+  border-bottom:5px solid var(--line);
   background:radial-gradient(circle at 50% 35%, #fff9c4 0, #ffe066 45%, #ffc107 100%);
 }
 .rays{
@@ -57,8 +66,8 @@ input,select,textarea{font:inherit;color:inherit}
 .hero > *:not(.rays){position:relative}
 .sync-pill{
   position:absolute!important; right:10px; top:10px; z-index:3;
-  border:3px solid var(--ink); background:#fff; border-radius:999px; padding:3px 10px; font-size:12px; font-weight:800;
-  box-shadow:2px 2px 0 var(--ink);
+  border:3px solid var(--line); background:var(--card); border-radius:999px; padding:3px 10px; font-size:12px; font-weight:800;
+  box-shadow:2px 2px 0 var(--shade);
 }
 .sync-pill.ok{background:#c9f7e1}.sync-pill.err{background:#ffd0cc}.sync-pill.busy{background:#d8f3ff}
 .hero-inner{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px}
@@ -68,11 +77,11 @@ input,select,textarea{font:inherit;color:inherit}
 h1{
   margin:0; font-family:var(--font-head); font-weight:400; letter-spacing:2px; line-height:.95;
   font-size:clamp(34px,9.5vw,58px); color:#fff; transform:rotate(-3deg) skew(-6deg);
-  -webkit-text-stroke:2.5px var(--ink); paint-order:stroke fill; text-shadow:4px 4px 0 var(--ink);
+  -webkit-text-stroke:2.5px var(--ink); paint-order:stroke fill; text-shadow:4px 4px 0 var(--shade);
 }
 h1 span{display:block;color:var(--coral)}
 .countdown{
-  display:inline-block; margin-top:8px; background:var(--ink); color:#fff; border-radius:8px;
+  display:inline-block; margin-top:8px; background:var(--chip); color:#fff; border-radius:8px;
   padding:2px 10px; font-size:13px; font-weight:800; transform:skew(-6deg);
 }
 .countdown:empty{display:none}
@@ -80,7 +89,7 @@ h1 span{display:block;color:var(--coral)}
 .meter-wrap{max-width:520px;margin:8px auto 0}
 .meter-label{display:flex;justify-content:space-between;font-family:var(--font-head);letter-spacing:1.5px;font-size:18px}
 .meter{
-  position:relative; height:30px; border:4px solid var(--ink); background:#fff; border-radius:8px;
+  position:relative; height:30px; border:4px solid var(--line); background:var(--card); border-radius:8px;
   transform:skew(-10deg); overflow:hidden; box-shadow:var(--shadow);
 }
 .meter-fill{
@@ -100,7 +109,7 @@ h1 span{display:block;color:var(--coral)}
   --c:#ccc; --p:0; background:none;border:0;padding:0;flex:1 1 0;max-width:62px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;
 }
 .orb .ball{
-  position:relative; width:40px;height:40px;border-radius:50%;border:3px solid var(--ink);
+  position:relative; width:40px;height:40px;border-radius:50%;border:3px solid var(--line);
   display:grid;place-items:center;font-size:18px;
   background:radial-gradient(circle at 32% 28%, #fff 0 10%, var(--c) 42%, color-mix(in srgb, var(--c) 65%, #000) 100%);
   filter:grayscale(.85) brightness(.95); opacity:.6; transition:all .4s;
@@ -113,7 +122,7 @@ h1 span{display:block;color:var(--coral)}
 }
 .orb.lit .ball{filter:none;opacity:1;box-shadow:0 0 0 3px #fff, 0 0 20px 6px var(--c);animation:bob 2.2s ease-in-out infinite}
 .orb.lit .ring{background:conic-gradient(var(--ink) 100%, transparent 0)}
-.orb.sel .ball{outline:4px solid var(--ink);outline-offset:3px}
+.orb.sel .ball{outline:4px solid var(--line);outline-offset:3px}
 .orb .lbl{font-size:9.5px;font-weight:800;line-height:1.05;text-align:center;background:rgba(255,255,255,.75);border-radius:6px;padding:1px 4px}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
 .orb.pop .ball{animation:pop .7s ease-out}
@@ -124,15 +133,15 @@ main{max-width:760px;margin:0 auto;padding:16px 14px}
 .quick{display:flex;gap:8px;margin-bottom:12px}
 .quick input{flex:1;min-width:0}
 input,select,textarea{
-  border:3px solid var(--ink);border-radius:12px;background:#fff;padding:10px 12px;width:100%;font-weight:700;
+  border:3px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;width:100%;font-weight:700;
 }
 .quick select{width:auto;max-width:130px}
 input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 4px var(--sky)}
 .btn{
-  border:3px solid var(--ink);background:#fff;border-radius:12px;padding:9px 14px;font-weight:800;box-shadow:3px 3px 0 var(--ink);
+  border:3px solid var(--line);background:var(--card);border-radius:12px;padding:9px 14px;font-weight:800;box-shadow:3px 3px 0 var(--shade);
   transition:transform .08s, box-shadow .08s;
 }
-.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--shade)}
 .btn.pow{background:var(--sun)}
 .btn.danger{background:#ffd0cc}
 .filebtn{display:inline-block}
@@ -142,46 +151,46 @@ input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 4px var(--
 .segs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
 .segs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
 .seg{
-  flex:1 0 auto;border:3px solid var(--ink);background:#fff;border-radius:10px;padding:6px 9px;font-weight:800;font-size:13px;
+  flex:1 0 auto;border:3px solid var(--line);background:var(--card);border-radius:10px;padding:6px 9px;font-weight:800;font-size:13px;
   transform:skew(-8deg);
 }
-.seg b{background:var(--ink);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-left:3px}
-.seg.on{background:var(--sky);box-shadow:3px 3px 0 var(--ink)}
+.seg b{background:var(--chip);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-left:3px}
+.seg.on{background:var(--sky);box-shadow:3px 3px 0 var(--shade)}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
 .chip2{
-  flex:none;border:3px solid var(--ink);background:#fff;border-radius:999px;padding:5px 12px;font-weight:800;font-size:13.5px;white-space:nowrap;
+  flex:none;border:3px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13.5px;white-space:nowrap;
 }
-.chip2.on{background:var(--pink);box-shadow:2px 2px 0 var(--ink)}
+.chip2.on{background:var(--pink);box-shadow:2px 2px 0 var(--shade)}
 #mustToggle.on{background:var(--coral)}
 
 .summary{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 12px}
-.summary span{background:var(--ink);color:#fff;border-radius:8px;padding:3px 10px;font-size:13px;font-weight:800}
+.summary span{background:var(--chip);color:#fff;border-radius:8px;padding:3px 10px;font-size:13px;font-weight:800}
 
 .group{margin-bottom:20px}
 .group h2{
   display:flex;align-items:center;gap:8px;margin:0 0 8px;font-family:var(--font-head);font-weight:400;letter-spacing:1.5px;font-size:24px;
 }
 .group h2 .gem{
-  width:30px;height:30px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-size:15px;
+  width:30px;height:30px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font-size:15px;
   background:radial-gradient(circle at 32% 28%, #fff 0 10%, var(--c) 45%, color-mix(in srgb, var(--c) 65%, #000));
 }
 .group h2 small{font-family:var(--font-body);font-size:13px;font-weight:800;opacity:.65;letter-spacing:0}
 
 .item{
-  display:flex;align-items:stretch;gap:0;margin-bottom:8px;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;
+  display:flex;align-items:stretch;gap:0;margin-bottom:8px;background:var(--card);border:3px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;
 }
 .item .chk{
-  width:54px;flex:none;border:0;border-right:3px solid var(--ink);background:#f4f1e6;font-size:22px;display:grid;place-items:center;
+  width:54px;flex:none;border:0;border-right:3px solid var(--line);background:var(--card2);font-size:22px;display:grid;place-items:center;
 }
 .item.st-binnen .chk{background:var(--mint)}
-.item.st-wens .chk{background:#e9defc}
+.item.st-wens .chk{background:var(--wens)}
 .item .body{flex:1;min-width:0;padding:9px 12px;cursor:pointer}
 .item .name{font-weight:800;font-size:16px;line-height:1.2}
 .item.st-binnen .name{text-decoration:line-through;opacity:.55}
 .item .qty{font-family:var(--font-head);letter-spacing:1px;color:var(--coral);font-size:18px;margin-left:4px}
 .item .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;font-size:13px}
 .item .note{font-size:13px;opacity:.75;margin-top:3px;font-weight:600}
-.badge{border:2px solid var(--ink);border-radius:6px;padding:0 6px;font-size:11px;font-weight:800;text-transform:uppercase}
+.badge{border:2px solid var(--line);border-radius:6px;padding:0 6px;font-size:11px;font-weight:800;text-transform:uppercase}
 .badge.must{background:var(--coral)}.badge.handig{background:var(--sky)}.badge.luxe{background:var(--violet)}
 .price{font-weight:800}
 .item a{color:inherit;font-weight:800}
@@ -189,25 +198,25 @@ input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 4px var(--
 
 /* ============ TIPS ============ */
 .tip{
-  position:relative;background:#fff;border:3px solid var(--ink);border-radius:18px;padding:12px 14px 12px;margin:0 0 16px 14px;box-shadow:var(--shadow);cursor:pointer;
+  position:relative;background:var(--card);border:3px solid var(--line);border-radius:18px;padding:12px 14px 12px;margin:0 0 16px 14px;box-shadow:var(--shadow);cursor:pointer;
 }
 .tip::before{ /* spraakwolk-staartje */
-  content:"";position:absolute;left:-17px;top:20px;width:0;height:0;border:10px solid transparent;border-right:14px solid var(--ink);
+  content:"";position:absolute;left:-17px;top:20px;width:0;height:0;border:10px solid transparent;border-right:14px solid var(--line);
 }
 .tip::after{
-  content:"";position:absolute;left:-11px;top:22px;width:0;height:0;border:8px solid transparent;border-right:11px solid #fff;
+  content:"";position:absolute;left:-11px;top:22px;width:0;height:0;border:8px solid transparent;border-right:11px solid var(--card);
 }
 .tip h4{margin:0 0 4px;font-size:16.5px;display:flex;gap:8px;align-items:center}
 .tip h4 .em{font-size:20px}
 .tip p{margin:0;font-size:14.5px;line-height:1.4;font-weight:600}
 .tip .foot2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
 .tip .bron{font-size:12px;font-weight:800;opacity:.6}
-.tip .bron.mine{opacity:1;background:var(--sun);border:2px solid var(--ink);border-radius:6px;padding:0 6px}
+.tip .bron.mine{opacity:1;background:var(--sun);border:2px solid var(--line);border-radius:6px;padding:0 6px}
 .tip .btn{padding:4px 10px;font-size:13px}
-.tip.have{background:#f3fff9}.tip.have::after{border-right-color:#f3fff9}
+.tip.have{background:var(--tiphave)}.tip.have::after{border-right-color:var(--tiphave)}
 
 /* ============ CARDS (instellingen) ============ */
-.card{background:#fff;border:3px solid var(--ink);border-radius:16px;box-shadow:var(--shadow);padding:14px;margin-bottom:16px}
+.card{background:var(--card);border:3px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px;margin-bottom:16px}
 .card h3{margin:0 0 10px;font-family:var(--font-head);font-weight:400;letter-spacing:1.5px;font-size:22px}
 .card label{display:block;font-weight:800;font-size:14px;margin-bottom:10px}
 .card label input{margin-top:4px}
@@ -217,7 +226,7 @@ input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 4px var(--
 
 /* ============ NAV / FAB ============ */
 .bottom{
-  position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:#fff;border-top:4px solid var(--ink);
+  position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:var(--card);border-top:4px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom);
 }
 .tabbtn{flex:1;border:0;background:none;padding:8px 0 6px;font-size:22px;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.1}
@@ -225,16 +234,16 @@ input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 4px var(--
 .tabbtn.on{background:var(--sun);box-shadow:inset 0 4px 0 var(--ink)}
 .fab{
   position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;width:62px;height:62px;border-radius:50%;
-  border:4px solid var(--ink);background:var(--coral);font-family:var(--font-head);font-size:38px;line-height:1;color:#fff;
-  -webkit-text-stroke:1.5px var(--ink);box-shadow:4px 4px 0 var(--ink);
+  border:4px solid var(--line);background:var(--coral);font-family:var(--font-head);font-size:38px;line-height:1;color:#fff;
+  -webkit-text-stroke:1.5px var(--ink);box-shadow:4px 4px 0 var(--shade);
 }
 .fab:active{transform:translate(4px,4px);box-shadow:none}
 .fab[hidden]{display:none}
 
 /* ============ DIALOG ============ */
 dialog{
-  border:4px solid var(--ink);border-radius:20px;padding:0;width:min(520px,94vw);max-height:92vh;overflow:auto;
-  box-shadow:8px 8px 0 var(--ink);background:var(--paper);color:var(--ink);
+  border:4px solid var(--line);border-radius:20px;padding:0;width:min(520px,94vw);max-height:92vh;overflow:auto;
+  box-shadow:8px 8px 0 var(--shade);background:var(--paper);color:var(--text);
 }
 dialog::backdrop{background:rgba(26,26,58,.55)}
 dialog form{padding:16px}
@@ -245,8 +254,8 @@ dialog textarea{min-height:76px;resize:vertical}
 .pick{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .pick label{margin:0}
 .pick input{position:absolute;opacity:0;pointer-events:none;width:0;height:0}
-.pick span{display:inline-block;border:3px solid var(--ink);background:#fff;border-radius:10px;padding:6px 12px;font-weight:800;font-size:14px;cursor:pointer}
-.pick input:checked + span{background:var(--sun);box-shadow:2px 2px 0 var(--ink)}
+.pick span{display:inline-block;border:3px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px;font-weight:800;font-size:14px;cursor:pointer}
+.pick input:checked + span{background:var(--sun);box-shadow:2px 2px 0 var(--shade)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
 .actions .left{margin-right:auto}
@@ -255,7 +264,7 @@ dialog textarea{min-height:76px;resize:vertical}
 /* ============ TOAST / CELEBRATE ============ */
 .toast{
   position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;pointer-events:none;
-  z-index:60;background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;font-weight:800;max-width:90vw;text-align:center;transition:all .3s;
+  z-index:60;background:var(--chip);color:#fff;border-radius:12px;padding:10px 16px;font-weight:800;max-width:90vw;text-align:center;transition:all .3s;
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .celebrate{
@@ -266,10 +275,10 @@ dialog textarea{min-height:76px;resize:vertical}
 @keyframes flash{0%{filter:brightness(3)}100%{filter:none}}
 .celebrate h2{
   margin:0;font-family:var(--font-head);font-weight:400;font-size:clamp(48px,16vw,110px);letter-spacing:3px;color:#fff;line-height:.95;
-  -webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:6px 6px 0 var(--ink);transform:rotate(-4deg) skew(-6deg);
+  -webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:6px 6px 0 var(--shade);transform:rotate(-4deg) skew(-6deg);
 }
 .celebrate p{font-weight:800;font-size:18px;max-width:420px;margin:14px auto}
-.fly{position:absolute;bottom:-70px;width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-size:24px;
+.fly{position:absolute;bottom:-70px;width:54px;height:54px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font-size:24px;
   background:radial-gradient(circle at 32% 28%, #fff 0 10%, var(--c) 45%, color-mix(in srgb, var(--c) 65%, #000));
   box-shadow:0 0 22px 6px var(--c);animation:fly 3.2s ease-in infinite}
 @keyframes fly{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(-120vh) rotate(360deg)}}
@@ -286,30 +295,91 @@ dialog textarea{min-height:76px;resize:vertical}
 .hint{font-size:13px;opacity:.75;margin:6px 0 12px}
 .sitgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sitcard{
-  display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;background:#fff;
-  border:3px solid var(--ink);border-radius:16px;box-shadow:var(--shadow);min-height:112px;
+  display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;background:var(--card);
+  border:3px solid var(--line);border-radius:16px;box-shadow:var(--shadow);min-height:112px;
 }
 .sitcard:active{transform:translate(4px,4px);box-shadow:none}
 .sitcard .em{font-size:30px;line-height:1}
 .sitcard b{font-size:15.5px;line-height:1.15}
 .sitcard small{font-size:12.5px;font-weight:800;opacity:.75}
-.sitcard small em{font-style:normal;color:#c2410c}
+.sitcard small em{font-style:normal;color:var(--warn)}
 .sitcard.add{background:var(--sun);justify-content:center;align-items:center;text-align:center}
 .sitcard.add .em{font-family:var(--font-head)}
 .back{margin-bottom:10px;padding:6px 12px;font-size:14px}
 .sithead{margin:4px 0 8px;font-family:var(--font-head);font-weight:400;letter-spacing:1.5px;font-size:32px;display:flex;gap:8px;align-items:center}
-.sitbar{position:relative;height:26px;border:3px solid var(--ink);border-radius:8px;background:#fff;overflow:hidden;margin-bottom:10px;box-shadow:3px 3px 0 var(--ink)}
+.sitbar{position:relative;height:26px;border:3px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden;margin-bottom:10px;box-shadow:3px 3px 0 var(--shade)}
 .sitbar div{height:100%;background:linear-gradient(90deg,var(--sky),var(--mint));transition:width .4s}
 .sitbar span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:800}
 .sitactions{margin-bottom:12px}
 .sitactions .btn{padding:6px 12px;font-size:14px}
 .badge.missing{background:#ffe08a}
 .sits{font-size:13px;letter-spacing:1px}
-.pklist{max-height:52vh;overflow:auto;border:3px solid var(--ink);border-radius:12px;background:#fff;padding:4px 10px;margin-bottom:12px}
+.pklist{max-height:52vh;overflow:auto;border:3px solid var(--line);border-radius:12px;background:var(--card);padding:4px 10px;margin-bottom:12px}
 .pkh{margin:10px 0 2px;font-family:var(--font-head);font-weight:400;letter-spacing:1.2px;font-size:19px}
 .pk{display:flex;align-items:center;gap:10px;padding:6px 0;font-weight:700;font-size:15px;cursor:pointer}
-.pk input{width:22px;height:22px;accent-color:var(--ink);flex:none;margin:0;padding:0;box-shadow:none}
+.pk input{width:22px;height:22px;accent-color:var(--sun);flex:none;margin:0;padding:0;box-shadow:none}
 @media (min-width:700px){.sitgrid{grid-template-columns:repeat(3,1fr)}}
+
+/* ============ THEMA ============ */
+/* Donker: de gele kop blijft bewust fel (power-up!), de rest wordt donker navy. */
+html[data-theme=dark]{
+  color-scheme:dark;
+  --paper:#0d1130; --text:#f5f2ff; --line:#5560c8; --shade:#02030f; --card:#1a2050; --card2:#252d68; --chip:#2e3670;
+  --dots:rgba(255,255,255,.05); --warn:#ffa45c; --wens:#33295f; --tiphave:#16305a;
+}
+.hero,.celebrate{--text:#1a1a3a;--line:#1a1a3a;--shade:#1a1a3a;--card:#fff;--chip:#1a1a3a;color:#1a1a3a}
+.btn.pow,.btn.danger,.seg.on,.chip2.on,.pick input:checked + span,.badge,.sync-pill,.sitcard.add,.tabbtn.on,.tip .bron.mine,.badge.missing{color:var(--ink)}
+.sitbar span{color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+select option{background:var(--card);color:var(--text)}
+html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation:none!important;transition:none!important}
+
+/* ============ WIE ============ */
+.who{
+  --h:200;display:inline-grid;place-items:center;min-width:26px;height:22px;padding:0 5px;border-radius:999px;
+  border:2px solid var(--line);background:hsl(var(--h) 85% 72%);color:#1a1a3a;font-size:11px;font-weight:800;letter-spacing:.3px;
+}
+.when{font-size:12px;font-weight:800;opacity:.7}
+.card input[type=text]{margin-top:4px}
+.card .pick{margin-bottom:10px}
+.switch{display:flex;align-items:center;gap:10px;font-weight:800;font-size:14px;margin-bottom:6px}
+.switch input{width:22px;height:22px;flex:none;margin:0;padding:0;accent-color:var(--sun);box-shadow:none}
+.recent{display:flex;flex-direction:column;gap:6px}
+.recent div{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.recent div span.t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.about{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margin:0}
+.about dt{opacity:.65;font-weight:700}.about dd{margin:0;font-weight:800;word-break:break-all}
+.whoprev{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-top:-2px}
+.addedby{font-size:12.5px;font-weight:700;opacity:.65;margin:-4px 0 10px}
+
+/* ============ INKLAPBAAR (v0.4) ============ */
+.acc{margin-bottom:12px}
+.acc-h{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  background:var(--card);color:var(--text);border:3px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
+  padding:8px 12px;font-family:var(--font-head);font-weight:400;font-size:22px;letter-spacing:1.5px;line-height:1.1;
+}
+.acc.open .acc-h{background:var(--card2)}
+.acc-h:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--shade)}
+.acc-h .chev{font-family:var(--font-body);font-size:15px;width:16px;text-align:center;flex:none}
+.acc-h .grow{flex:1;min-width:0}
+.acc-h small{font-family:var(--font-body);font-size:13px;font-weight:800;opacity:.75;letter-spacing:0;flex:none}
+.acc-h .gem{
+  width:30px;height:30px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font-size:15px;flex:none;
+  background:radial-gradient(circle at 32% 28%, #fff 0 10%, var(--c) 45%, color-mix(in srgb, var(--c) 65%, #000));
+}
+.acc-h .mini{display:block;width:54px;height:10px;border:2px solid var(--line);border-radius:6px;background:var(--card);overflow:hidden;flex:none}
+.acc-h .mini b{display:block;height:100%;background:var(--mint)}
+.acc-b{margin-top:10px}
+.acc-b .pkh:first-child{margin-top:0}
+.mini2{padding:3px 10px;font-size:13px;margin-left:auto}
+.summary .mini2{background:var(--card);color:var(--text)}
+
+.item.info .chk{background:#ffe08a;color:var(--ink);cursor:default}
+.item.info .name{font-weight:700}
+.banner{border:3px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 12px;box-shadow:var(--shadow);background:#c9f7e1;color:var(--ink)}
+.banner.stale{background:#ffe9a8}
+.banner small{display:block;font-size:13px;font-weight:700;margin:4px 0 8px;opacity:.85}
+.banner b{font-size:16px}
 
 </style>
 </head>
@@ -384,6 +454,24 @@ dialog textarea{min-height:76px;resize:vertical}
   <!-- ============ INSTELLINGEN ============ -->
   <section id="tab-instellingen" class="tab" hidden>
     <div class="card">
+      <h3>👤 Jij</h3>
+      <label>Voornaam <input id="meName" type="text" maxlength="30" autocomplete="off"></label>
+      <label>Initialen (zo zie je het bij afgevinkte dingen; Amir = AK en Mandy = MJ staan vast) <input id="meIni" type="text" maxlength="3" autocomplete="off" placeholder="bijv. AK"></label>
+      <div class="whoprev">Zo ziet de ander jou: <span id="mePrev"></span></div>
+    </div>
+
+    <div class="card">
+      <h3>🎨 Weergave</h3>
+      <div class="pick" id="themePick">
+        <label><input type="radio" name="theme" value="light"><span>☀️ Licht</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>🌙 Donker</span></label>
+        <label><input type="radio" name="theme" value="auto"><span>📱 Automatisch</span></label>
+      </div>
+      <label class="switch"><input id="motionOff" type="checkbox"> Minder beweging (stopt de animaties)</label>
+      <p class="hint">Automatisch volgt de instelling van je telefoon. Deze keuzes gelden alleen op dit toestel.</p>
+    </div>
+
+    <div class="card">
       <h3>📅 Uitgerekende datum</h3>
       <input id="dueDate" type="date">
     </div>
@@ -394,8 +482,15 @@ dialog textarea{min-height:76px;resize:vertical}
       <label>Deel deze link met je partner (één keer openen is genoeg)
         <input id="shareLink" type="text" readonly>
       </label>
-      <div class="row"><button class="btn pow" id="copyLink" type="button">Kopieer link</button></div>
-      <p class="hint">Tip: zet de app op je beginscherm via menu → Toevoegen aan startscherm (Android). Op iPhone: Delen → Zet op beginscherm.</p>
+      <div class="row">
+        <button class="btn pow" id="copyLink" type="button">Kopieer link</button>
+        <button class="btn" id="syncBtn" type="button">↻ Nu synchroniseren</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>🕘 Recent afgevinkt</h3>
+      <div id="recent" class="recent"></div>
     </div>
 
     <div class="card">
@@ -403,12 +498,19 @@ dialog textarea{min-height:76px;resize:vertical}
       <div class="row">
         <button class="btn" id="exportBtn" type="button">⬇️ Exporteer JSON</button>
         <label class="btn filebtn">⬆️ Importeer JSON<input id="importFile" type="file" accept="application/json" hidden></label>
-        <button class="btn danger" id="resetBtn" type="button">Alles wissen</button>
       </div>
       <p class="hint">Importeren voegt samen met wat er al staat (nieuwste wijziging wint).</p>
+      <div class="row">
+        <button class="btn" id="refreshBtn" type="button">🔄 Vernieuw app</button>
+        <button class="btn danger" id="resetBtn" type="button">Alles wissen op dit toestel</button>
+      </div>
+      <p class="hint">“Vernieuw app” haalt de nieuwste versie op als je telefoon een oude kopie bewaart.</p>
     </div>
 
-    <p class="foot">Baby Power-Up! · v0.2</p>
+    <div class="card">
+      <h3>ℹ️ Over</h3>
+      <dl class="about" id="about"></dl>
+    </div>
   </section>
 </main>
 
@@ -566,40 +668,63 @@ window.BABY_SEED_SITS = [
   { id: 'ziekenhuis', naam: 'Ziekenhuistas',           emoji: '🏥', verb: 'Inpakken' },
 ];
 
-/* "Let op"-punten per situatie (tekst, geen item van de lijst). Alleen onderaan toevoegen. */
+/* Punten per situatie (tekst, geen item van de lijst). Alleen ONDERAAN toevoegen: het id komt uit de positie.
+   kind 'todo' = "Niet vergeten": checklist die je per keer afvinkt.
+   kind 'info' = "Let op": naslag, wordt niet afgevinkt. */
 const NOTES = [
   // Oppas
-  ['oppas', 'Noodnummers goed zichtbaar: jullie mobiel, huisarts of huisartsenpost, 112 en het adres van het huis.'],
-  ['oppas', 'Spreek af waar jullie zijn, wanneer jullie terug zijn en wanneer de oppas mag bellen.'],
-  ['oppas', 'Voeding: wanneer, hoeveel en hoe. Laat ook zien hoe je de baby laat boeren.'],
-  ['oppas', 'Slapen: op de rug, in een slaapzak, in een leeg bedje. Nooit met bedekt hoofd.'],
-  ['oppas', 'Laat het slaapritueel zien en waaraan je merkt dat de baby moe is.'],
-  ['oppas', 'Huilen: troosten kan nooit kwaad. Nooit schudden: leg de baby veilig neer en neem even een pauze als het te veel wordt.'],
-  ['oppas', 'Baby nooit alleen laten op de commode of een andere verhoging.'],
-  ['oppas', 'Huisdieren niet alleen laten met de baby.'],
-  ['oppas', 'Zeg wat te doen als de baby er niet goed uitziet of koorts heeft: bel jullie of de huisarts(enpost).'],
-  ['oppas', 'Doe een rondje door het huis: waar liggen luiers, kleding, doekjes en de thermometer?'],
-  ['oppas', 'Eerste keer? Laat de oppas eerst kennismaken terwijl jullie er nog zijn. Geef je borstvoeding, laat de baby dan op tijd wennen aan de fles.'],
+  ['oppas', 'Noodnummers goed zichtbaar: jullie mobiel, huisarts of huisartsenpost, 112 en het adres van het huis.', 'todo'],
+  ['oppas', 'Spreek af waar jullie zijn, wanneer jullie terug zijn en wanneer de oppas mag bellen.', 'todo'],
+  ['oppas', 'Voeding: wanneer, hoeveel en hoe. Laat ook zien hoe je de baby laat boeren.', 'todo'],
+  ['oppas', 'Slapen: op de rug, in een slaapzak, in een leeg bedje. Nooit met bedekt hoofd.', 'info'],
+  ['oppas', 'Laat het slaapritueel zien en waaraan je merkt dat de baby moe is.', 'todo'],
+  ['oppas', 'Huilen: troosten kan nooit kwaad. Nooit schudden: leg de baby veilig neer en neem even een pauze als het te veel wordt.', 'info'],
+  ['oppas', 'Baby nooit alleen laten op de commode of een andere verhoging.', 'info'],
+  ['oppas', 'Huisdieren niet alleen laten met de baby.', 'info'],
+  ['oppas', 'Zeg wat te doen als de baby er niet goed uitziet of koorts heeft: bel jullie of de huisarts(enpost).', 'info'],
+  ['oppas', 'Doe een rondje door het huis: waar liggen luiers, kleding, doekjes en de thermometer?', 'todo'],
+  ['oppas', 'Eerste keer? Laat de oppas eerst kennismaken terwijl jullie er nog zijn. Geef je borstvoeding, laat de baby dan op tijd wennen aan de fles.', 'info'],
   // Logeren
-  ['logeren', 'Leg alles op bed en kijk waar je echt niet zonder kan. Daarna pas inpakken.'],
-  ['logeren', 'Slaapplek bij opa & oma: op de rug, in een slaapzak, in een leeg bedje.'],
-  ['logeren', 'Dubbele spullen bij opa & oma (zoals een relax of autostoel) scheelt veel sjouwen.'],
-  ['logeren', 'Houd zoveel mogelijk de vaste tijden aan: baby’s hebben baat bij rust en regelmaat.'],
-  ['logeren', 'Check of alles in de auto past, inclusief kinderwagen en reisbedje.'],
+  ['logeren', 'Leg alles op bed en kijk waar je echt niet zonder kan. Daarna pas inpakken.', 'todo'],
+  ['logeren', 'Slaapplek bij opa & oma: op de rug, in een slaapzak, in een leeg bedje.', 'info'],
+  ['logeren', 'Dubbele spullen bij opa & oma (zoals een relax of autostoel) scheelt veel sjouwen.', 'info'],
+  ['logeren', 'Houd zoveel mogelijk de vaste tijden aan: baby’s hebben baat bij rust en regelmaat.', 'info'],
+  ['logeren', 'Check of alles in de auto past, inclusief kinderwagen en reisbedje.', 'todo'],
   // Op bezoek
-  ['bezoek', 'Laat de baby niet van hand tot hand gaan. Vraag bezoek om eerst de handen te wassen.'],
-  ['bezoek', 'Spreek een rustig plekje af om te voeden en de baby te laten slapen.'],
-  ['bezoek', 'Plan een eindtijd, zodat het niet te druk of te lang wordt.'],
+  ['bezoek', 'Laat de baby niet van hand tot hand gaan. Vraag bezoek om eerst de handen te wassen.', 'info'],
+  ['bezoek', 'Spreek een rustig plekje af om te voeden en de baby te laten slapen.', 'info'],
+  ['bezoek', 'Plan een eindtijd, zodat het niet te druk of te lang wordt.', 'info'],
   // Dagje uit
-  ['uit', 'Check het weer: baby’s kunnen slecht tegen warmte of extreme kou.'],
-  ['uit', 'Controleer de luiertas voor je weggaat: luiers, doekjes, reservekleding, fopspeen.'],
+  ['uit', 'Check het weer: baby’s kunnen slecht tegen warmte of extreme kou.', 'info'],
+  ['uit', 'Controleer de luiertas voor je weggaat: luiers, doekjes, reservekleding, fopspeen.', 'todo'],
   // Ziekenhuis
-  ['ziekenhuis', 'Identiteitsbewijs en zorgverzekeringspas.'],
-  ['ziekenhuis', 'Telefoon, oplader en eventueel een powerbank.'],
-  ['ziekenhuis', 'Zet het autostoeltje van tevoren al eens in de auto.'],
-  ['ziekenhuis', 'Kraampakket thuis klaar en kraamzorg op de hoogte.'],
+  ['ziekenhuis', 'Identiteitsbewijs en zorgverzekeringspas.', 'todo'],
+  ['ziekenhuis', 'Telefoon, oplader en eventueel een powerbank.', 'todo'],
+  ['ziekenhuis', 'Zet het autostoeltje van tevoren al eens in de auto.', 'todo'],
+  ['ziekenhuis', 'Kraampakket thuis klaar en kraamzorg op de hoogte.', 'todo'],
+
+  // ---- Toegevoegd in v0.4: "Niet vergeten" voor je de deur uitgaat ----
+  ['bezoek', 'Luiertas gecheckt: luiers, doekjes, reservekleding, fopspeen.', 'todo'],
+  ['bezoek', 'Voeding voor onderweg: flesjes, poeder of afgekolfde melk, thermosfles met warm water.', 'todo'],
+  ['bezoek', 'Kinderwagen, autostoeltje en luiertas in de auto en goed vastgezet.', 'todo'],
+  ['bezoek', 'Eigen spullen: sleutels, portemonnee, telefoon en oplader.', 'todo'],
+  ['bezoek', 'Plan de rit rond de voeding en het slaapje van de baby.', 'todo'],
+  ['bezoek', 'Vraag opa & oma wat er al staat (bedje, stoel, luiers): dat hoef je dan niet mee te nemen.', 'todo'],
+  ['logeren', 'Luiertas aangevuld, met een extra set kleding per dag.', 'todo'],
+  ['logeren', 'Voeding voor de hele periode, of weten waar je het ter plekke kunt kopen.', 'todo'],
+  ['logeren', 'Eigen spullen: sleutels, portemonnee, telefoon en oplader.', 'todo'],
+  ['logeren', 'Zorgverzekeringspas en het telefoonnummer van de huisarts mee.', 'todo'],
+  ['logeren', 'Thuis: ramen dicht, verwarming lager, planten en post geregeld.', 'todo'],
+  ['uit', 'Eigen spullen: sleutels, portemonnee, telefoon en oplader.', 'todo'],
+  ['uit', 'Voeding en water mee, ook als je maar kort weg bent.', 'todo'],
+  ['uit', 'Zon: een hoedje en schaduw. Kou: een extra laagje en een deken.', 'todo'],
+  ['oppas', 'Voeding klaargezet en uitgelegd hoe je het opwarmt.', 'todo'],
+  ['oppas', 'Telefoon opgeladen en geluid aan.', 'todo'],
+  ['oppas', 'Schone luiers, doekjes en reservekleding binnen handbereik.', 'todo'],
 ];
-window.BABY_SEED_NOTES = NOTES.map(([sit, text], i) => ({ id: 'n' + String(i + 1).padStart(3, '0'), sit, text }));
+window.BABY_SEED_NOTES = NOTES.map(([sit, text, kind], i) => ({ id: 'n' + String(i + 1).padStart(3, '0'), sit, text, kind }));
+// Soort per startpunt. Staat los van de opgeslagen records, zodat het ook werkt voor lijsten die al bestaan.
+window.NOTE_KIND = Object.fromEntries(window.BABY_SEED_NOTES.map(n => [n.id, n.kind]));
 
 window.BABY_SEED_ITEMS = ITEMS.map(([name, cat, prio, qty, note], i) => ({
   id: 's' + String(i + 1).padStart(3, '0'),
@@ -758,6 +883,29 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
+const VERSION = '0.4.0', BUILD = '2 december 2026';
+
+/* ───────── Wie ben ik (per toestel) + initialen ───────── */
+const me = () => LS.get('bp:me', null);
+// Alleen de voornaam is nodig. Amir is altijd AK en Mandy altijd MJ, wat je ook invult.
+const KNOWN = { amir: 'AK', mandy: 'MJ' };
+const firstName = name => String(name || '').trim().split(/\s+/)[0] || '';
+const norm = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const knownIni = name => KNOWN[norm(firstName(name))] || '';
+const iniOf = name => { const f = firstName(name); return f ? (knownIni(name) || f.slice(0, 2).toUpperCase()) : ''; };
+const hue = str => [...str].reduce((a, ch) => a + ch.charCodeAt(0) * 47, 0) % 360;
+const fmtDate = t => new Date(t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+const who = (ini, name, at) => (ini = knownIni(name) || ini) ? `<span class="who" style="--h:${hue(ini)}" title="${esc((name || ini) + (at ? ' · ' + fmtDate(at) : ''))}">${esc(ini)}</span>` : '';
+const stamp = () => { const m = me(); return m ? { by: m.ini, byn: m.name } : {}; };
+/* Wie heeft dit item binnengehaald? Wordt gewist als het weer "nog nodig" is. */
+function doneFields(status, old) {
+  if (status === 'binnen') {
+    if (old.status === 'binnen' && old.doneAt) return {};
+    const m = me() || {}; return { doneBy: m.ini || '', doneName: m.name || '', doneAt: now() };
+  }
+  return { doneBy: null, doneName: null, doneAt: null };
+}
+
 /* ───────── Lijstcode (#baby=…) ───────── */
 const hashCode = () => { const m = location.hash.match(/^#baby=([a-z0-9]{8,40})$/i); return m ? m[1].toLowerCase() : ''; };
 function newCode() {
@@ -814,6 +962,23 @@ const activeSits = () => {
   return live('sits').sort((a, b) => rank(a) - rank(b));
 };
 
+/* ───────── Inklapbare groepen (stand per toestel onthouden) ───────── */
+const openMap = LS.get('bp:open', {});
+const isOpen = (key, def) => (key in openMap ? openMap[key] : def);
+const setOpen = (key, v) => { openMap[key] = v; LS.set('bp:open', openMap); };
+// Een ander filter? Dan gelden weer de standaardstanden (met filter: open, zonder: dicht).
+const resetListOpen = () => { Object.keys(openMap).filter(k => k.startsWith('list:')).forEach(k => delete openMap[k]); LS.set('bp:open', openMap); };
+const accHead = (c, right) => `<span class="gem" style="--c:${c.kleur}">${c.emoji}</span><span class="grow">${esc(c.naam)}</span>${right || ''}`;
+function acc(key, def, head, body) {
+  const o = isOpen(key, def);
+  return `<div class="group acc ${o ? 'open' : ''}" data-key="${esc(key)}" data-open="${o ? 1 : 0}">
+    <button class="acc-h" type="button" data-act="acc" aria-expanded="${o}"><span class="chev">${o ? '▾' : '▸'}</span>${head}</button>
+    ${o ? `<div class="acc-b">${body}</div>` : ''}
+  </div>`;
+}
+const accAllBtn = (prefix, ids, allOpen) =>
+  `<button class="btn mini2" type="button" data-act="accall" data-v="${allOpen ? 'close' : 'open'}" data-pre="${prefix}" data-ids="${ids.join(',')}">${allOpen ? '▴ Alles dicht' : '▾ Alles open'}</button>`;
+
 /* ───────── Statistieken ───────── */
 function stats() {
   const its = activeItems();
@@ -838,7 +1003,7 @@ function tier(p) {
 
 /* ───────── Render ───────── */
 function render() {
-  renderHero(); renderFilters(); renderList(); renderSits(); renderTips();
+  renderHero(); renderFilters(); renderList(); renderSits(); renderTips(); renderSettings();
   $('#fab').hidden = ui.tab === 'instellingen';
 }
 
@@ -883,27 +1048,30 @@ const RANK_S = { nodig: 0, wens: 1, binnen: 2 }, RANK_P = { must: 0, handig: 1, 
 
 function renderList() {
   const s = stats();
-  $('#summary').innerHTML =
-    `<span>🛒 Nog kopen: ${s.todo.length}${s.todoCost ? ' · ±' + eur(s.todoCost) : ''}</span>` +
-    `<span>⭐ Wensen: ${s.wish.length}${s.wishCost ? ' · ±' + eur(s.wishCost) : ''}</span>`;
-
   const q = ui.q.trim().toLowerCase();
+  const filtered = !!q || ui.status !== 'alle' || ui.cat !== 'alle' || ui.must; // met een filter staan de groepen standaard open
   const its = activeItems().filter(i =>
     (ui.status === 'alle' || i.status === ui.status) &&
     (ui.cat === 'alle' || i.cat === ui.cat) &&
     (!ui.must || i.prio === 'must') &&
     (!q || (i.name + ' ' + (i.note || '')).toLowerCase().includes(q)));
+  const groups = CATS.map(c => ({
+    c, g: its.filter(i => (CATS.some(x => x.id === i.cat) ? i.cat : 'spelen') === c.id)
+      .sort((a, b) => RANK_S[a.status] - RANK_S[b.status] || RANK_P[a.prio] - RANK_P[b.prio] || a.name.localeCompare(b.name, 'nl')),
+  })).filter(x => x.g.length);
+  const allOpen = groups.length > 0 && groups.every(x => isOpen('list:' + x.c.id, filtered));
+  $('#summary').innerHTML =
+    `<span>🛒 Nog kopen: ${s.todo.length}${s.todoCost ? ' · ±' + eur(s.todoCost) : ''}</span>` +
+    `<span>⭐ Wensen: ${s.wish.length}${s.wishCost ? ' · ±' + eur(s.wishCost) : ''}</span>` +
+    (groups.length ? accAllBtn('list:', groups.map(x => x.c.id), allOpen) : '');
 
   if (!its.length) { $('#listBody').innerHTML = `<div class="empty">Niks gevonden. Tik op ＋ om iets toe te voegen.</div>`; return; }
-  $('#listBody').innerHTML = CATS.map(c => {
-    const g = its.filter(i => (CATS.some(x => x.id === i.cat) ? i.cat : 'spelen') === c.id)
-      .sort((a, b) => RANK_S[a.status] - RANK_S[b.status] || RANK_P[a.prio] - RANK_P[b.prio] || a.name.localeCompare(b.name, 'nl'));
-    if (!g.length) return '';
+  $('#listBody').innerHTML = groups.map(({ c, g }) => {
     const done = g.filter(i => i.status === 'binnen').length;
-    return `<div class="group">
-      <h2><span class="gem" style="--c:${c.kleur}">${c.emoji}</span>${esc(c.naam)} <small>${done}/${g.length}</small></h2>
-      ${g.map(itemHTML).join('')}
-    </div>`;
+    const plain = ui.status === 'alle' && !q && !ui.must;
+    const right = (plain ? `<i class="mini"><b style="width:${Math.round(done / g.length * 100)}%"></b></i>` : '') +
+      `<small>${plain ? `${done}/${g.length}` : g.length}</small>`;
+    return acc('list:' + c.id, filtered, accHead(c, right), g.map(itemHTML).join(''));
   }).join('');
 }
 
@@ -916,6 +1084,7 @@ function itemHTML(i) {
       <div class="name">${esc(i.name)}${i.qty > 1 ? `<span class="qty">×${i.qty}</span>` : ''}</div>
       <div class="meta">
         <span class="badge ${i.prio}">${PRIO[i.prio]}</span>
+        ${i.status === 'binnen' && i.doneBy ? who(i.doneBy, i.doneName, i.doneAt) + (i.doneAt ? `<span class="when">${fmtDate(i.doneAt)}</span>` : '') : ''}
         ${i.price ? `<span class="price">${eur(i.price * (i.qty || 1))}</span>` : ''}
         ${sits ? `<span class="sits" title="Gebruikt bij situaties">${sits}</span>` : ''}
         ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">🔗 link</a>` : ''}
@@ -926,18 +1095,26 @@ function itemHTML(i) {
 }
 
 /* ───────── Situaties ───────── */
+/* Een situatie is een vaste lijst die blijft bestaan. De vinkjes horen bij "deze keer" en maak je met
+   "Nieuwe keer" weer leeg. 'todo'-punten (niet vergeten) tellen mee als checklist; 'info'-punten (let op) zijn naslag. */
 const ckey = (sit, id) => sit + ':' + id;
 const isDone = (sit, id) => !!(state.checks[ckey(sit, id)] && state.checks[ckey(sit, id)].done);
+const noteKind = n => n.kind || (window.NOTE_KIND || {})[n.id] || 'todo';
 function rowsFor(sitId) {
   const items = activeItems().filter(i => (i.sit || []).includes(sitId))
     .sort((a, b) => CATS.findIndex(c => c.id === a.cat) - CATS.findIndex(c => c.id === b.cat) || a.name.localeCompare(b.name, 'nl'));
   const notes = live('notes').filter(n => n.sit === sitId).sort((a, b) => a.id.localeCompare(b.id));
-  return { items, notes };
+  return { items, todos: notes.filter(n => noteKind(n) === 'todo'), infos: notes.filter(n => noteKind(n) === 'info') };
 }
 function sitProgress(sitId) {
-  const { items, notes } = rowsFor(sitId);
-  const all = [...items, ...notes];
-  return { total: all.length, done: all.filter(r => isDone(sitId, r.id)).length, missing: items.filter(i => i.status !== 'binnen').length };
+  const { items, todos } = rowsFor(sitId);
+  const all = [...items, ...todos];
+  const marks = all.filter(r => isDone(sitId, r.id)).map(r => state.checks[ckey(sitId, r.id)]);
+  const lastRec = marks.reduce((m, c) => (!m || c.upd > m.upd ? c : m), null);
+  return {
+    total: all.length, done: marks.length, missing: items.filter(i => i.status !== 'binnen').length,
+    last: lastRec ? lastRec.upd : 0, lastBy: lastRec ? lastRec.by : '', lastByn: lastRec ? lastRec.byn : '',
+  };
 }
 
 function renderSits() {
@@ -945,63 +1122,98 @@ function renderSits() {
   const sit = ui.sit && state.sits[ui.sit] && !state.sits[ui.sit].del ? state.sits[ui.sit] : null;
   if (!sit) {
     ui.sit = null;
-    el.innerHTML = `<p class="hint">Kies een situatie en zie in één oogopslag wat er mee moet of op gelet moet worden.</p>
+    el.innerHTML = `<p class="hint">Kies een situatie en zie in één oogopslag wat er mee moet en wat je niet moet vergeten. De lijst blijft altijd staan, ook voor de volgende keer.</p>
       <div class="sitgrid">${activeSits().map(s => {
         const p = sitProgress(s.id);
+        const info = !p.total ? 'nog leeg' : p.done === p.total ? `✅ alles klaar${p.last ? ' · ' + fmtDate(p.last) : ''}` : p.done ? `${p.done}/${p.total} klaar` : `${p.total} punten`;
         return `<button class="sitcard" data-act="sit" data-v="${esc(s.id)}">
           <span class="em">${s.emoji}</span><b>${esc(s.naam)}</b>
-          <small>${p.total ? `${p.done}/${p.total} klaar` : 'nog leeg'}${p.missing ? ` · <em>${p.missing} nog kopen</em>` : ''}</small>
+          <small>${info}${p.missing ? ` · <em>${p.missing} nog kopen</em>` : ''}</small>
         </button>`;
       }).join('')}
         <button class="sitcard add" data-act="addsit"><span class="em">＋</span><b>Nieuwe situatie</b></button>
       </div>`;
     return;
   }
-  const { items, notes } = rowsFor(sit.id);
+  const { items, todos, infos } = rowsFor(sit.id);
   const p = sitProgress(sit.id);
   const row = (r, isItem) => {
-    const d = isDone(sit.id, r.id);
+    const d = isDone(sit.id, r.id), ck = state.checks[ckey(sit.id, r.id)];
     return `<div class="item st-${d ? 'binnen' : 'nodig'}" data-id="${esc(r.id)}">
       <button class="chk" data-act="chk" aria-label="Afvinken">${d ? '✅' : '⬜'}</button>
       <div class="body" data-act="${isItem ? 'edit' : 'editnote'}">
         <div class="name">${esc(isItem ? r.name : r.text)}${isItem && r.qty > 1 ? `<span class="qty">×${r.qty}</span>` : ''}</div>
-        ${isItem && r.status !== 'binnen' ? `<div class="meta"><span class="badge missing">${r.status === 'wens' ? '⭐ wens' : '🛒 nog kopen'}</span></div>` : ''}
+        ${(isItem && r.status !== 'binnen') || (d && ck.by) ? `<div class="meta">
+          ${isItem && r.status !== 'binnen' ? `<span class="badge missing">${r.status === 'wens' ? '⭐ wens' : '🛒 nog kopen'}</span>` : ''}
+          ${d && ck.by ? who(ck.by, ck.byn, ck.upd) + `<span class="when">${fmtDate(ck.upd)}</span>` : ''}</div>` : ''}
         ${isItem && r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
       </div>
     </div>`;
   };
+  const infoRow = n => `<div class="item info" data-id="${esc(n.id)}"><span class="chk">⚠️</span>
+    <div class="body" data-act="editnote"><div class="name">${esc(n.text)}</div></div></div>`;
+  const doneOf = list => list.filter(r => isDone(sit.id, r.id)).length;
+  const sub = (cnt, d, t) => `<small>${t ? d + '/' + t : cnt}</small>`;
+
+  // Meenemen: onderverdeeld per categorie
+  const itemsBody = items.length
+    ? CATS.map(c => { const g = items.filter(i => (CATS.some(x => x.id === i.cat) ? i.cat : 'spelen') === c.id);
+        return g.length ? `<h4 class="pkh">${c.emoji} ${esc(c.naam)}</h4>` + g.map(i => row(i, true)).join('') : ''; }).join('')
+    : '<div class="empty">Nog niks. Tik op “＋ Uit mijn lijst”.</div>';
+
+  const last = p.last ? fmtDate(p.last) : '';
+  const lastWho = p.lastBy ? who(p.lastBy, p.lastByn, p.last) : '';
+  const allDone = p.total > 0 && p.done === p.total;
+  const stale = p.done > 0 && !allDone && p.last && now() - p.last > 12 * 3600e3;
+  const banner = allDone
+    ? `<div class="banner ok"><b>🎉 Alles klaar!</b> Veel plezier.<small>Laatst afgevinkt: ${lastWho} ${last}. De lijst blijft bewaard. Gaan jullie een volgende keer weer? Maak dan de vinkjes leeg.</small>
+        <button class="btn pow" data-act="resetsit">↺ Nieuwe keer: vinkjes leegmaken</button></div>`
+    : stale
+      ? `<div class="banner stale"><b>⏳ Dit zijn de vinkjes van ${last}</b> ${lastWho}<small>Gaan jullie nu weer? Begin dan opnieuw. De lijst zelf blijft staan.</small>
+          <button class="btn pow" data-act="resetsit">↺ Nieuwe keer beginnen</button></div>`
+      : '';
+
   el.innerHTML = `
     <button class="btn back" data-act="sitback">← Alle situaties</button>
     <h2 class="sithead"><span>${sit.emoji}</span> ${esc(sit.naam)}</h2>
     <div class="sitbar"><div style="width:${p.total ? Math.round(p.done / p.total * 100) : 0}%"></div><span>${p.done}/${p.total} klaar</span></div>
     ${p.missing ? `<div class="summary"><span>🛒 ${p.missing} ${p.missing === 1 ? 'ding hebben' : 'dingen hebben'} we nog niet binnen</span></div>` : ''}
+    ${banner}
     <div class="row sitactions">
-      <button class="btn" data-act="resetsit">↺ Opnieuw beginnen</button>
+      <button class="btn" data-act="resetsit">↺ Nieuwe keer</button>
       <button class="btn" data-act="picker">＋ Uit mijn lijst</button>
       <button class="btn" data-act="editsit">✏️</button>
     </div>
+    <p class="hint">Dit is jullie vaste lijst. Vink af wat je klaar hebt. Volgende keer maak je met “Nieuwe keer” de vinkjes weer leeg.</p>
     <form id="noteForm" class="quick" autocomplete="off">
-      <input id="noteIn" type="text" placeholder="Punt toevoegen (bijv. wifi-code, allergie…)" maxlength="300">
+      <input id="noteIn" type="text" placeholder="Niet vergeten toevoegen (bijv. sleutels, powerbank…)" maxlength="300">
       <button class="btn pow" type="submit">＋</button>
     </form>
-    <div class="group"><h2>🎒 ${esc(sit.verb || 'Meenemen')} <small>${items.length}</small></h2>
-      ${items.length ? items.map(i => row(i, true)).join('') : '<div class="empty">Nog niks. Tik op “＋ Uit mijn lijst”.</div>'}</div>
-    <div class="group"><h2>⚠️ Let op <small>${notes.length}</small></h2>
-      ${notes.length ? notes.map(n => row(n, false)).join('') : '<div class="empty">Nog geen aandachtspunten.</div>'}</div>`;
+    ${acc(`sit:${sit.id}:items`, true, `<span class="grow">🎒 ${esc(sit.verb || 'Meenemen')}</span>${sub(items.length, doneOf(items), items.length)}`, itemsBody)}
+    ${acc(`sit:${sit.id}:todo`, true, `<span class="grow">✅ Niet vergeten</span>${sub(todos.length, doneOf(todos), todos.length)}`,
+      todos.length ? todos.map(n => row(n, false)).join('') : '<div class="empty">Nog niks. Voeg hierboven iets toe.</div>')}
+    ${infos.length ? acc(`sit:${sit.id}:info`, true, `<span class="grow">⚠️ Let op</span>${sub(infos.length)}`, infos.map(infoRow).join('')) : ''}`;
 }
 
-function setCheck(sit, id, done) { state.checks[ckey(sit, id)] = { id: ckey(sit, id), done, upd: now() }; }
+function setCheck(sit, id, done) { state.checks[ckey(sit, id)] = { id: ckey(sit, id), done, upd: now(), ...(done ? stamp() : {}) }; }
 function resetSit(sitId) {
-  const { items, notes } = rowsFor(sitId);
-  [...items, ...notes].forEach(r => { if (isDone(sitId, r.id)) setCheck(sitId, r.id, false); });
-  commit(); toast('Opnieuw beginnen ✨');
+  const { items, todos } = rowsFor(sitId);
+  const marked = [...items, ...todos].filter(r => isDone(sitId, r.id));
+  if (!marked.length) { toast('De vinkjes zijn al leeg'); return; }
+  if (marked.length < items.length + todos.length && !confirm('Alle vinkjes weer leegmaken? Dat geldt ook voor de ander.')) return;
+  marked.forEach(r => setCheck(sitId, r.id, false));
+  commit(); toast('Lijst weer leeg: klaar voor de volgende keer ✨');
 }
 
 function openNote(id, sitId) {
   const n = id ? state.notes[id] : { sit: sitId, text: '' };
+  const kind = id ? noteKind(n) : 'todo';
   $('#dlg').innerHTML = `<form id="noteDlg" data-id="${esc(id || '')}" data-sit="${esc(n.sit)}">
     <h3>${id ? 'Punt aanpassen' : 'Nieuw punt'}</h3>
     <label class="f">Tekst<textarea name="text" required maxlength="300">${esc(n.text)}</textarea></label>
+    <div class="f">Soort<div class="pick">
+      <label><input type="radio" name="kind" value="todo" ${kind === 'todo' ? 'checked' : ''}><span>✅ Niet vergeten</span></label>
+      <label><input type="radio" name="kind" value="info" ${kind === 'info' ? 'checked' : ''}><span>⚠️ Let op</span></label></div></div>
     <div class="actions">
       ${id ? '<button type="button" class="btn danger left" data-act="delnote">Verwijderen</button>' : ''}
       <button type="button" class="btn" data-act="closedlg">Annuleren</button>
@@ -1042,6 +1254,63 @@ function openPicker(sitId) {
   $('#dlg').showModal();
 }
 
+/* ───────── Instellingen ───────── */
+let lastSync = null;
+function renderSettings() {
+  const its = activeItems();
+  const recent = its.filter(i => i.status === 'binnen' && i.doneAt).sort((a, b) => b.doneAt - a.doneAt).slice(0, 8);
+  $('#recent').innerHTML = recent.length
+    ? recent.map(i => `<div>${who(i.doneBy, i.doneName, i.doneAt) || '<span class="who">?</span>'}<span class="t">${esc(i.name)}</span><span class="when">${fmtDate(i.doneAt)}</span></div>`).join('')
+    : '<p class="hint">Nog niks afgevinkt. Zodra iemand iets binnenhaalt, zie je hier wie het was.</p>';
+  const m = me() || {};
+  const rows = [
+    ['Versie', 'v' + VERSION], ['Gemaakt op', BUILD],
+    ['Ingelogd als', m.name ? `${m.name} (${m.ini})` : '-'],
+    ['Items', `${its.length} (${its.filter(i => i.status === 'binnen').length} binnen)`],
+    ['Tips', String(activeTips().length)],
+    ['Lijstcode', code],
+    ['Sync', API_URL ? API_URL.replace(/^https?:\/\//, '') : 'niet ingesteld'],
+    ['Laatst gesynct', lastSync ? lastSync.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '-'],
+  ];
+  $('#about').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+}
+
+/* Thema: licht / donker / automatisch (volgt je telefoon). Alleen per toestel. */
+function applyTheme() {
+  const th = LS.get('bp:theme', 'auto');
+  const dark = th === 'dark' || (th === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.motion = LS.get('bp:motion', 'on');
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+function showMe() {
+  const m = me() || { name: '', ini: '' };
+  $('#meName').value = m.name; $('#meIni').value = m.ini;
+  $('#meIni').readOnly = !!knownIni(m.name);
+  $('#mePrev').innerHTML = m.ini ? who(m.ini, m.name) : '<span class="when">nog niet ingesteld</span>';
+}
+function saveMe(name, ini) {
+  name = String(name || '').trim();
+  if (!name) return false;
+  ini = knownIni(name) || (ini || '').trim().toUpperCase().slice(0, 3) || iniOf(name);
+  LS.set('bp:me', { name, ini });
+  showMe(); renderSettings(); return true;
+}
+/* Eerste keer openen: voornaam vragen. Kan niet worden weggeklikt. De initialen maken we zelf. */
+function openWelcome() {
+  $('#dlg').innerHTML = `<form id="welcomeForm">
+    <h3>Welkom! 👋</h3>
+    <p class="hint">Alleen je voornaam is genoeg. Daar maken we je initialen van, zodat jullie bij alles wat je afvinkt zien wie het gedaan heeft.</p>
+    <label class="f">Je voornaam<input name="name" id="wName" required maxlength="30" autocomplete="off" placeholder="bijv. Amir" autofocus></label>
+    <div class="whoprev">Zo ziet de ander jou: <span id="wPrev"></span></div>
+    <div class="actions"><button class="btn pow" type="submit">Aan de slag</button></div>
+  </form>`;
+  const n = $('#wName'), p = $('#wPrev');
+  n.addEventListener('input', () => { p.innerHTML = n.value.trim() ? who(iniOf(n.value), n.value) : ''; });
+  $('#dlg').showModal();
+}
+
 /* ───────── Tips ───────── */
 function renderTips() {
   $('#tipKind').innerHTML = Object.entries(KIND).map(([k, l]) =>
@@ -1051,18 +1320,26 @@ function renderTips() {
 
   const tips = activeTips().filter(t => t.kind === ui.tipKind && (ui.tipCat === 'alle' || t.cat === ui.tipCat))
     .sort((a, b) => (b.upd || 0) - (a.upd || 0) || a.id.localeCompare(b.id));
-  $('#tipsBody').innerHTML = tips.length ? tips.map(t => {
+  const card = t => {
     const c = cat(t.cat), mine = !/^t\d/.test(t.id);
     const onList = t.kind === 'have' && CATS.some(x => x.id === t.cat);
     return `<article class="tip ${t.kind}" data-id="${esc(t.id)}" data-act="edittip">
       <h4><span class="em">${c.emoji}</span>${esc(t.title)}</h4>
       <p>${esc(t.text)}</p>
       <div class="foot2">
-        <span class="bron ${mine ? 'mine' : ''}">${mine ? '✍️ Eigen tip' : '📖 ' + esc(t.bron || '')}</span>
+        <span class="bron ${mine ? 'mine' : ''}">${mine ? '✍️ Eigen tip' : '📖 ' + esc(t.bron || '')}</span>${mine && t.addedBy ? who(t.addedBy, '', 0) : ''}
         ${onList ? `<button class="btn" data-act="tip2list">＋ Op mijn lijst</button>` : ''}
       </div>
     </article>`;
-  }).join('') : `<div class="empty">Nog geen tips hier. Tik op ＋ om er zelf een toe te voegen.</div>`;
+  };
+  if (!tips.length) { $('#tipsBody').innerHTML = `<div class="empty">Nog geen tips hier. Tik op ＋ om er zelf een toe te voegen.</div>`; return; }
+  if (ui.tipCat !== 'alle') { $('#tipsBody').innerHTML = tips.map(card).join(''); return; }
+  // "Alle": per categorie inklapbaar
+  const pre = 'tips:' + ui.tipKind + ':';
+  const groups = TIPCATS.map(c => ({ c, g: tips.filter(t => (TIPCATS.some(x => x.id === t.cat) ? t.cat : 'algemeen') === c.id) })).filter(x => x.g.length);
+  const allOpen = groups.every(x => isOpen(pre + x.c.id, false));
+  $('#tipsBody').innerHTML = `<div class="summary">${accAllBtn(pre, groups.map(x => x.c.id), allOpen)}</div>` +
+    groups.map(({ c, g }) => acc(pre + c.id, false, accHead(c, `<small>${g.length}</small>`), g.map(card).join(''))).join('');
 }
 
 /* ───────── Acties: items ───────── */
@@ -1076,7 +1353,8 @@ function setTab(t) {
 function upsertItem(rec) { state.items[rec.id] = { ...rec, upd: now() }; commit(); }
 function toggleItem(id) {
   const i = state.items[id]; if (!i) return;
-  upsertItem({ ...i, status: i.status === 'binnen' ? 'nodig' : 'binnen' });
+  const st = i.status === 'binnen' ? 'nodig' : 'binnen';
+  upsertItem({ ...i, status: st, ...doneFields(st, i) });
 }
 
 function openItem(id, preset) {
@@ -1100,6 +1378,7 @@ function openItem(id, preset) {
     </div>
     <label class="f">Notitie<textarea name="note" maxlength="500">${esc(i.note)}</textarea></label>
     <label class="f">Link (optioneel)<input name="url" type="url" placeholder="https://…" value="${esc(i.url)}"></label>
+    ${i.addedBy ? `<div class="addedby">Toegevoegd door ${who(i.addedBy, '', i.addedAt)}${i.addedAt ? ' op ' + fmtDate(i.addedAt) : ''}</div>` : ''}
     <div class="actions">
       ${id ? '<button type="button" class="btn danger left" data-act="delitem">Verwijderen</button>' : ''}
       <button type="button" class="btn" data-act="closedlg">Annuleren</button>
@@ -1112,8 +1391,10 @@ function saveItem(f) {
   const d = new FormData(f), id = f.dataset.id || uid();
   const old = state.items[id] || {};
   const price = parseFloat(String(d.get('price')).replace(',', '.'));
+  const status = d.get('status');
   upsertItem({
-    ...old, id, name: d.get('name').trim(), cat: d.get('cat'), status: d.get('status'), prio: d.get('prio'), sit: d.getAll('sit'),
+    ...old, id, name: d.get('name').trim(), cat: d.get('cat'), status, prio: d.get('prio'), sit: d.getAll('sit'),
+    ...doneFields(status, old), ...(old.id ? {} : { addedBy: me()?.ini, addedAt: now() }),
     qty: Math.max(1, parseInt(d.get('qty')) || 1), price: isFinite(price) && price > 0 ? price : null,
     note: d.get('note').trim(), url: d.get('url').trim(),
   });
@@ -1141,7 +1422,7 @@ function openTip(id) {
 function saveTip(f) {
   const d = new FormData(f), id = f.dataset.id || uid();
   const old = state.tips[id] || {};
-  state.tips[id] = { ...old, id, kind: d.get('kind'), cat: d.get('cat'), title: d.get('title').trim(), text: d.get('text').trim(), bron: d.get('bron').trim(), upd: now() };
+  state.tips[id] = { ...old, id, kind: d.get('kind'), cat: d.get('cat'), title: d.get('title').trim(), text: d.get('text').trim(), bron: d.get('bron').trim(), upd: now(), ...(old.id ? {} : { addedBy: me()?.ini }) };
   ui.tipKind = d.get('kind');
   commit(); $('#dlg').close();
 }
@@ -1149,13 +1430,13 @@ function tipToList(id) {
   const t = state.tips[id]; if (!t) return;
   const name = t.item || t.title;
   if (activeItems().some(i => i.name.toLowerCase() === name.toLowerCase())) { toast('Staat al op je lijst 👍'); return; }
-  upsertItem({ id: uid(), name, cat: t.cat, status: 'nodig', prio: 'handig', qty: 1, price: null, note: '', url: '', sit: [] });
+  upsertItem({ id: uid(), name, cat: t.cat, status: 'nodig', prio: 'handig', qty: 1, price: null, note: '', url: '', sit: [], addedBy: me()?.ini, addedAt: now() });
   toast(`“${name}” staat nu op je lijst`);
 }
 function quickAdd(e) {
   e.preventDefault();
   const name = $('#quickName').value.trim(); if (!name) return;
-  upsertItem({ id: uid(), name, cat: $('#quickCat').value, status: ui.status === 'wens' ? 'wens' : 'nodig', prio: 'handig', qty: 1, price: null, note: '', url: '', sit: [] });
+  upsertItem({ id: uid(), name, cat: $('#quickCat').value, status: ui.status === 'wens' ? 'wens' : 'nodig', prio: 'handig', qty: 1, price: null, note: '', url: '', sit: [], addedBy: me()?.ini, addedAt: now() });
   $('#quickName').value = ''; $('#quickName').focus();
 }
 
@@ -1179,7 +1460,7 @@ function setNet(s) {
   const p = $('#syncPill');
   p.className = 'sync-pill ' + (s === 'ok' ? 'ok' : s === 'off' ? 'err' : s === 'wait' ? 'busy' : '');
   p.textContent = s === 'ok' ? '☁️ gelijk' : s === 'off' ? '☁️ offline' : s === 'local' ? '☁️ alleen hier' : '☁️ …';
-  $('#syncStatus').textContent = s === 'ok' ? 'Verbonden. Wijzigingen staan binnen een paar seconden bij de ander.'
+  $('#syncStatus').textContent = s === 'ok' ? 'Verbonden. Wijzigingen staan binnen ongeveer 10 seconden bij de ander.'
     : s === 'off' ? 'Geen verbinding. Je kunt gewoon doorgaan; alles wordt bijgewerkt zodra je weer bereik hebt.'
     : s === 'local' ? 'Nog niet gekoppeld aan de Cloudflare Worker: de lijst staat alleen op dit toestel.' : 'Bezig met verbinden…';
 }
@@ -1206,7 +1487,8 @@ async function sync(push) {
       remote = await call('POST', state);
       changed = merge(state, remote) || changed;
     }
-    if (changed) { persist(); render(); }
+    lastSync = new Date();
+    if (changed) { persist(); render(); } else renderSettings();
     setNet('ok');
   } catch { setNet('off'); }
   syncing = false;
@@ -1221,10 +1503,12 @@ document.addEventListener('click', e => {
   const id = el.closest('[data-id]')?.dataset.id;
   switch (act) {
     case 'tab': setTab(v); break;
-    case 'status': ui.status = v; render(); break;
-    case 'cat': ui.cat = v; render(); break;
-    case 'must': ui.must = !ui.must; render(); break;
-    case 'orb': setTab('lijst'); ui.cat = ui.cat === v ? 'alle' : v; render(); $('#listBody').scrollIntoView({ behavior: 'smooth', block: 'start' }); break;
+    case 'acc': { const g = el.closest('[data-key]'); setOpen(g.dataset.key, g.dataset.open !== '1'); render(); break; }
+    case 'accall': el.dataset.ids.split(',').forEach(k => setOpen(el.dataset.pre + k, v === 'open')); render(); break;
+    case 'status': ui.status = v; resetListOpen(); render(); break;
+    case 'cat': ui.cat = v; resetListOpen(); render(); break;
+    case 'must': ui.must = !ui.must; resetListOpen(); render(); break;
+    case 'orb': setTab('lijst'); ui.cat = ui.cat === v ? 'alle' : v; resetListOpen(); render(); $('#listBody').scrollIntoView({ behavior: 'smooth', block: 'start' }); break;
     case 'toggle': toggleItem(id); break;
     case 'edit': openItem(id); break;
     case 'add':
@@ -1253,15 +1537,17 @@ document.addEventListener('click', e => {
     case 'syncnow': API_URL ? sync(false) : setTab('instellingen'); break;
   }
 });
-$('#dlg').addEventListener('click', e => { if (e.target === $('#dlg')) $('#dlg').close(); });
+$('#dlg').addEventListener('click', e => { if (e.target === $('#dlg') && me()) $('#dlg').close(); });
+$('#dlg').addEventListener('cancel', e => { if (!me()) e.preventDefault(); }); // Esc mag het welkomstscherm niet sluiten
 $('#dlg').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, d = new FormData(f);
-  if (f.id === 'itemForm') saveItem(f);
+  if (f.id === 'welcomeForm') { if (saveMe(d.get('name'))) { $('#dlg').close(); render(); toast(`Welkom, ${me().name}! 🎉`); } }
+  else if (f.id === 'itemForm') saveItem(f);
   else if (f.id === 'tipForm') saveTip(f);
   else if (f.id === 'noteDlg') {
     const id = f.dataset.id || uid(), old = state.notes[id] || {};
-    state.notes[id] = { ...old, id, sit: f.dataset.sit, text: d.get('text').trim(), upd: now() };
+    state.notes[id] = { ...old, id, sit: f.dataset.sit, text: d.get('text').trim(), kind: d.get('kind') === 'info' ? 'info' : 'todo', upd: now(), ...(old.id ? {} : { addedBy: me()?.ini, addedAt: now() }) };
     commit(); $('#dlg').close();
   } else if (f.id === 'sitForm') {
     const id = f.dataset.id || uid(), old = state.sits[id] || {};
@@ -1281,11 +1567,11 @@ document.addEventListener('submit', e => {
   else if (e.target.id === 'noteForm') {
     e.preventDefault();
     const text = $('#noteIn').value.trim(); if (!text) return;
-    const id = uid(); state.notes[id] = { id, sit: ui.sit, text, upd: now() };
+    const id = uid(); state.notes[id] = { id, sit: ui.sit, text, kind: 'todo', upd: now(), addedBy: me()?.ini, addedAt: now() };
     commit(); $('#noteIn').focus();
   }
 });
-$('#search').addEventListener('input', e => { ui.q = e.target.value; renderList(); });
+$('#search').addEventListener('input', e => { ui.q = e.target.value; resetListOpen(); renderList(); });
 
 // Instellingen
 const shareLink = () => location.origin + location.pathname + '#baby=' + code;
@@ -1296,6 +1582,20 @@ $('#copyLink').addEventListener('click', async () => {
   catch { $('#shareLink').select(); toast('Selecteer en kopieer de link'); }
 });
 $('#dueDate').addEventListener('change', e => { state.meta = { ...state.meta, due: e.target.value || '', dueUpd: now() }; commit(); });
+$('#meName').addEventListener('change', e => { const m = me() || {}; const old = iniOf(m.name || ''); saveMe(e.target.value, m.ini && m.ini !== old ? m.ini : ''); });
+$('#meIni').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase(); });
+$('#meIni').addEventListener('change', e => { const m = me(); if (m) saveMe(m.name, e.target.value); });
+document.querySelectorAll('#themePick input').forEach(r => r.addEventListener('change', () => { LS.set('bp:theme', r.value); applyTheme(); }));
+$('#motionOff').addEventListener('change', e => { LS.set('bp:motion', e.target.checked ? 'off' : 'on'); applyTheme(); });
+$('#syncBtn').addEventListener('click', () => { if (API_URL) { toast('Bezig met synchroniseren…'); sync(false); } else toast('Nog geen Worker gekoppeld'); });
+$('#refreshBtn').addEventListener('click', async () => {
+  try {
+    const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
+    await Promise.all(regs.map(r => r.unregister()));
+    if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+  } catch {}
+  location.reload();
+});
 $('#exportBtn').addEventListener('click', () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
@@ -1316,7 +1616,8 @@ $('#resetBtn').addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(false); });
 window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
-setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 4000);
+// Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
+setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
 
 /* ───────── Start ───────── */
 // Installeerbaar op Android. Op iPhone bewust niet: daar zou de lijstcode uit de link verloren gaan.
@@ -1324,9 +1625,14 @@ if (!/iPad|iPhone|iPod/.test(navigator.userAgent)) { const l = document.createEl
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 seed(); persist();
 $('#dueDate').value = state.meta.due || '';
+document.querySelectorAll('#themePick input').forEach(r => { r.checked = r.value === LS.get('bp:theme', 'auto'); });
+$('#motionOff').checked = LS.get('bp:motion', 'on') === 'off';
+applyTheme();
+{ const m0 = me(); if (m0) saveMe(m0.name, m0.ini); else showMe(); } // zet Amir/Mandy altijd op AK/MJ
 setNet(net);
 render();
 sync(false);
+if (!me()) openWelcome();
 })();
 
 </script>
