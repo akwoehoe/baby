@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffd23f">
+<meta name="theme-color" content="#FFE2BA">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Baby Power-Up">
@@ -12,7 +12,7 @@
 <title>Baby Power-Up!</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <script>
 /* ───────────── INSTELLING ─────────────
    Adres van je Cloudflare Worker (zonder / aan het eind), na `wrangler deploy`.
@@ -26,382 +26,340 @@ const API_URL = "https://baby.a-khodaie1.workers.dev";
 } catch {} })();
 </script>
 <style>
+/* ============================================================
+   Baby Power-Up! — zacht Dragon Ball Super-thema
+   Warm oranje, hemelsblauw en lavendel op crème. Rustig en overzichtelijk.
+   ============================================================ */
 :root{
-  --ink:#1a1a3a; --sun:#ffd23f; --sky:#4cc9f0; --pink:#ff8fab; --mint:#7bdcb5;
-  --coral:#ff7f6e; --violet:#b794f6; --paper:#fffaf0; --white:#fff;
-  --shadow:4px 4px 0 var(--shade);
-  /* Thema (licht): kleuren die per modus wisselen */
-  --text:#1a1a3a; --line:#1a1a3a; --shade:#1a1a3a; --card:#fff; --card2:#f4f1e6; --chip:#1a1a3a;
-  --dots:rgba(26,26,58,.07); --warn:#c2410c; --wens:#e9defc; --tiphave:#f3fff9;
-  --font-head:'Bangers', Impact, 'Arial Black', sans-serif;
+  --orange:#F59E3D; --orange-d:#E8851A; --orange-soft:#FFE8CC;
+  --blue:#4F86D8;   --blue-soft:#DCEAFF;
+  --lav:#A992E8;    --lav-soft:#ECE6FB;
+  --mint:#BFEBD7;   --mint-d:#6FC6A0;
+  --rose:#F28B94;   --sun:#FFD36B;
+  --paper:#FFF8EF; --card:#FFFFFF; --card2:#FFF3E3; --text:#23304F; --muted:#6B7690;
+  --line:#EADFCF; --line2:#D6C9B5; --shade:rgba(35,48,79,.09); --chip:#23304F;
+  --warn:#C2410C; --wens:#F1ECFD; --tiphave:#EEF6FF; --ok:#E6F8EF; --stale:#FFF1CC;
+  --shadow:0 2px 10px var(--shade);
+  --ink:#23304F;
+  --font-head:'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-body:'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+html[data-theme=dark]{
+  color-scheme:dark;
+  --paper:#11172F; --card:#1A2244; --card2:#222B55; --text:#F1EFFF; --muted:#A5AECB;
+  --line:#2C376A; --line2:#3E4A82; --shade:rgba(0,0,0,.32); --chip:#2C376A;
+  --warn:#FFA45C; --wens:#2B2457; --tiphave:#18305A; --ok:#17382F; --stale:#3B3217;
+  --orange-soft:#4A3520; --blue-soft:#1F3563; --lav-soft:#2E2858;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scroll-behavior:smooth}
 body{
-  margin:0; font-family:var(--font-body); font-weight:600; color:var(--text);
-  background:
-    radial-gradient(circle, var(--dots) 1.5px, transparent 2px) 0 0/16px 16px,
-    var(--paper);
-  padding-bottom:calc(92px + env(safe-area-inset-bottom));
-  min-height:100vh;
+  margin:0;font-family:var(--font-body);font-weight:600;color:var(--text);background:var(--paper);
+  padding-bottom:calc(88px + env(safe-area-inset-bottom));min-height:100vh;line-height:1.35;
 }
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer}
 input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,h4{font-family:var(--font-head)}
 
-/* ============ HERO ============ */
+/* ============ KOP ============ */
 .hero{
-  position:relative; overflow:hidden; padding:10px 14px 12px;
-  border-bottom:5px solid var(--line);
-  background:radial-gradient(circle at 50% 35%, #fff9c4 0, #ffe066 45%, #ffc107 100%);
-}
-.rays{
-  position:absolute; left:50%; top:30%; width:260vmax; height:260vmax; margin:-130vmax 0 0 -130vmax;
-  background:repeating-conic-gradient(from 0deg, rgba(255,255,255,.55) 0 5deg, transparent 5deg 12deg);
-  animation:spin 90s linear infinite; pointer-events:none;
-  -webkit-mask-image:radial-gradient(circle, transparent 0, #000 12%); mask-image:radial-gradient(circle, transparent 0, #000 12%);
-}
-@keyframes spin{to{transform:rotate(360deg)}}
-.hero > *:not(.rays){position:relative}
-.sync-pill{
-  position:absolute!important; right:10px; top:10px; z-index:3;
-  border:3px solid var(--line); background:var(--card); border-radius:999px; padding:3px 10px; font-size:12px; font-weight:800;
-  box-shadow:2px 2px 0 var(--shade);
-}
-.sync-pill.ok{background:#c9f7e1}.sync-pill.err{background:#ffd0cc}.sync-pill.busy{background:#d8f3ff}
-.hero-inner{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px}
-.mascot{width:76px;height:76px;flex:none;filter:drop-shadow(3px 3px 0 rgba(26,26,58,.35))}
-.mascot .aura{transform-origin:60px 60px;animation:pulse 1.6s ease-in-out infinite}
-@keyframes pulse{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.08) rotate(6deg)}}
-h1{
-  margin:0; font-family:var(--font-head); font-weight:400; letter-spacing:2px; line-height:.95;
-  font-size:clamp(34px,9.5vw,58px); color:#fff; transform:rotate(-3deg) skew(-6deg);
-  -webkit-text-stroke:2.5px var(--ink); paint-order:stroke fill; text-shadow:4px 4px 0 var(--shade);
-}
-h1 span{display:block;color:var(--coral)}
-.countdown{
-  display:inline-block; margin-top:8px; background:var(--chip); color:#fff; border-radius:8px;
-  padding:2px 10px; font-size:13px; font-weight:800; transform:skew(-6deg);
-}
-.countdown:empty{display:none}
-
-.meter-wrap{max-width:520px;margin:8px auto 0}
-.meter-label{display:flex;justify-content:space-between;font-family:var(--font-head);letter-spacing:1.5px;font-size:18px}
-.meter{
-  position:relative; height:30px; border:4px solid var(--line); background:var(--card); border-radius:8px;
-  transform:skew(-10deg); overflow:hidden; box-shadow:var(--shadow);
-}
-.meter-fill{
-  height:100%; width:0; transition:width .8s cubic-bezier(.2,.9,.3,1.2);
+  position:relative;padding:12px 16px 14px;color:#23304F;
   background:
-    repeating-linear-gradient(45deg, rgba(255,255,255,.35) 0 8px, transparent 8px 16px),
-    linear-gradient(90deg, var(--sky), var(--mint), var(--sun), var(--coral));
-  background-size:32px 32px, 100% 100%; animation:stripes 1.2s linear infinite;
+    radial-gradient(circle at 92% 0%, rgba(120,170,245,.45), transparent 42%),
+    radial-gradient(circle at 0% 100%, rgba(169,146,232,.25), transparent 45%),
+    linear-gradient(180deg,#FFE2BA 0%,#FFF1DD 100%);
+  border-radius:0 0 26px 26px;box-shadow:0 4px 18px var(--shade);
 }
-@keyframes stripes{to{background-position:32px 0, 0 0}}
-.meter-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:1px;transform:skew(10deg);font-family:var(--font-head);font-size:22px;
-  -webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;color:#fff;letter-spacing:1px}
-.meter-sub{text-align:right;font-size:12px;font-weight:800;margin-top:4px}
+html[data-theme=dark] .hero{
+  color:#F1EFFF;
+  background:
+    radial-gradient(circle at 92% 0%, rgba(79,134,216,.40), transparent 45%),
+    radial-gradient(circle at 0% 100%, rgba(245,158,61,.20), transparent 50%),
+    linear-gradient(180deg,#27315E 0%,#1A2244 100%);
+}
+.hero-top{display:flex;align-items:center;gap:12px;padding-right:86px;min-height:64px}
+.mascot{width:60px;height:60px;flex:none}
+.mascot .halo{animation:breathe 4s ease-in-out infinite;transform-origin:60px 60px}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+h1{margin:0;font-weight:900;font-size:25px;line-height:1.05;letter-spacing:-.3px}
+h1 span{color:var(--orange-d)}
+html[data-theme=dark] h1 span{color:var(--sun)}
+.countdown{display:inline-block;margin-top:5px;background:rgba(255,255,255,.7);color:#23304F;border-radius:999px;padding:2px 11px;font-size:12.5px;font-weight:800}
+html[data-theme=dark] .countdown{background:rgba(255,255,255,.14);color:#F1EFFF}
+.countdown:empty{display:none}
+.sync-pill{
+  position:absolute;right:12px;top:12px;z-index:3;border:1.5px solid rgba(35,48,79,.14);background:rgba(255,255,255,.85);color:#23304F;
+  border-radius:999px;padding:4px 11px;font-size:12px;font-weight:800;
+}
+.sync-pill.ok{background:#D5F4E6}.sync-pill.err{background:#FFDAD6}.sync-pill.busy{background:#DCEAFF}
+html[data-theme=dark] .sync-pill{background:rgba(255,255,255,.14);color:#F1EFFF;border-color:rgba(255,255,255,.18)}
+html[data-theme=dark] .sync-pill.ok{background:#1D4A3B}html[data-theme=dark] .sync-pill.err{background:#58282B}
 
-.orbs{display:flex;flex-wrap:nowrap;justify-content:center;gap:2px;margin-top:8px}
-.orb{
-  --c:#ccc; --p:0; background:none;border:0;padding:0;flex:1 1 0;max-width:62px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;
-}
+.meter-wrap{margin-top:12px}
+.meter-label{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:800}
+.meter-label span:first-child{text-transform:uppercase;letter-spacing:.8px;font-size:11.5px;opacity:.75}
+.meter{position:relative;height:22px;border-radius:999px;background:rgba(255,255,255,.7);overflow:hidden;margin-top:4px;border:1.5px solid rgba(35,48,79,.1)}
+html[data-theme=dark] .meter{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.14)}
+.meter-fill{height:100%;width:0;border-radius:999px;transition:width .8s cubic-bezier(.2,.9,.3,1.1);background:linear-gradient(90deg,#8FC0FF,#A992E8 45%,#F59E3D)}
+.meter-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:900}
+.meter-pct b{font-weight:900}
+.meter-sub{text-align:right;font-size:11.5px;font-weight:700;margin-top:3px;opacity:.7}
+
+.orbs{display:flex;justify-content:center;gap:2px;margin-top:8px}
+.orb{--c:#ccc;--p:0;background:none;border:0;padding:0;flex:1 1 0;max-width:62px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px}
 .orb .ball{
-  position:relative; width:40px;height:40px;border-radius:50%;border:3px solid var(--line);
-  display:grid;place-items:center;font-size:18px;
-  background:radial-gradient(circle at 32% 28%, #fff 0 10%, var(--c) 42%, color-mix(in srgb, var(--c) 65%, #000) 100%);
-  filter:grayscale(.85) brightness(.95); opacity:.6; transition:all .4s;
+  position:relative;width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.9);display:grid;place-items:center;font-size:17px;
+  background:radial-gradient(circle at 32% 28%,#fff 0 10%,var(--c) 46%,color-mix(in srgb,var(--c) 78%,#7a6a58) 100%);
+  filter:grayscale(.8);opacity:.6;transition:all .4s;box-shadow:0 1px 4px var(--shade)
 }
 .orb .ring{
-  position:absolute; inset:-8px; border-radius:50%; pointer-events:none;
-  background:conic-gradient(var(--ink) calc(var(--p) * 1%), rgba(26,26,58,.18) 0);
-  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
-          mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+  position:absolute;inset:-6px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(var(--orange-d) calc(var(--p) * 1%),rgba(35,48,79,.12) 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+          mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))
 }
-.orb.lit .ball{filter:none;opacity:1;box-shadow:0 0 0 3px #fff, 0 0 20px 6px var(--c);animation:bob 2.2s ease-in-out infinite}
-.orb.lit .ring{background:conic-gradient(var(--ink) 100%, transparent 0)}
-.orb.sel .ball{outline:4px solid var(--line);outline-offset:3px}
-.orb .lbl{font-size:9.5px;font-weight:800;line-height:1.05;text-align:center;background:rgba(255,255,255,.75);border-radius:6px;padding:1px 4px}
-@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.orb.lit .ball{filter:none;opacity:1;box-shadow:0 0 0 3px #fff,0 0 16px 4px var(--c);animation:bob 2.6s ease-in-out infinite}
+.orb.lit .ring{background:conic-gradient(var(--orange-d) 100%,transparent 0)}
+.orb.sel .ball{outline:3px solid var(--blue);outline-offset:3px}
+.orb .lbl{font-size:8.5px;font-weight:800;line-height:1.1;text-align:center;background:rgba(255,255,255,.7);color:#23304F;border-radius:6px;padding:1px 2px;letter-spacing:-.1px;max-width:100%;overflow:hidden;white-space:nowrap}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 .orb.pop .ball{animation:pop .7s ease-out}
-@keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.5) rotate(10deg)}100%{transform:scale(1)}}
+@keyframes pop{0%{transform:scale(1)}30%{transform:scale(1.45)}100%{transform:scale(1)}}
 
-/* ============ MAIN ============ */
+/* ============ HOOFDDEEL ============ */
 main{max-width:760px;margin:0 auto;padding:16px 14px}
 .quick{display:flex;gap:8px;margin-bottom:12px}
 .quick input{flex:1;min-width:0}
-input,select,textarea{
-  border:3px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;width:100%;font-weight:700;
-}
 .quick select{width:auto;max-width:130px}
-input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 4px var(--sky)}
-.btn{
-  border:3px solid var(--line);background:var(--card);border-radius:12px;padding:9px 14px;font-weight:800;box-shadow:3px 3px 0 var(--shade);
-  transition:transform .08s, box-shadow .08s;
-}
-.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--shade)}
-.btn.pow{background:var(--sun)}
-.btn.danger{background:#ffd0cc}
-.filebtn{display:inline-block}
-
+input,select,textarea{border:1.5px solid var(--line2);border-radius:12px;background:var(--card);padding:10px 12px;width:100%;font-weight:700}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.8}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 28%,transparent)}
+select option{background:var(--card);color:var(--text)}
 .searchrow{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .searchrow input{flex:1;min-width:150px}
+
+.btn{border:1.5px solid var(--line2);background:var(--card);border-radius:12px;padding:9px 14px;font-weight:800;box-shadow:0 1px 3px var(--shade);transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.btn.pow{background:linear-gradient(180deg,#FFBE72,#F59E3D);border-color:#E8851A;color:#3B2205}
+.btn.danger{background:#FFE1DE;border-color:#F0AAA4;color:#7A1F18}
+html[data-theme=dark] .btn.danger{background:#4B2328;border-color:#7B3A40;color:#FFD9D6}
+.filebtn{display:inline-block}
+.mini2{padding:4px 11px;font-size:12.5px;margin-left:auto}
+
 .segs{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
 .segs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
-.seg{
-  flex:1 0 auto;border:3px solid var(--line);background:var(--card);border-radius:10px;padding:6px 9px;font-weight:800;font-size:13px;
-  transform:skew(-8deg);
-}
-.seg b{background:var(--chip);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-left:3px}
-.seg.on{background:var(--sky);box-shadow:3px 3px 0 var(--shade)}
+.seg{flex:1 0 auto;border:1.5px solid var(--line2);background:var(--card);border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px}
+.seg b{background:var(--line);color:var(--text);border-radius:999px;padding:0 7px;font-size:11.5px;margin-left:4px}
+.seg.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.seg.on b{background:rgba(255,255,255,.28);color:#fff}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
-.chip2{
-  flex:none;border:3px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13.5px;white-space:nowrap;
-}
-.chip2.on{background:var(--pink);box-shadow:2px 2px 0 var(--shade)}
-#mustToggle.on{background:var(--coral)}
+.chip2{flex:none;border:1.5px solid var(--line2);background:var(--card);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;white-space:nowrap}
+.chip2.on{background:var(--orange-soft);border-color:var(--orange);color:var(--text)}
 
-.summary{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 12px}
-.summary span{background:var(--chip);color:#fff;border-radius:8px;padding:3px 10px;font-size:13px;font-weight:800}
-
-.group{margin-bottom:20px}
-.group h2{
-  display:flex;align-items:center;gap:8px;margin:0 0 8px;font-family:var(--font-head);font-weight:400;letter-spacing:1.5px;font-size:24px;
-}
-.group h2 .gem{
-  width:30px;height:30px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font-size:15px;
-  background:radial-gradient(circle at 32% 28%, #fff 0 10%, var(--c) 45%, color-mix(in srgb, var(--c) 65%, #000));
-}
-.group h2 small{font-family:var(--font-body);font-size:13px;font-weight:800;opacity:.65;letter-spacing:0}
-
-.item{
-  display:flex;align-items:stretch;gap:0;margin-bottom:8px;background:var(--card);border:3px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;
-}
-.item .chk{
-  width:54px;flex:none;border:0;border-right:3px solid var(--line);background:var(--card2);font-size:22px;display:grid;place-items:center;
-}
-.item.st-binnen .chk{background:var(--mint)}
-.item.st-wens .chk{background:var(--wens)}
-.item .body{flex:1;min-width:0;padding:9px 12px;cursor:pointer}
-.item .name{font-weight:800;font-size:16px;line-height:1.2}
-.item.st-binnen .name{text-decoration:line-through;opacity:.55}
-.item .qty{font-family:var(--font-head);letter-spacing:1px;color:var(--coral);font-size:18px;margin-left:4px}
-.item .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;font-size:13px}
-.item .note{font-size:13px;opacity:.75;margin-top:3px;font-weight:600}
-.badge{border:2px solid var(--line);border-radius:6px;padding:0 6px;font-size:11px;font-weight:800;text-transform:uppercase}
-.badge.must{background:var(--coral)}.badge.handig{background:var(--sky)}.badge.luxe{background:var(--violet)}
-.price{font-weight:800}
-.item a{color:inherit;font-weight:800}
-.empty{text-align:center;padding:30px 10px;font-weight:800;opacity:.7}
-
-/* ============ TIPS ============ */
-.tip{
-  position:relative;background:var(--card);border:3px solid var(--line);border-radius:18px;padding:12px 14px 12px;margin:0 0 16px 14px;box-shadow:var(--shadow);cursor:pointer;
-}
-.tip::before{ /* spraakwolk-staartje */
-  content:"";position:absolute;left:-17px;top:20px;width:0;height:0;border:10px solid transparent;border-right:14px solid var(--line);
-}
-.tip::after{
-  content:"";position:absolute;left:-11px;top:22px;width:0;height:0;border:8px solid transparent;border-right:11px solid var(--card);
-}
-.tip h4{margin:0 0 4px;font-size:16.5px;display:flex;gap:8px;align-items:center}
-.tip h4 .em{font-size:20px}
-.tip p{margin:0;font-size:14.5px;line-height:1.4;font-weight:600}
-.tip .foot2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
-.tip .bron{font-size:12px;font-weight:800;opacity:.6}
-.tip .bron.mine{opacity:1;background:var(--sun);border:2px solid var(--line);border-radius:6px;padding:0 6px}
-.tip .btn{padding:4px 10px;font-size:13px}
-.tip.have{background:var(--tiphave)}.tip.have::after{border-right-color:var(--tiphave)}
-
-/* ============ CARDS (instellingen) ============ */
-.card{background:var(--card);border:3px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px;margin-bottom:16px}
-.card h3{margin:0 0 10px;font-family:var(--font-head);font-weight:400;letter-spacing:1.5px;font-size:22px}
-.card label{display:block;font-weight:800;font-size:14px;margin-bottom:10px}
-.card label input{margin-top:4px}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.hint{font-size:13px;opacity:.75;margin:6px 0 10px}
+.summary{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:2px 0 12px}
+.summary span{background:var(--blue-soft);color:var(--text);border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:800}
+.hint{font-size:13px;color:var(--muted);margin:6px 0 12px;font-weight:600}
+.empty{text-align:center;padding:26px 10px;font-weight:800;color:var(--muted)}
 .foot{text-align:center;font-size:12px;opacity:.5;font-weight:800}
 
-/* ============ NAV / FAB ============ */
-.bottom{
-  position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:var(--card);border-top:4px solid var(--line);
-  padding-bottom:env(safe-area-inset-bottom);
+/* ============ INKLAPBARE GROEPEN ============ */
+.group{margin-bottom:12px}
+.acc-h{
+  display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:var(--card);color:var(--text);border:1.5px solid var(--line);
+  border-radius:16px;box-shadow:var(--shadow);padding:10px 14px;font-family:var(--font-head);font-weight:800;font-size:16.5px;line-height:1.1
 }
-.tabbtn{flex:1;border:0;background:none;padding:8px 0 6px;font-size:22px;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.1}
-.tabbtn span{font-size:11px;font-weight:800}
-.tabbtn.on{background:var(--sun);box-shadow:inset 0 4px 0 var(--ink)}
-.fab{
-  position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;width:62px;height:62px;border-radius:50%;
-  border:4px solid var(--line);background:var(--coral);font-family:var(--font-head);font-size:38px;line-height:1;color:#fff;
-  -webkit-text-stroke:1.5px var(--ink);box-shadow:4px 4px 0 var(--shade);
-}
-.fab:active{transform:translate(4px,4px);box-shadow:none}
-.fab[hidden]{display:none}
+.acc.open .acc-h{background:var(--card2)}
+.acc-h:active{transform:scale(.99)}
+.acc-h .chev{font-size:13px;width:14px;text-align:center;flex:none;color:var(--muted)}
+.acc-h .grow{flex:1;min-width:0}
+.acc-h small{font-size:12.5px;font-weight:800;color:var(--muted);flex:none}
+.acc-h .gem{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:15px;flex:none;border:2px solid #fff;box-shadow:0 1px 4px var(--shade);
+  background:radial-gradient(circle at 32% 28%,#fff 0 10%,var(--c) 46%,color-mix(in srgb,var(--c) 78%,#7a6a58))}
+.acc-h .mini{display:block;width:50px;height:8px;border-radius:6px;background:var(--line);overflow:hidden;flex:none}
+.acc-h .mini b{display:block;height:100%;background:var(--mint-d);border-radius:6px}
+.acc-b{margin-top:8px}
+.pkh{margin:12px 0 4px;font-size:14px;font-weight:800;color:var(--muted)}
+.acc-b .pkh:first-child{margin-top:0}
 
-/* ============ DIALOG ============ */
-dialog{
-  border:4px solid var(--line);border-radius:20px;padding:0;width:min(520px,94vw);max-height:92vh;overflow:auto;
-  box-shadow:8px 8px 0 var(--shade);background:var(--paper);color:var(--text);
-}
-dialog::backdrop{background:rgba(26,26,58,.55)}
-dialog form{padding:16px}
-dialog h3{margin:0 0 12px;font-family:var(--font-head);font-weight:400;font-size:28px;letter-spacing:1.5px}
-dialog label.f{display:block;font-weight:800;font-size:14px;margin-bottom:10px}
-dialog label.f > input,dialog label.f > select,dialog label.f > textarea{margin-top:4px}
-dialog textarea{min-height:76px;resize:vertical}
-.pick{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-.pick label{margin:0}
-.pick input{position:absolute;opacity:0;pointer-events:none;width:0;height:0}
-.pick span{display:inline-block;border:3px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px;font-weight:800;font-size:14px;cursor:pointer}
-.pick input:checked + span{background:var(--sun);box-shadow:2px 2px 0 var(--shade)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
-.actions .left{margin-right:auto}
-.actions .btn{padding:8px 12px}
-
-/* ============ TOAST / CELEBRATE ============ */
-.toast{
-  position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;pointer-events:none;
-  z-index:60;background:var(--chip);color:#fff;border-radius:12px;padding:10px 16px;font-weight:800;max-width:90vw;text-align:center;transition:all .3s;
-}
-.toast.on{opacity:1;transform:translate(-50%,0)}
-.celebrate{
-  position:fixed;inset:0;z-index:80;display:none;place-items:center;background:radial-gradient(circle, #fff6a8, #ffc107);
-  overflow:hidden;text-align:center;padding:20px;
-}
-.celebrate.on{display:grid;animation:flash .6s ease-out}
-@keyframes flash{0%{filter:brightness(3)}100%{filter:none}}
-.celebrate h2{
-  margin:0;font-family:var(--font-head);font-weight:400;font-size:clamp(48px,16vw,110px);letter-spacing:3px;color:#fff;line-height:.95;
-  -webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:6px 6px 0 var(--shade);transform:rotate(-4deg) skew(-6deg);
-}
-.celebrate p{font-weight:800;font-size:18px;max-width:420px;margin:14px auto}
-.fly{position:absolute;bottom:-70px;width:54px;height:54px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font-size:24px;
-  background:radial-gradient(circle at 32% 28%, #fff 0 10%, var(--c) 45%, color-mix(in srgb, var(--c) 65%, #000));
-  box-shadow:0 0 22px 6px var(--c);animation:fly 3.2s ease-in infinite}
-@keyframes fly{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(-120vh) rotate(360deg)}}
-
-@media (min-width:700px){
-  .orb{width:76px}.orb .ball{width:58px;height:58px;font-size:26px}
-  .fab{right:calc(50% - 360px)}
-}
-@media (prefers-reduced-motion:reduce){
-  *{animation:none!important;transition:none!important}
-}
-
-/* ============ SITUATIES ============ */
-.hint{font-size:13px;opacity:.75;margin:6px 0 12px}
-.sitgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.sitcard{
-  display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;background:var(--card);
-  border:3px solid var(--line);border-radius:16px;box-shadow:var(--shadow);min-height:112px;
-}
-.sitcard:active{transform:translate(4px,4px);box-shadow:none}
-.sitcard .em{font-size:30px;line-height:1}
-.sitcard b{font-size:15.5px;line-height:1.15}
-.sitcard small{font-size:12.5px;font-weight:800;opacity:.75}
-.sitcard small em{font-style:normal;color:var(--warn)}
-.sitcard.add{background:var(--sun);justify-content:center;align-items:center;text-align:center}
-.sitcard.add .em{font-family:var(--font-head)}
-.back{margin-bottom:10px;padding:6px 12px;font-size:14px}
-.sithead{margin:4px 0 8px;font-family:var(--font-head);font-weight:400;letter-spacing:1.5px;font-size:32px;display:flex;gap:8px;align-items:center}
-.sitbar{position:relative;height:26px;border:3px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden;margin-bottom:10px;box-shadow:3px 3px 0 var(--shade)}
-.sitbar div{height:100%;background:linear-gradient(90deg,var(--sky),var(--mint));transition:width .4s}
-.sitbar span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:800}
-.sitactions{margin-bottom:12px}
-.sitactions .btn{padding:6px 12px;font-size:14px}
-.badge.missing{background:#ffe08a}
+/* ============ ITEMS ============ */
+.item{display:flex;align-items:stretch;margin-bottom:8px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;box-shadow:0 1px 4px var(--shade);overflow:hidden}
+.item .chk{width:54px;flex:none;border:0;background:transparent;display:grid;place-items:center;padding:0;font-size:20px}
+.tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center;font-size:14px;font-weight:900;color:transparent;background:var(--card)}
+.tick.done{background:var(--mint-d);border-color:var(--mint-d);color:#fff}
+.tick.wens{background:var(--lav-soft);border-color:var(--lav);color:var(--lav)}
+.item.st-binnen{background:var(--ok)}
+.item.st-wens{background:var(--wens)}
+.item .body{flex:1;min-width:0;padding:10px 12px 10px 0;cursor:pointer}
+.item .name{font-weight:800;font-size:15.5px;line-height:1.25}
+.item.st-binnen .name{text-decoration:line-through;opacity:.55}
+.item .qty{font-weight:900;color:var(--orange-d);font-size:14px;margin-left:5px}
+.item .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px;font-size:12.5px}
+.item .note{font-size:13px;color:var(--muted);margin-top:4px;font-weight:600}
+.item a{color:var(--blue);font-weight:800}
+.item.info .chk{cursor:default;font-size:18px}
+.item.info{background:var(--card2)}
+.item.info .name{font-weight:700}
+.badge{border-radius:999px;padding:1px 9px;font-size:11px;font-weight:800;color:var(--text)}
+.badge.must{background:#FFD9C4}.badge.handig{background:var(--blue-soft)}.badge.luxe{background:var(--lav-soft)}
+.badge.missing{background:var(--stale)}
+html[data-theme=dark] .badge.must{background:#5A3426}
+.price{font-weight:800}
 .sits{font-size:13px;letter-spacing:1px}
-.pklist{max-height:52vh;overflow:auto;border:3px solid var(--line);border-radius:12px;background:var(--card);padding:4px 10px;margin-bottom:12px}
-.pkh{margin:10px 0 2px;font-family:var(--font-head);font-weight:400;letter-spacing:1.2px;font-size:19px}
-.pk{display:flex;align-items:center;gap:10px;padding:6px 0;font-weight:700;font-size:15px;cursor:pointer}
-.pk input{width:22px;height:22px;accent-color:var(--sun);flex:none;margin:0;padding:0;box-shadow:none}
-@media (min-width:700px){.sitgrid{grid-template-columns:repeat(3,1fr)}}
+.who{--h:200;display:inline-grid;place-items:center;min-width:26px;height:21px;padding:0 6px;border-radius:999px;background:hsl(var(--h) 80% 82%);color:#23304F;font-size:11px;font-weight:900;letter-spacing:.3px}
+.when{font-size:12px;font-weight:700;color:var(--muted)}
 
-/* ============ THEMA ============ */
-/* Donker: de gele kop blijft bewust fel (power-up!), de rest wordt donker navy. */
-html[data-theme=dark]{
-  color-scheme:dark;
-  --paper:#0d1130; --text:#f5f2ff; --line:#5560c8; --shade:#02030f; --card:#1a2050; --card2:#252d68; --chip:#2e3670;
-  --dots:rgba(255,255,255,.05); --warn:#ffa45c; --wens:#33295f; --tiphave:#16305a;
-}
-.hero,.celebrate{--text:#1a1a3a;--line:#1a1a3a;--shade:#1a1a3a;--card:#fff;--chip:#1a1a3a;color:#1a1a3a}
-.btn.pow,.btn.danger,.seg.on,.chip2.on,.pick input:checked + span,.badge,.sync-pill,.sitcard.add,.tabbtn.on,.tip .bron.mine,.badge.missing{color:var(--ink)}
-.sitbar span{color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
-select option{background:var(--card);color:var(--text)}
-html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation:none!important;transition:none!important}
+/* ============ TIPS ============ */
+.tip{background:var(--card);border:1.5px solid var(--line);border-left:5px solid var(--orange);border-radius:16px;padding:12px 14px;margin:0 0 10px;box-shadow:0 1px 4px var(--shade);cursor:pointer}
+.tip.have{background:var(--tiphave);border-left-color:var(--blue)}
+.tip h4{margin:0 0 4px;font-size:15.5px;font-weight:800;display:flex;gap:8px;align-items:center}
+.tip h4 .em{font-size:19px}
+.tip p{margin:0;font-size:14px;line-height:1.45;font-weight:600}
+.tip .foot2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.tip .bron{font-size:12px;font-weight:700;color:var(--muted)}
+.tip .bron.mine{background:var(--orange-soft);color:var(--text);border-radius:999px;padding:0 9px}
+.tip .btn{padding:4px 11px;font-size:12.5px}
 
-/* ============ WIE ============ */
-.who{
-  --h:200;display:inline-grid;place-items:center;min-width:26px;height:22px;padding:0 5px;border-radius:999px;
-  border:2px solid var(--line);background:hsl(var(--h) 85% 72%);color:#1a1a3a;font-size:11px;font-weight:800;letter-spacing:.3px;
-}
-.when{font-size:12px;font-weight:800;opacity:.7}
+/* ============ KAARTEN (instellingen) ============ */
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:14px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-weight:800;font-size:17px}
+.card label{display:block;font-weight:800;font-size:13.5px;margin-bottom:10px}
+.card label input{margin-top:4px}
 .card input[type=text]{margin-top:4px}
 .card .pick{margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
 .switch{display:flex;align-items:center;gap:10px;font-weight:800;font-size:14px;margin-bottom:6px}
-.switch input{width:22px;height:22px;flex:none;margin:0;padding:0;accent-color:var(--sun);box-shadow:none}
+.switch input{width:22px;height:22px;flex:none;margin:0;padding:0;accent-color:var(--orange);box-shadow:none}
 .recent{display:flex;flex-direction:column;gap:6px}
 .recent div{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
 .recent div span.t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .about{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margin:0}
-.about dt{opacity:.65;font-weight:700}.about dd{margin:0;font-weight:800;word-break:break-all}
-.whoprev{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-top:-2px}
-.addedby{font-size:12.5px;font-weight:700;opacity:.65;margin:-4px 0 10px}
+.about dt{color:var(--muted);font-weight:700}.about dd{margin:0;font-weight:800;word-break:break-all}
+.whoprev{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin:2px 0 10px}
+.addedby{font-size:12.5px;font-weight:700;color:var(--muted);margin:-4px 0 10px}
 
-/* ============ INKLAPBAAR (v0.4) ============ */
-.acc{margin-bottom:12px}
-.acc-h{
-  display:flex;align-items:center;gap:8px;width:100%;text-align:left;
-  background:var(--card);color:var(--text);border:3px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
-  padding:8px 12px;font-family:var(--font-head);font-weight:400;font-size:22px;letter-spacing:1.5px;line-height:1.1;
-}
-.acc.open .acc-h{background:var(--card2)}
-.acc-h:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--shade)}
-.acc-h .chev{font-family:var(--font-body);font-size:15px;width:16px;text-align:center;flex:none}
-.acc-h .grow{flex:1;min-width:0}
-.acc-h small{font-family:var(--font-body);font-size:13px;font-weight:800;opacity:.75;letter-spacing:0;flex:none}
-.acc-h .gem{
-  width:30px;height:30px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font-size:15px;flex:none;
-  background:radial-gradient(circle at 32% 28%, #fff 0 10%, var(--c) 45%, color-mix(in srgb, var(--c) 65%, #000));
-}
-.acc-h .mini{display:block;width:54px;height:10px;border:2px solid var(--line);border-radius:6px;background:var(--card);overflow:hidden;flex:none}
-.acc-h .mini b{display:block;height:100%;background:var(--mint)}
-.acc-b{margin-top:10px}
-.acc-b .pkh:first-child{margin-top:0}
-.mini2{padding:3px 10px;font-size:13px;margin-left:auto}
-.summary .mini2{background:var(--card);color:var(--text)}
+/* ============ NAVIGATIE ============ */
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:2px;background:var(--card);border-top:1.5px solid var(--line);box-shadow:0 -4px 16px var(--shade);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.tabbtn{flex:1;border:0;background:none;padding:6px 0 5px;font-size:21px;display:flex;flex-direction:column;align-items:center;line-height:1.1;border-radius:14px;color:var(--muted)}
+.tabbtn span{font-size:10.5px;font-weight:800}
+.tabbtn.on{background:var(--orange-soft);color:var(--text)}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;width:56px;height:56px;border-radius:50%;border:0;
+  background:linear-gradient(180deg,#FFBE72,#F59E3D);color:#3B2205;font-size:30px;font-weight:700;line-height:1;box-shadow:0 6px 16px rgba(232,133,26,.45)}
+.fab:active{transform:scale(.94)}
 
-.item.info .chk{background:#ffe08a;color:var(--ink);cursor:default}
-.item.info .name{font-weight:700}
-.banner{border:3px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 12px;box-shadow:var(--shadow);background:#c9f7e1;color:var(--ink)}
-.banner.stale{background:#ffe9a8}
-.banner small{display:block;font-size:13px;font-weight:700;margin:4px 0 8px;opacity:.85}
+/* ============ DIALOOG ============ */
+dialog{border:0;border-radius:22px;padding:0;width:min(520px,94vw);max-height:92vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.28);background:var(--paper);color:var(--text)}
+dialog::backdrop{background:rgba(35,48,79,.5)}
+dialog form{padding:18px}
+dialog h3{margin:0 0 12px;font-weight:900;font-size:22px}
+dialog label.f{display:block;font-weight:800;font-size:13.5px;margin-bottom:10px}
+dialog label.f > input,dialog label.f > select,dialog label.f > textarea{margin-top:4px}
+dialog textarea{min-height:76px;resize:vertical}
+.f{margin-bottom:10px;font-weight:800;font-size:13.5px}
+.pick{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.pick label{margin:0!important}
+.pick input{position:absolute;opacity:0;pointer-events:none;width:0;height:0}
+.pick span{display:inline-block;border:1.5px solid var(--line2);background:var(--card);border-radius:999px;padding:6px 13px;font-weight:800;font-size:13.5px;cursor:pointer}
+.pick input:checked + span{background:var(--orange-soft);border-color:var(--orange)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
+.actions .left{margin-right:auto}
+.pklist{max-height:52vh;overflow:auto;border:1.5px solid var(--line);border-radius:14px;background:var(--card);padding:4px 12px;margin-bottom:12px}
+.pk{display:flex;align-items:center;gap:10px;padding:6px 0;font-weight:700;font-size:15px;cursor:pointer}
+.pk input{width:22px;height:22px;accent-color:var(--orange);flex:none;margin:0;padding:0;box-shadow:none}
+
+/* ============ MELDING / FEEST ============ */
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;pointer-events:none;z-index:60;
+  background:var(--chip);color:#fff;border-radius:999px;padding:10px 18px;font-weight:800;max-width:90vw;text-align:center;transition:all .3s;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.celebrate{position:fixed;inset:0;z-index:80;display:none;place-items:center;background:radial-gradient(circle,#FFF1DD,#FFD6A0);overflow:hidden;text-align:center;padding:20px;color:#23304F}
+.celebrate.on{display:grid;animation:flash .6s ease-out}
+@keyframes flash{0%{filter:brightness(2)}100%{filter:none}}
+.celebrate h2{margin:0;font-weight:900;font-size:clamp(44px,14vw,92px);line-height:.98;color:#E8851A}
+.celebrate p{font-weight:800;font-size:18px;max-width:420px;margin:14px auto}
+.fly{position:absolute;bottom:-70px;width:50px;height:50px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font-size:22px;
+  background:radial-gradient(circle at 32% 28%,#fff 0 10%,var(--c) 46%,color-mix(in srgb,var(--c) 78%,#7a6a58));
+  box-shadow:0 0 22px 5px var(--c);animation:fly 3.2s ease-in infinite}
+@keyframes fly{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(-120vh) rotate(360deg)}}
+
+/* ============ SITUATIES EN FASES ============ */
+.sitgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sitcard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:13px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;box-shadow:var(--shadow);min-height:108px}
+.sitcard:active{transform:scale(.98)}
+.sitcard .em{font-size:28px;line-height:1}
+.sitcard b{font-size:15px;line-height:1.15;font-weight:800}
+.sitcard small{font-size:12.5px;font-weight:700;color:var(--muted)}
+.sitcard small em{font-style:normal;color:var(--warn)}
+.sitcard.add{background:var(--orange-soft);border-color:var(--orange);justify-content:center;align-items:center;text-align:center}
+.back{margin-bottom:10px;padding:6px 13px;font-size:14px}
+.sithead{margin:4px 0 4px;font-weight:900;font-size:25px;line-height:1.1;display:flex;gap:10px;align-items:center}
+.subhead{margin:0 0 10px;color:var(--muted);font-weight:700;font-size:14px}
+.sitbar{position:relative;height:22px;border-radius:999px;background:var(--line);overflow:hidden;margin-bottom:10px}
+.sitbar div{height:100%;border-radius:999px;background:linear-gradient(90deg,#8FC0FF,var(--mint-d));transition:width .4s}
+.sitbar span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:900}
+.sitactions{margin-bottom:10px}
+.sitactions .btn{padding:6px 13px;font-size:14px}
+.banner{border:1.5px solid color-mix(in srgb,var(--mint-d) 55%,transparent);border-radius:18px;padding:12px 14px;margin:0 0 12px;background:var(--ok)}
+.banner.stale{background:var(--stale);border-color:#E9C46A}
+.banner small{display:block;font-size:13px;font-weight:600;margin:4px 0 10px;color:var(--muted)}
 .banner b{font-size:16px}
+.pinbtn{margin-bottom:10px}
+.pinbtn.on{background:var(--orange-soft);border-color:var(--orange)}
+.nav2{display:flex;gap:8px;justify-content:space-between;margin:16px 0 4px}
+
+/* Wat nu? */
+.nuhead{margin:2px 0 4px;font-weight:900;font-size:24px}
+.weeks{display:inline-block;background:var(--blue-soft);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:800;margin:4px 0 12px}
+.phases{display:flex;flex-direction:column;gap:10px;position:relative}
+.phase{display:flex;flex-direction:column;gap:6px;text-align:left;width:100%;padding:13px 14px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.phase:active{transform:scale(.99)}
+.phase .ph-top{display:flex;align-items:center;gap:11px}
+.phase .em{font-size:26px;line-height:1;flex:none}
+.phase .ph-t{flex:1;min-width:0}
+.phase .ph-t b{display:block;font-size:16.5px;font-weight:900;line-height:1.15}
+.phase .ph-t small{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-top:1px}
+.phase .ph-n{font-size:12.5px;font-weight:800;color:var(--muted);flex:none}
+.phase .bar{height:7px;border-radius:6px;background:var(--line);overflow:hidden}
+.phase .bar i{display:block;height:100%;background:linear-gradient(90deg,#8FC0FF,var(--mint-d));border-radius:6px}
+.phase .next{font-size:13.5px;font-weight:700}
+.phase .next em{font-style:normal;color:var(--muted);font-weight:800}
+.phase.done{background:var(--ok)}
+.phase.now{border-color:var(--orange);box-shadow:0 0 0 3px color-mix(in srgb,var(--orange) 25%,transparent),var(--shadow);background:linear-gradient(180deg,var(--orange-soft),var(--card) 70%)}
+.phase.sugg{border-style:dashed;border-color:var(--blue)}
+.nowchip{display:inline-block;background:var(--orange);color:#3B2205;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:900;margin-left:6px;vertical-align:middle}
+.suggchip{display:inline-block;background:var(--blue-soft);border-radius:999px;padding:1px 9px;font-size:11px;font-weight:900;margin-left:6px;vertical-align:middle}
+
+@media (min-width:700px){
+  .orb{width:76px}.orb .ball{width:54px;height:54px;font-size:24px}
+  .fab{right:calc(50% - 360px)}
+  .sitgrid{grid-template-columns:repeat(3,1fr)}
+}
+html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 </style>
 </head>
 <body>
 
 <header class="hero">
-  <div class="rays"></div>
   <button id="syncPill" class="sync-pill" data-act="syncnow" title="Synchroniseren">☁️ …</button>
 
-  <div class="hero-inner">
+  <div class="hero-top">
     <svg class="mascot" viewBox="0 0 120 120" aria-hidden="true">
-      <g class="aura">
-        <path d="M60 4 L72 30 L96 14 L90 42 L116 46 L96 64 L112 90 L84 84 L80 112 L60 94 L40 112 L36 84 L8 90 L24 64 L4 46 L30 42 L24 14 L48 30 Z"
-              fill="#fff6a8" stroke="#ffb703" stroke-width="3" stroke-linejoin="round"/>
-      </g>
-      <circle cx="60" cy="68" r="32" fill="#ffd9b8" stroke="#1a1a3a" stroke-width="4"/>
-      <path d="M58 37 q-12 -12 0 -19 q11 4 3 13" fill="none" stroke="#1a1a3a" stroke-width="4" stroke-linecap="round"/>
-      <path d="M39 58 l14 5 M81 58 l-14 5" stroke="#1a1a3a" stroke-width="4" stroke-linecap="round"/>
-      <ellipse cx="48" cy="70" rx="5" ry="7" fill="#1a1a3a"/><ellipse cx="72" cy="70" rx="5" ry="7" fill="#1a1a3a"/>
-      <circle cx="49.5" cy="67" r="2" fill="#fff"/><circle cx="73.5" cy="67" r="2" fill="#fff"/>
-      <circle cx="38" cy="82" r="5" fill="#ff8fab" opacity=".75"/><circle cx="82" cy="82" r="5" fill="#ff8fab" opacity=".75"/>
-      <circle cx="60" cy="86" r="8" fill="#4cc9f0" stroke="#1a1a3a" stroke-width="3"/><circle cx="60" cy="86" r="3" fill="#fff"/>
+      <defs>
+        <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#FFF3C4"/><stop offset="1" stop-color="#FFC98A" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <circle class="halo" cx="60" cy="60" r="57" fill="url(#halo)"/>
+      <circle cx="60" cy="67" r="30" fill="#FFE0C7"/>
+      <path d="M53 39 q-7 -13 6 -15 q11 1 5 11" fill="none" stroke="#C9803A" stroke-width="4" stroke-linecap="round"/>
+      <path d="M44 66 q5 -6 10 0 M66 66 q5 -6 10 0" fill="none" stroke="#23304F" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="42" cy="77" r="5" fill="#F28B94" opacity=".5"/><circle cx="78" cy="77" r="5" fill="#F28B94" opacity=".5"/>
+      <path d="M54 79 q6 6 12 0" fill="none" stroke="#23304F" stroke-width="3" stroke-linecap="round"/>
+      <path d="M102 20 l2.4 6.6 6.6 2.4 -6.6 2.4 -2.4 6.6 -2.4 -6.6 -6.6 -2.4 6.6 -2.4z" fill="#A992E8"/>
+      <path d="M16 30 l1.8 4.8 4.8 1.8 -4.8 1.8 -1.8 4.8 -1.8 -4.8 -4.8 -1.8 4.8 -1.8z" fill="#4F86D8"/>
+      <path d="M104 88 l1.6 4.2 4.2 1.6 -4.2 1.6 -1.6 4.2 -1.6 -4.2 -4.2 -1.6 4.2 -1.6z" fill="#F59E3D"/>
     </svg>
 
     <div class="title-wrap">
@@ -420,8 +378,13 @@ html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *:
 </header>
 
 <main>
+  <!-- ============ WAT NU? ============ -->
+  <section id="tab-nu" class="tab">
+    <div id="nuBody"></div>
+  </section>
+
   <!-- ============ LIJST ============ -->
-  <section id="tab-lijst" class="tab">
+  <section id="tab-lijst" class="tab" hidden>
     <form id="quickAdd" class="quick" autocomplete="off">
       <input id="quickName" type="text" placeholder="Snel toevoegen…" maxlength="120">
       <select id="quickCat" aria-label="Categorie"></select>
@@ -515,7 +478,8 @@ html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *:
 </main>
 
 <nav class="bottom">
-  <button class="tabbtn on" data-act="tab" data-v="lijst">📦<span>Lijst</span></button>
+  <button class="tabbtn on" data-act="tab" data-v="nu">🧭<span>Wat nu?</span></button>
+  <button class="tabbtn" data-act="tab" data-v="lijst">📦<span>Lijst</span></button>
   <button class="tabbtn" data-act="tab" data-v="sits">🎒<span>Situaties</span></button>
   <button class="tabbtn" data-act="tab" data-v="tips">💡<span>Tips</span></button>
   <button class="tabbtn" data-act="tab" data-v="instellingen">⚙️<span>Instellingen</span></button>
@@ -639,6 +603,13 @@ const ITEMS = [
   ['Zakjes voor vuile luiers & kleding', 'verzorging', 'handig', 1, ''],
   ['Doseerbakje voor flesvoeding', 'voeding', 'handig', 1, 'Alles voor één dag in één bakje. Alleen bij flesvoeding.'],
   ['Reservefles + thermosfles', 'voeding', 'handig', 1, 'Alleen bij flesvoeding.'],
+
+  // Uit het overleg met de kraamzorg (4 december)
+  ['Douchekrukje', 'kraamtijd', 'must', 1, 'Advies uit het overleg met de kraamzorg.'],
+  ['Po (voor de placenta bij een thuisbevalling)', 'kraamtijd', 'must', 1, 'Zet hem vanaf 37 weken samen met het kraampakket op de slaapkamer.'],
+  ['Ruggensteun', 'kraamtijd', 'must', 1, 'Advies uit het overleg met de kraamzorg.'],
+  ['Kruiken', 'kraamtijd', 'must', 2, 'Warmwaterkruiken. Advies uit het overleg met de kraamzorg.'],
+  ['Stopcontactbeveiligers (bij het bedje)', 'slapen', 'must', 1, 'Beveilig de stopcontacten rondom het bedje.'],
 ];
 
 /* Situaties: welke items horen erbij? (op itemnaam) */
@@ -656,6 +627,12 @@ const SIT_ITEMS = {
     'Reservekleding voor onderweg', 'Commode of aankleedkussen', 'Pakjes / pyjama’s (maat 56)'],
   ziekenhuis: ['Ziekenhuistas / bevaltas ingepakt', 'Eerste outfit voor naar huis', 'Autostoeltje (i-Size)', L, DOEK, 'Mutsjes', 'Sokjes',
     'Rompertjes met overslag (maat 50/56)', 'Pakjes / pyjama’s (maat 56)', 'Fopspeen', 'Jasje / pakje voor buiten'],
+  // Fases van "Wat nu?" (spullen die je in die fase moet regelen of kopen)
+  f36: ['Bedzeil (matrasbescherming)', 'Bedverhogers voor het kraambed', 'Douchekrukje', 'Ruggensteun', 'Kruiken', 'Digitale thermometer',
+    'Po (voor de placenta bij een thuisbevalling)', 'Kraampakket', 'Stopcontactbeveiligers (bij het bedje)', 'Autostoeltje (i-Size)'],
+  fstart: ['Ziekenhuistas / bevaltas ingepakt'],
+  fzkh: ['Geboorteaangifte', 'Kind erkennen (indien van toepassing)', 'Eerste outfit voor naar huis', 'Autostoeltje (i-Size)'],
+  freg: ['Zorgverzekering aangepast / kind verzekeren'],
 };
 const sitsOf = name => Object.keys(SIT_ITEMS).filter(k => SIT_ITEMS[k].includes(name));
 
@@ -668,7 +645,32 @@ window.BABY_SEED_SITS = [
   { id: 'ziekenhuis', naam: 'Ziekenhuistas',           emoji: '🏥', verb: 'Inpakken' },
 ];
 
-/* Punten per situatie (tekst, geen item van de lijst). Alleen ONDERAAN toevoegen: het id komt uit de positie.
+/* Fases van het tabblad "Wat nu?" (volgorde = tijdlijn). id's mogen niet veranderen.
+   Ze gebruiken dezelfde opzet als situaties: punten (NOTES) en items die erbij horen. */
+window.BABY_SEED_PHASES = [
+  { id: 'f36',    naam: 'Vanaf 36 weken',         sub: 'Thuis klaarmaken',                         emoji: '🛏️', verb: 'Regelen & kopen', fase: true },
+  { id: 'f37',    naam: 'Vanaf 37 weken',         sub: 'Thuis bevallen mag nu eventueel',          emoji: '🏡', verb: 'Regelen & kopen', fase: true },
+  { id: 'fstart', naam: 'De bevalling begint',    sub: 'Op weg naar het ziekenhuis of thuis',      emoji: '🚗', verb: 'Regelen & kopen', fase: true, link: 'ziekenhuis' },
+  { id: 'fzkh',   naam: 'Na de bevalling',        sub: 'In het ziekenhuis of thuis: wat nu?',      emoji: '👶', verb: 'Regelen & kopen', fase: true },
+  { id: 'fthuis', naam: 'De kraamweek thuis',     sub: '8 dagen kraamzorg',                        emoji: '🏠', verb: 'Regelen & kopen', fase: true },
+  { id: 'freg',   naam: 'Regelen na de geboorte', sub: 'Huisarts, verzekering, consultatiebureau', emoji: '📋', verb: 'Regelen & kopen', fase: true },
+];
+
+/* Aanpassingen aan startitems die al bestaan. Werkt alleen zolang jullie het item zelf nog niet hebben aangepast.
+   note = vervangt de notitie, noteAdd = voegt toe aan de startnotitie. */
+window.BABY_ITEM_PATCHES = {
+  'Bedzeil (matrasbescherming)': { prio: 'must', note: 'Vanaf 36 weken op het bed leggen, met een handdoek erop (advies kraamzorg). Vooral bij een thuisbevalling.' },
+  'Bedverhogers voor het kraambed': { noteAdd: 'Klossen: vraag aan de verloskundige of 72 voldoende is.' },
+  'Digitale thermometer': { qty: 2, note: 'Twee nodig: één voor jezelf en één voor de baby (advies kraamzorg).' },
+  'Borstkolf (huren kan!)': { noteAdd: 'Kraamzorg: schaf hem op een later moment aan.' },
+  'Flesjes + spenen': { noteAdd: 'Koop geen compleet flessenpakket (advies kraamzorg).' },
+  'Autostoeltje (i-Size)': { noteAdd: 'Oefen vooraf met het vastzetten (advies kraamzorg).' },
+  'Kraampakket': { noteAdd: 'Vanaf 37 weken samen met de po op de slaapkamer zetten.' },
+  'Geboorteaangifte': { note: 'Binnen 3 dagen na de bevalling, in de gemeente waar het kind is geboren. De geboortedag telt niet mee. Online kan niet in elke gemeente. Check bij die gemeente hoe de termijn precies loopt.' },
+  'Zorgverzekering aangepast / kind verzekeren': { noteAdd: 'Geef de baby ook door met het BSN van de baby.' },
+};
+
+/* Punten per situatie en fase (tekst, geen item van de lijst). Alleen ONDERAAN toevoegen: het id komt uit de positie.
    kind 'todo' = "Niet vergeten": checklist die je per keer afvinkt.
    kind 'info' = "Let op": naslag, wordt niet afgevinkt. */
 const NOTES = [
@@ -721,6 +723,46 @@ const NOTES = [
   ['oppas', 'Voeding klaargezet en uitgelegd hoe je het opwarmt.', 'todo'],
   ['oppas', 'Telefoon opgeladen en geluid aan.', 'todo'],
   ['oppas', 'Schone luiers, doekjes en reservekleding binnen handbereik.', 'todo'],
+
+  // ---- Toegevoegd in v0.5: ziekenhuistas (overleg kraamzorg) ----
+  ['ziekenhuis', 'Slippers.', 'todo'],
+  ['ziekenhuis', 'Warme sokken (liever dan sloffen).', 'todo'],
+  ['ziekenhuis', 'Kleding die je in het ziekenhuis aan wilt hebben.', 'todo'],
+  ['ziekenhuis', 'Kleingeld voor de rolstoel.', 'todo'],
+  ['ziekenhuis', 'Amir: zwembroek en slippers.', 'todo'],
+  ['ziekenhuis', 'Amir: eten en drinken, geen boosters maar onderhouders.', 'todo'],
+  ['ziekenhuis', 'Amir: T-shirt, warme trui en opfrisspullen.', 'todo'],
+
+  // ---- Toegevoegd in v0.5: fases van "Wat nu?" ----
+  // Vanaf 36 weken
+  ['f36', 'Leg de matrasbeschermer op het bed, met een handdoek erop.', 'todo'],
+  ['f36', 'Oefen met de autostoel: zet hem een keer in de auto en maak hem vast.', 'todo'],
+  ['f36', 'Loop de lijst “middelen regelen” van jullie kraamzorg na en voeg hier toe wat nog ontbreekt.', 'todo'],
+  ['f36', 'Klossen: vraag aan de verloskundige of 72 voldoende is.', 'vraag'],
+  // Vanaf 37 weken
+  ['f37', 'Vanaf 37 weken mag je eventueel thuis bevallen.', 'info'],
+  ['f37', 'Zet het kraampakket en de po op de slaapkamer.', 'todo'],
+  ['f37', 'Overleg met de verloskundige: schone emmers, noodverlichting en wat er nog meer klaar moet staan.', 'vraag'],
+  ['f37', 'Spreek af wie je ’s nachts belt als je je zorgen maakt.', 'vraag'],
+  // De bevalling begint
+  ['fstart', 'Bevalling thuis: de verloskundige roept de kraamzorg op. Bevalling in het ziekenhuis: de kraamzorg bel je zelf, na de geboorte (zie “Na de bevalling”).', 'info'],
+  // Na de bevalling
+  ['fzkh', 'Bel de kraamzorg als zij niet bij de bevalling waren. Geef door wanneer de baby is geboren en wanneer jullie denken thuis te zijn.', 'todo'],
+  ['fzkh', 'Bel de kraamzorg tussen 8.00 en 20.00 uur.', 'info'],
+  ['fzkh', 'Bevalt de baby tussen 20.00 en 22.00 uur? Dan bel je de kraamzorg en komen ze de volgende dag.', 'info'],
+  ['fzkh', '’s Nachts: bel degene die jullie vooraf hebben afgesproken als je je zorgen maakt.', 'info'],
+  ['fzkh', 'Wordt de baby opgenomen, maar mama niet? Bel dan de kraamzorg.', 'info'],
+  ['fzkh', 'De kraamweek duurt 8 dagen. De dagen in het ziekenhuis gaan daarvan af.', 'info'],
+  // De kraamweek thuis
+  ['fthuis', 'De kraamweek duurt 8 dagen. De dagen in het ziekenhuis gaan daarvan af.', 'info'],
+  ['fthuis', 'Is het druk, dan komt de kraamzorg 3 tot 4 uur per dag.', 'info'],
+  ['fthuis', 'Is het niet druk, dan komt de kraamzorg 6 uur per dag en doet ze extra taken, zoals stofzuigen en een wasje draaien.', 'info'],
+  ['fthuis', 'Voor de hielprik en dergelijke komen ze automatisch bij je langs.', 'info'],
+  ['fthuis', 'In week 2 komt het consultatiebureau.', 'info'],
+  // Regelen na de geboorte
+  ['freg', 'Geef de baby door aan de huisarts, met het BSN van de baby.', 'todo'],
+  ['freg', 'De brief over kinderbijslag krijg je automatisch.', 'info'],
+  ['freg', 'Vitamine K en D hoef je nu nog niet te kopen: dat gaat op advies.', 'info'],
 ];
 window.BABY_SEED_NOTES = NOTES.map(([sit, text, kind], i) => ({ id: 'n' + String(i + 1).padStart(3, '0'), sit, text, kind }));
 // Soort per startpunt. Staat los van de opgeslagen records, zodat het ook werkt voor lijsten die al bestaan.
@@ -848,6 +890,63 @@ const TIPS = [
   { kind: 'have', cat: 'kraamtijd', title: 'Luiers op de wensenlijst',
     text: 'Als familie en vrienden vragen wat ze kunnen geven: aan luiers heb je nooit genoeg. Een luiertaart is een bekend kraamcadeau.',
     bron: 'Kruidvat' },
+
+  // ---------- Uit het overleg met de kraamzorg (4 december) ----------
+  { kind: 'know', cat: 'slapen', title: 'Zorg voor ventilatie in het bedje',
+    text: 'Ventilatie is belangrijk: kies een luchtdoorlatende bodem, dus niet dicht. Het advies is om geen co-sleeper met een dichte bodemplaat te nemen.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'slapen', title: 'Klamboe wordt afgeraden',
+    text: 'Gebruik geen klamboe bij het bedje: de kraamzorg raadt dat af.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'slapen', title: 'Beveilig de stopcontacten bij het bedje',
+    text: 'Zet kinderbeveiliging op de stopcontacten rondom het bedje.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'kleding', title: 'Kies natuurlijke materialen',
+    text: 'Kies voor babykleertjes en beddengoed natuurlijke materialen.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'voeding', title: 'Borstkolf: later aanschaffen',
+    text: 'Je hoeft de borstkolf nu nog niet te kopen. Schaf hem op een later moment aan.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'voeding', title: 'Geen compleet flessenpakket kopen',
+    text: 'Schaf niet een heel flessenpakket aan. Koop alleen wat je echt nodig hebt.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'kraamtijd', title: 'Vitamine K en D: nog niet aanschaffen',
+    text: 'Op advies hoef je vitamine K en D nog niet in huis te halen.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'onderweg', title: 'Oefen vooraf met de autostoel',
+    text: 'Zet de autostoel een keer in de auto en maak hem vast, zodat je op de dag zelf weet hoe het werkt.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'kraamtijd', title: 'Twee thermometers: voor jezelf en voor de baby',
+    text: 'Zorg voor een thermometer voor jezelf én een voor het kind.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'kraamtijd', title: 'Thuis bevallen: kan vanaf 37 weken',
+    text: 'Vanaf 37 weken mag je eventueel thuis bevallen. Zet dan het kraampakket en de po op de slaapkamer en leg de matrasbeschermer met een handdoek erop (vanaf 36 weken). Overleg met de verloskundige over schone emmers, noodverlichting en wat er nog meer klaar moet staan.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'kraamtijd', title: 'Kraamzorg: wanneer bel je?',
+    text: 'Is de kraamzorg niet bij de bevalling, dan bel je ze zelf, tussen 8.00 en 20.00 uur. Bevalt de baby tussen 20.00 en 22.00 uur, dan bel je ze ook en komen ze de volgende dag. Spreek vooraf af wie je ’s nachts belt als je je zorgen maakt. Wordt de baby opgenomen en mama niet, dan bel je de kraamzorg.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'kraamtijd', title: 'Kraamzorg: hoeveel uur per dag?',
+    text: 'De kraamweek is 8 dagen; dagen in het ziekenhuis gaan daarvan af. De kraamzorg komt 3 tot 4 uur per dag als het druk is en 6 uur als het niet druk is. Dan doet ze ook extra taken, zoals stofzuigen en een wasje draaien.',
+    bron: 'Overleg met de kraamzorg' },
+
+  { kind: 'know', cat: 'regelen', title: 'Aangifte van de geboorte',
+    text: 'Doe aangifte binnen 3 dagen na de bevalling, in de gemeente waar het kind is geboren. De geboortedag telt niet mee; valt de laatste dag in het weekend of op een feestdag, dan krijg je een werkdag extra. Online aangifte kan niet in elke gemeente, en sommige gemeenten spreken van 3 werkdagen: check het bij de gemeente. De vader of duomoeder is verplicht aangifte te doen, de moeder mag het ook. Handig om mee te nemen: de verklaring van de geboorte van het ziekenhuis of de verloskundige.',
+    bron: 'Rijksoverheid' },
+
+  { kind: 'know', cat: 'regelen', title: 'Na de geboorte: wat gaat vanzelf?',
+    text: 'De brief over kinderbijslag krijg je automatisch. Voor de hielprik en dergelijke komen ze automatisch bij je langs en in week 2 komt het consultatiebureau. Geef de baby zelf door aan de huisarts en de zorgverzekering, met het BSN van de baby.',
+    bron: 'Overleg met de kraamzorg' },
 ];
 
 window.BABY_SEED_TIPS = TIPS.map((t, i) => ({
@@ -883,7 +982,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.4.0', BUILD = '2 december 2026';
+const VERSION = '0.5.0', BUILD = '4 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -921,13 +1020,47 @@ const blank = () => ({ items: {}, tips: {}, sits: {}, notes: {}, checks: {}, met
 let state = { ...blank(), ...LS.get('bp:state:' + code, {}) };
 for (const k of COLL) state[k] = state[k] || {};
 state.meta = state.meta || {};
-const ui = { tab: 'lijst', status: 'alle', cat: 'alle', q: '', must: false, tipKind: 'know', tipCat: 'alle', sit: null, prevLit: null };
+const ui = { tab: 'nu', status: 'alle', cat: 'alle', q: '', must: false, tipKind: 'know', tipCat: 'alle', sit: null, fase: null, prevLit: null };
 
 function seed() {
   let ch = false;
   const add = (coll, list) => { for (const r of list) if (!state[coll][r.id]) { state[coll][r.id] = { ...r, upd: 0 }; ch = true; } };
   add('items', window.BABY_SEED_ITEMS); add('tips', window.BABY_SEED_TIPS);
-  add('sits', window.BABY_SEED_SITS); add('notes', window.BABY_SEED_NOTES);
+  add('sits', window.BABY_SEED_SITS); add('sits', window.BABY_SEED_PHASES); add('notes', window.BABY_SEED_NOTES);
+  return applySeedUpdates() || ch;
+}
+/* Nieuwe versie van de ingebouwde lijst: advies van de kraamzorg bij bestaande items en de fases erbij.
+   - Items die niemand heeft aangeraakt (upd 0) worden bijgewerkt. Eigen wijzigingen blijven altijd staan.
+   - Items die al eens zijn aangepast krijgen één keer de fases erbij (zodat ze in "Wat nu?" staan). */
+const PH_IDS = () => window.BABY_SEED_PHASES.map(f => f.id);
+function applySeedUpdates() {
+  let ch = false;
+  const byName = {};
+  for (const i of Object.values(state.items)) if (i.upd === 0 && !i.del) byName[i.name] = i;
+  for (const [name, pt] of Object.entries(window.BABY_ITEM_PATCHES || {})) {
+    const i = byName[name]; if (!i) continue;
+    const n = { ...i };
+    if (pt.prio) n.prio = pt.prio;
+    if (pt.qty) n.qty = pt.qty;
+    if (pt.note) n.note = pt.note;
+    if (pt.noteAdd && !(n.note || '').includes(pt.noteAdd)) n.note = ((n.note || '') + ' ' + pt.noteAdd).trim();
+    if (JSON.stringify(n) !== JSON.stringify(i)) { state.items[i.id] = n; ch = true; }
+  }
+  for (const sd of window.BABY_SEED_ITEMS) {
+    const r = state.items[sd.id];
+    if (r && !r.del && r.upd === 0 && JSON.stringify(r.sit || []) !== JSON.stringify(sd.sit || [])) { r.sit = sd.sit; ch = true; }
+  }
+  const touched = Object.values(state.items).some(r => r.upd > 0);
+  if (touched && !state.checks['mig:fase5']) {
+    const ph = PH_IDS();
+    for (const sd of window.BABY_SEED_ITEMS) {
+      const r = state.items[sd.id]; if (!r || r.del || r.upd === 0) continue;
+      const add = (sd.sit || []).filter(x => ph.includes(x) && !(r.sit || []).includes(x));
+      if (add.length) state.items[sd.id] = { ...r, sit: [...(r.sit || []), ...add], upd: now() };
+    }
+    state.checks['mig:fase5'] = { id: 'mig:fase5', upd: now() };
+    ch = true;
+  }
   return ch;
 }
 const persist = () => LS.set('bp:state:' + code, state);
@@ -959,8 +1092,13 @@ const activeTips = () => live('tips');
 const activeSits = () => {
   const order = window.BABY_SEED_SITS.map(s => s.id);
   const rank = s => { const i = order.indexOf(s.id); return i < 0 ? 100 + (s.upd || 0) / 1e13 : i; };
-  return live('sits').sort((a, b) => rank(a) - rank(b));
+  return live('sits').filter(s => !s.fase).sort((a, b) => rank(a) - rank(b));
 };
+const activePhases = () => {
+  const order = window.BABY_SEED_PHASES.map(s => s.id);
+  return live('sits').filter(s => s.fase).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+};
+const cur = () => (ui.tab === 'nu' ? ui.fase : ui.sit);
 
 /* ───────── Inklapbare groepen (stand per toestel onthouden) ───────── */
 const openMap = LS.get('bp:open', {});
@@ -1003,9 +1141,11 @@ function tier(p) {
 
 /* ───────── Render ───────── */
 function render() {
-  renderHero(); renderFilters(); renderList(); renderSits(); renderTips(); renderSettings();
-  $('#fab').hidden = ui.tab === 'instellingen';
+  renderHero(); renderFilters(); renderList(); renderNu(); renderSits(); renderTips(); renderSettings();
+  updFab();
 }
+
+const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || (ui.tab === 'nu' && !ui.fase); };
 
 function renderHero() {
   const s = stats();
@@ -1077,7 +1217,7 @@ function renderList() {
 
 function itemHTML(i) {
   const url = safeUrl(i.url);
-  const sits = (i.sit || []).map(id => state.sits[id]).filter(s => s && !s.del).map(s => s.emoji).join('');
+  const sits = (i.sit || []).map(id => state.sits[id]).filter(s => s && !s.del && !s.fase).map(s => s.emoji).join('');
   return `<div class="item st-${i.status}" data-id="${esc(i.id)}">
     <button class="chk" data-act="toggle" aria-label="Markeer als ${i.status === 'binnen' ? 'nog nodig' : 'binnen'}">${i.status === 'binnen' ? '✅' : i.status === 'wens' ? '⭐' : '⬜'}</button>
     <div class="body" data-act="edit">
@@ -1094,32 +1234,159 @@ function itemHTML(i) {
   </div>`;
 }
 
-/* ───────── Situaties ───────── */
-/* Een situatie is een vaste lijst die blijft bestaan. De vinkjes horen bij "deze keer" en maak je met
-   "Nieuwe keer" weer leeg. 'todo'-punten (niet vergeten) tellen mee als checklist; 'info'-punten (let op) zijn naslag. */
+/* ───────── Situaties en fases ─────────
+   Situatie = vaste lijst die blijft bestaan ("Nieuwe keer" maakt de vinkjes weer leeg).
+   Fase ("Wat nu?") = één stap rond de bevalling. Zelfde opzet, maar de items gebruiken hun echte status
+   (gekocht of geregeld) en er is een 📍 "hier zijn we nu". Punten zijn 'todo' (afvinken), 'vraag' (nog bespreken, afvinken)
+   of 'info' (alleen lezen). */
 const ckey = (sit, id) => sit + ':' + id;
 const isDone = (sit, id) => !!(state.checks[ckey(sit, id)] && state.checks[ckey(sit, id)].done);
 const noteKind = n => n.kind || (window.NOTE_KIND || {})[n.id] || 'todo';
+const isFase = id => !!(state.sits[id] && state.sits[id].fase);
+const itemDone = (sitId, i) => (isFase(sitId) ? i.status === 'binnen' : isDone(sitId, i.id));
 function rowsFor(sitId) {
   const items = activeItems().filter(i => (i.sit || []).includes(sitId))
     .sort((a, b) => CATS.findIndex(c => c.id === a.cat) - CATS.findIndex(c => c.id === b.cat) || a.name.localeCompare(b.name, 'nl'));
   const notes = live('notes').filter(n => n.sit === sitId).sort((a, b) => a.id.localeCompare(b.id));
-  return { items, todos: notes.filter(n => noteKind(n) === 'todo'), infos: notes.filter(n => noteKind(n) === 'info') };
+  const k = kind => notes.filter(n => noteKind(n) === kind);
+  return { items, todos: k('todo'), vragen: k('vraag'), infos: k('info') };
 }
 function sitProgress(sitId) {
-  const { items, todos } = rowsFor(sitId);
-  const all = [...items, ...todos];
-  const marks = all.filter(r => isDone(sitId, r.id)).map(r => state.checks[ckey(sitId, r.id)]);
+  const ph = isFase(sitId);
+  const { items, todos, vragen } = rowsFor(sitId);
+  const checkable = [...todos, ...vragen];
+  const marks = checkable.filter(r => isDone(sitId, r.id)).map(r => state.checks[ckey(sitId, r.id)]);
+  let itemsDone;
+  if (ph) {
+    const d = items.filter(i => i.status === 'binnen');
+    itemsDone = d.length;
+    d.forEach(i => { if (i.doneAt) marks.push({ upd: i.doneAt, by: i.doneBy, byn: i.doneName }); });
+  } else {
+    const d = items.filter(i => isDone(sitId, i.id));
+    itemsDone = d.length; d.forEach(i => marks.push(state.checks[ckey(sitId, i.id)]));
+  }
   const lastRec = marks.reduce((m, c) => (!m || c.upd > m.upd ? c : m), null);
+  const nDone = checkable.filter(r => isDone(sitId, r.id)).length + itemsDone;
   return {
-    total: all.length, done: marks.length, missing: items.filter(i => i.status !== 'binnen').length,
+    total: items.length + checkable.length, done: nDone, missing: items.filter(i => i.status !== 'binnen').length,
     last: lastRec ? lastRec.upd : 0, lastBy: lastRec ? lastRec.by : '', lastByn: lastRec ? lastRec.byn : '',
   };
+}
+/* De eerstvolgende open punten van een fase, voor op de kaart. */
+function openPoints(sitId, n) {
+  const { items, todos, vragen } = rowsFor(sitId);
+  return [...todos.filter(r => !isDone(sitId, r.id)).map(r => r.text),
+    ...items.filter(i => i.status !== 'binnen').map(i => i.name),
+    ...vragen.filter(r => !isDone(sitId, r.id)).map(r => r.text)].slice(0, n);
+}
+
+/* Zwangerschapsduur uit de uitgerekende datum (40 weken = 280 dagen) en de fase die daar bij hoort. */
+function pregnancy() {
+  const due = state.meta.due; if (!due) return null;
+  const d = 280 - Math.ceil((new Date(due + 'T12:00:00') - new Date()) / 864e5);
+  return d < 0 ? null : { weeks: Math.floor(d / 7), days: d % 7 };
+}
+function suggested() {
+  const pr = pregnancy(); if (!pr) return '';
+  return pr.weeks >= 37 ? 'f37' : pr.weeks >= 36 ? 'f36' : '';
+}
+const pinned = () => { const p = state.checks['pin:fase']; return p && p.phase && state.sits[p.phase] && !state.sits[p.phase].del ? p.phase : ''; };
+function setPin(id) {
+  state.checks['pin:fase'] = { id: 'pin:fase', phase: id || '', upd: now(), ...stamp() };
+  commit();
+  if (id) toast(`📍 Jullie zijn nu bij “${state.sits[id].naam}”. De ander ziet dat ook.`);
+}
+
+function rowHTML(sitId, r, isItem) {
+  const d = isDone(sitId, r.id), ck = state.checks[ckey(sitId, r.id)];
+  return `<div class="item st-${d ? 'binnen' : 'nodig'}" data-id="${esc(r.id)}">
+    <button class="chk" data-act="chk" aria-label="Afvinken">${d ? '✅' : '⬜'}</button>
+    <div class="body" data-act="${isItem ? 'edit' : 'editnote'}">
+      <div class="name">${esc(isItem ? r.name : r.text)}${isItem && r.qty > 1 ? `<span class="qty">×${r.qty}</span>` : ''}</div>
+      ${(isItem && r.status !== 'binnen') || (d && ck.by) ? `<div class="meta">
+        ${isItem && r.status !== 'binnen' ? `<span class="badge missing">${r.status === 'wens' ? '⭐ wens' : '🛒 nog kopen'}</span>` : ''}
+        ${d && ck.by ? who(ck.by, ck.byn, ck.upd) + `<span class="when">${fmtDate(ck.upd)}</span>` : ''}</div>` : ''}
+      ${isItem && r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
+    </div>
+  </div>`;
+}
+const infoRowHTML = (n, em) => `<div class="item info" data-id="${esc(n.id)}"><span class="chk">${em}</span>
+  <div class="body" data-act="editnote"><div class="name">${esc(n.text)}</div></div></div>`;
+const byCat = (list, fn) => CATS.map(c => { const g = list.filter(i => (CATS.some(x => x.id === i.cat) ? i.cat : 'spelen') === c.id);
+  return g.length ? `<h4 class="pkh">${c.emoji} ${esc(c.naam)}</h4>` + g.map(fn).join('') : ''; }).join('');
+
+/* Eén detailscherm voor zowel situaties als fases. */
+function detailHTML(sit) {
+  const ph = !!sit.fase;
+  const { items, todos, vragen, infos } = rowsFor(sit.id);
+  const p = sitProgress(sit.id);
+  const last = p.last ? fmtDate(p.last) : '';
+  const lastWho = p.lastBy ? who(p.lastBy, p.lastByn, p.last) : '';
+  const allDone = p.total > 0 && p.done === p.total;
+  const stale = !ph && p.done > 0 && !allDone && p.last && now() - p.last > 12 * 3600e3;
+  const doneOf = list => list.filter(r => isDone(sit.id, r.id)).length;
+  const cnt = (d, t) => `<small>${d}/${t}</small>`;
+  const L = ph ? { items: `🛒 ${sit.verb || 'Regelen & kopen'}`, todo: '✅ Te doen', vraag: '❓ Nog bespreken', info: '💡 Good to know', infoEm: '💡' }
+    : { items: `🎒 ${sit.verb || 'Meenemen'}`, todo: '✅ Niet vergeten', vraag: '❓ Nog bespreken', info: '⚠️ Let op', infoEm: '⚠️' };
+  const k = x => `sit:${sit.id}:${x}`;
+
+  const itemsBody = items.length
+    ? (ph ? byCat(items, itemHTML) : byCat(items, i => rowHTML(sit.id, i, true)))
+    : `<div class="empty">Nog niks. Tik op “＋ Uit mijn lijst”.</div>`;
+  const itemsDoneN = ph ? items.filter(i => i.status === 'binnen').length : doneOf(items);
+  const secItems = acc(k('items'), true, `<span class="grow">${L.items}</span>${cnt(itemsDoneN, items.length)}`, itemsBody);
+  const secTodo = acc(k('todo'), true, `<span class="grow">${L.todo}</span>${cnt(doneOf(todos), todos.length)}`,
+    todos.length ? todos.map(n => rowHTML(sit.id, n, false)).join('') : '<div class="empty">Nog niks. Voeg hierboven iets toe.</div>');
+  const secVraag = vragen.length ? acc(k('vraag'), true, `<span class="grow">${L.vraag}</span>${cnt(doneOf(vragen), vragen.length)}`, vragen.map(n => rowHTML(sit.id, n, false)).join('')) : '';
+  const secInfo = infos.length ? acc(k('info'), true, `<span class="grow">${L.info}</span><small>${infos.length}</small>`, infos.map(n => infoRowHTML(n, L.infoEm)).join('')) : '';
+  const secTodoPh = todos.length ? secTodo : '';
+  const sections = ph ? secTodoPh + (items.length ? secItems : '') + secVraag + secInfo : secItems + secTodo + secVraag + secInfo;
+
+  let banner = '', top = '', bottom = '';
+  if (ph) {
+    const ps = activePhases(), ix = ps.findIndex(x => x.id === sit.id), prev = ps[ix - 1], next = ps[ix + 1];
+    const pin = pinned() === sit.id;
+    banner = allDone
+      ? `<div class="banner ok"><b>🎉 Deze fase is klaar!</b>${last ? `<small>Laatst afgevinkt: ${lastWho} ${last}.</small>` : ''}
+          ${next ? `<button class="btn pow" data-act="pinnext" data-v="${esc(next.id)}">📍 Door naar: ${next.emoji} ${esc(next.naam)}</button>` : ''}</div>` : '';
+    top = `<div class="row sitactions">
+        <button class="btn pinbtn ${pin ? 'on' : ''}" data-act="pin" data-v="${esc(sit.id)}">📍 ${pin ? 'Hier zijn we nu ✓' : 'Hier zijn we nu'}</button>
+        ${sit.link && state.sits[sit.link] && !state.sits[sit.link].del ? `<button class="btn" data-act="gosit" data-v="${esc(sit.link)}">${state.sits[sit.link].emoji} ${esc(state.sits[sit.link].naam)}</button>` : ''}
+        <button class="btn" data-act="picker">＋ Uit mijn lijst</button></div>`;
+    bottom = `<div class="nav2">${prev ? `<button class="btn" data-act="fase" data-v="${esc(prev.id)}">← ${esc(prev.naam)}</button>` : '<span></span>'}
+        ${next ? `<button class="btn" data-act="fase" data-v="${esc(next.id)}">${esc(next.naam)} →</button>` : '<span></span>'}</div>`;
+  } else {
+    banner = allDone
+      ? `<div class="banner ok"><b>🎉 Alles klaar!</b> Veel plezier.<small>Laatst afgevinkt: ${lastWho} ${last}. De lijst blijft bewaard. Gaan jullie een volgende keer weer? Maak dan de vinkjes leeg.</small>
+          <button class="btn pow" data-act="resetsit">↺ Nieuwe keer: vinkjes leegmaken</button></div>`
+      : stale
+        ? `<div class="banner stale"><b>⏳ Dit zijn de vinkjes van ${last}</b> ${lastWho}<small>Gaan jullie nu weer? Begin dan opnieuw. De lijst zelf blijft staan.</small>
+            <button class="btn pow" data-act="resetsit">↺ Nieuwe keer beginnen</button></div>`
+        : '';
+    top = `<div class="row sitactions">
+        <button class="btn" data-act="resetsit">↺ Nieuwe keer</button>
+        <button class="btn" data-act="picker">＋ Uit mijn lijst</button>
+        <button class="btn" data-act="editsit">✏️</button></div>
+      <p class="hint">Dit is jullie vaste lijst. Vink af wat je klaar hebt. Volgende keer maak je met “Nieuwe keer” de vinkjes weer leeg.</p>`;
+  }
+  const missingTxt = ph ? `${p.missing} ${p.missing === 1 ? 'ding' : 'dingen'} nog te regelen of kopen` : `${p.missing} ${p.missing === 1 ? 'ding hebben' : 'dingen hebben'} we nog niet binnen`;
+  return `
+    <button class="btn back" data-act="${ph ? 'faseback' : 'sitback'}">← ${ph ? 'Alle fases' : 'Alle situaties'}</button>
+    <h2 class="sithead"><span>${sit.emoji}</span> ${esc(sit.naam)}</h2>
+    ${ph && sit.sub ? `<p class="subhead">${esc(sit.sub)}</p>` : ''}
+    <div class="sitbar"><div style="width:${p.total ? Math.round(p.done / p.total * 100) : 0}%"></div><span>${p.done}/${p.total} klaar</span></div>
+    ${p.missing ? `<div class="summary"><span>🛒 ${missingTxt}</span></div>` : ''}
+    ${banner}${top}
+    <form id="noteForm" class="quick" autocomplete="off">
+      <input id="noteIn" type="text" placeholder="${ph ? 'Punt toevoegen (iets regelen, bellen, meenemen…)' : 'Niet vergeten toevoegen (bijv. sleutels, powerbank…)'}" maxlength="300">
+      <button class="btn pow" type="submit">＋</button>
+    </form>
+    ${sections}${bottom}`;
 }
 
 function renderSits() {
   const el = $('#sitBody');
-  const sit = ui.sit && state.sits[ui.sit] && !state.sits[ui.sit].del ? state.sits[ui.sit] : null;
+  const sit = ui.sit && state.sits[ui.sit] && !state.sits[ui.sit].del && !state.sits[ui.sit].fase ? state.sits[ui.sit] : null;
   if (!sit) {
     ui.sit = null;
     el.innerHTML = `<p class="hint">Kies een situatie en zie in één oogopslag wat er mee moet en wat je niet moet vergeten. De lijst blijft altijd staan, ook voor de volgende keer.</p>
@@ -1135,72 +1402,49 @@ function renderSits() {
       </div>`;
     return;
   }
-  const { items, todos, infos } = rowsFor(sit.id);
-  const p = sitProgress(sit.id);
-  const row = (r, isItem) => {
-    const d = isDone(sit.id, r.id), ck = state.checks[ckey(sit.id, r.id)];
-    return `<div class="item st-${d ? 'binnen' : 'nodig'}" data-id="${esc(r.id)}">
-      <button class="chk" data-act="chk" aria-label="Afvinken">${d ? '✅' : '⬜'}</button>
-      <div class="body" data-act="${isItem ? 'edit' : 'editnote'}">
-        <div class="name">${esc(isItem ? r.name : r.text)}${isItem && r.qty > 1 ? `<span class="qty">×${r.qty}</span>` : ''}</div>
-        ${(isItem && r.status !== 'binnen') || (d && ck.by) ? `<div class="meta">
-          ${isItem && r.status !== 'binnen' ? `<span class="badge missing">${r.status === 'wens' ? '⭐ wens' : '🛒 nog kopen'}</span>` : ''}
-          ${d && ck.by ? who(ck.by, ck.byn, ck.upd) + `<span class="when">${fmtDate(ck.upd)}</span>` : ''}</div>` : ''}
-        ${isItem && r.note ? `<div class="note">${esc(r.note)}</div>` : ''}
-      </div>
-    </div>`;
-  };
-  const infoRow = n => `<div class="item info" data-id="${esc(n.id)}"><span class="chk">⚠️</span>
-    <div class="body" data-act="editnote"><div class="name">${esc(n.text)}</div></div></div>`;
-  const doneOf = list => list.filter(r => isDone(sit.id, r.id)).length;
-  const sub = (cnt, d, t) => `<small>${t ? d + '/' + t : cnt}</small>`;
+  el.innerHTML = detailHTML(sit);
+}
 
-  // Meenemen: onderverdeeld per categorie
-  const itemsBody = items.length
-    ? CATS.map(c => { const g = items.filter(i => (CATS.some(x => x.id === i.cat) ? i.cat : 'spelen') === c.id);
-        return g.length ? `<h4 class="pkh">${c.emoji} ${esc(c.naam)}</h4>` + g.map(i => row(i, true)).join('') : ''; }).join('')
-    : '<div class="empty">Nog niks. Tik op “＋ Uit mijn lijst”.</div>';
+/* ───────── Wat nu? (fases rond de bevalling) ───────── */
+function phaseCard(s, more) {
+  const p = sitProgress(s.id), pin = pinned();
+  const isNow = s.id === pin, isSugg = !pin && s.id === suggested();
+  const done = p.total > 0 && p.done === p.total;
+  const pts = openPoints(s.id, more || 1);
+  const chip = isNow ? '<span class="nowchip">📍 Hier zijn we</span>' : isSugg ? '<span class="suggchip">volgens de datum</span>' : '';
+  return `<button class="phase ${done ? 'done' : ''} ${isNow ? 'now' : ''} ${isSugg ? 'sugg' : ''}" data-act="fase" data-v="${esc(s.id)}">
+    <span class="ph-top"><span class="em">${s.emoji}</span><span class="ph-t"><b>${esc(s.naam)}${chip}</b><small>${esc(s.sub || '')}</small></span><span class="ph-n">${p.done}/${p.total}</span></span>
+    <span class="bar"><i style="width:${p.total ? Math.round(p.done / p.total * 100) : 0}%"></i></span>
+    ${done ? '<span class="next">✅ Alles gedaan</span>'
+      : pts.length ? (more ? pts.map(t => `<span class="next">• ${esc(t)}</span>`).join('') : `<span class="next"><em>Eerstvolgende:</em> ${esc(pts[0])}</span>`) : ''}
+  </button>`;
+}
 
-  const last = p.last ? fmtDate(p.last) : '';
-  const lastWho = p.lastBy ? who(p.lastBy, p.lastByn, p.last) : '';
-  const allDone = p.total > 0 && p.done === p.total;
-  const stale = p.done > 0 && !allDone && p.last && now() - p.last > 12 * 3600e3;
-  const banner = allDone
-    ? `<div class="banner ok"><b>🎉 Alles klaar!</b> Veel plezier.<small>Laatst afgevinkt: ${lastWho} ${last}. De lijst blijft bewaard. Gaan jullie een volgende keer weer? Maak dan de vinkjes leeg.</small>
-        <button class="btn pow" data-act="resetsit">↺ Nieuwe keer: vinkjes leegmaken</button></div>`
-    : stale
-      ? `<div class="banner stale"><b>⏳ Dit zijn de vinkjes van ${last}</b> ${lastWho}<small>Gaan jullie nu weer? Begin dan opnieuw. De lijst zelf blijft staan.</small>
-          <button class="btn pow" data-act="resetsit">↺ Nieuwe keer beginnen</button></div>`
-      : '';
-
-  el.innerHTML = `
-    <button class="btn back" data-act="sitback">← Alle situaties</button>
-    <h2 class="sithead"><span>${sit.emoji}</span> ${esc(sit.naam)}</h2>
-    <div class="sitbar"><div style="width:${p.total ? Math.round(p.done / p.total * 100) : 0}%"></div><span>${p.done}/${p.total} klaar</span></div>
-    ${p.missing ? `<div class="summary"><span>🛒 ${p.missing} ${p.missing === 1 ? 'ding hebben' : 'dingen hebben'} we nog niet binnen</span></div>` : ''}
-    ${banner}
-    <div class="row sitactions">
-      <button class="btn" data-act="resetsit">↺ Nieuwe keer</button>
-      <button class="btn" data-act="picker">＋ Uit mijn lijst</button>
-      <button class="btn" data-act="editsit">✏️</button>
-    </div>
-    <p class="hint">Dit is jullie vaste lijst. Vink af wat je klaar hebt. Volgende keer maak je met “Nieuwe keer” de vinkjes weer leeg.</p>
-    <form id="noteForm" class="quick" autocomplete="off">
-      <input id="noteIn" type="text" placeholder="Niet vergeten toevoegen (bijv. sleutels, powerbank…)" maxlength="300">
-      <button class="btn pow" type="submit">＋</button>
-    </form>
-    ${acc(`sit:${sit.id}:items`, true, `<span class="grow">🎒 ${esc(sit.verb || 'Meenemen')}</span>${sub(items.length, doneOf(items), items.length)}`, itemsBody)}
-    ${acc(`sit:${sit.id}:todo`, true, `<span class="grow">✅ Niet vergeten</span>${sub(todos.length, doneOf(todos), todos.length)}`,
-      todos.length ? todos.map(n => row(n, false)).join('') : '<div class="empty">Nog niks. Voeg hierboven iets toe.</div>')}
-    ${infos.length ? acc(`sit:${sit.id}:info`, true, `<span class="grow">⚠️ Let op</span>${sub(infos.length)}`, infos.map(infoRow).join('')) : ''}`;
+function renderNu() {
+  const el = $('#nuBody');
+  const sit = ui.fase && state.sits[ui.fase] && !state.sits[ui.fase].del && state.sits[ui.fase].fase ? state.sits[ui.fase] : null;
+  if (!sit) {
+    ui.fase = null;
+    const ps = activePhases(), nowId = pinned() || suggested(), pr = pregnancy();
+    const feat = ps.find(x => x.id === nowId);
+    el.innerHTML = `<h2 class="nuhead">Wat nu?</h2>
+      ${pr ? `<span class="weeks">🤰 Nu ${pr.weeks} weken${pr.days ? ' en ' + pr.days + (pr.days === 1 ? ' dag' : ' dagen') : ''} zwanger</span>` : ''}
+      <p class="hint">${feat ? 'Dit is de stap waar jullie nu zijn. Daaronder staan alle stappen op volgorde.'
+        : 'Kies een stap en zie wat je dan moet regelen, doen en niet moet vergeten. Tik in een stap op 📍 om aan te geven waar jullie zijn.'}${pr ? '' : ' Vul bij Instellingen de uitgerekende datum in, dan zie je hier ook hoe ver jullie zijn.'}</p>
+      ${feat ? `<div class="phases">${phaseCard(feat, 3)}</div><h3 class="pkh">Alle stappen</h3>` : ''}
+      <div class="phases">${ps.filter(x => !feat || x.id !== feat.id).map(s => phaseCard(s)).join('')}</div>`;
+    return;
+  }
+  el.innerHTML = detailHTML(sit);
 }
 
 function setCheck(sit, id, done) { state.checks[ckey(sit, id)] = { id: ckey(sit, id), done, upd: now(), ...(done ? stamp() : {}) }; }
 function resetSit(sitId) {
-  const { items, todos } = rowsFor(sitId);
-  const marked = [...items, ...todos].filter(r => isDone(sitId, r.id));
+  const { items, todos, vragen } = rowsFor(sitId);
+  const all = [...items, ...todos, ...vragen];
+  const marked = all.filter(r => isDone(sitId, r.id));
   if (!marked.length) { toast('De vinkjes zijn al leeg'); return; }
-  if (marked.length < items.length + todos.length && !confirm('Alle vinkjes weer leegmaken? Dat geldt ook voor de ander.')) return;
+  if (marked.length < all.length && !confirm('Alle vinkjes weer leegmaken? Dat geldt ook voor de ander.')) return;
   marked.forEach(r => setCheck(sitId, r.id, false));
   commit(); toast('Lijst weer leeg: klaar voor de volgende keer ✨');
 }
@@ -1208,12 +1452,14 @@ function resetSit(sitId) {
 function openNote(id, sitId) {
   const n = id ? state.notes[id] : { sit: sitId, text: '' };
   const kind = id ? noteKind(n) : 'todo';
+  const ph = isFase(n.sit);
+  const kinds = ph ? [['todo', '✅ Te doen'], ['vraag', '❓ Nog bespreken'], ['info', '💡 Good to know']]
+    : [['todo', '✅ Niet vergeten'], ['vraag', '❓ Nog bespreken'], ['info', '⚠️ Let op']];
   $('#dlg').innerHTML = `<form id="noteDlg" data-id="${esc(id || '')}" data-sit="${esc(n.sit)}">
     <h3>${id ? 'Punt aanpassen' : 'Nieuw punt'}</h3>
     <label class="f">Tekst<textarea name="text" required maxlength="300">${esc(n.text)}</textarea></label>
-    <div class="f">Soort<div class="pick">
-      <label><input type="radio" name="kind" value="todo" ${kind === 'todo' ? 'checked' : ''}><span>✅ Niet vergeten</span></label>
-      <label><input type="radio" name="kind" value="info" ${kind === 'info' ? 'checked' : ''}><span>⚠️ Let op</span></label></div></div>
+    <div class="f">Soort<div class="pick">${kinds.map(([k, l]) =>
+      `<label><input type="radio" name="kind" value="${k}" ${kind === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
     <div class="actions">
       ${id ? '<button type="button" class="btn danger left" data-act="delnote">Verwijderen</button>' : ''}
       <button type="button" class="btn" data-act="closedlg">Annuleren</button>
@@ -1345,9 +1591,9 @@ function renderTips() {
 /* ───────── Acties: items ───────── */
 function setTab(t) {
   ui.tab = t;
-  for (const id of ['lijst', 'sits', 'tips', 'instellingen']) $('#tab-' + id).hidden = id !== t;
+  for (const id of ['nu', 'lijst', 'sits', 'tips', 'instellingen']) $('#tab-' + id).hidden = id !== t;
   document.querySelectorAll('.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.v === t));
-  $('#fab').hidden = t === 'instellingen';
+  updFab();
   window.scrollTo({ top: 0 });
 }
 function upsertItem(rec) { state.items[rec.id] = { ...rec, upd: now() }; commit(); }
@@ -1371,6 +1617,8 @@ function openItem(id, preset) {
     <div class="f">Status<div class="pick">${radios('status', STATUS, i.status)}</div></div>
     <div class="f">Belangrijkheid<div class="pick">${radios('prio', PRIO, i.prio)}</div></div>
     <div class="f">Nodig bij (situaties)<div class="pick">${activeSits().map(s =>
+      `<label><input type="checkbox" name="sit" value="${esc(s.id)}" ${(i.sit || []).includes(s.id) ? 'checked' : ''}><span>${s.emoji} ${esc(s.naam)}</span></label>`).join('')}</div></div>
+    <div class="f">Hoort bij (Wat nu?)<div class="pick">${activePhases().map(s =>
       `<label><input type="checkbox" name="sit" value="${esc(s.id)}" ${(i.sit || []).includes(s.id) ? 'checked' : ''}><span>${s.emoji} ${esc(s.naam)}</span></label>`).join('')}</div></div>
     <div class="grid2">
       <label class="f">Aantal<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${i.qty || 1}"></label>
@@ -1488,6 +1736,7 @@ async function sync(push) {
       changed = merge(state, remote) || changed;
     }
     lastSync = new Date();
+    if (applySeedUpdates()) { changed = true; pendingPush = true; }
     if (changed) { persist(); render(); } else renderSettings();
     setNet('ok');
   } catch { setNet('off'); }
@@ -1513,6 +1762,7 @@ document.addEventListener('click', e => {
     case 'edit': openItem(id); break;
     case 'add':
       if (ui.tab === 'tips') openTip();
+      else if (ui.tab === 'nu') { if (ui.fase) openNote(null, ui.fase); }
       else if (ui.tab === 'sits') ui.sit ? openNote(null, ui.sit) : openSit();
       else openItem();
       break;
@@ -1522,10 +1772,15 @@ document.addEventListener('click', e => {
     case 'tip2list': tipToList(id); break;
     case 'sit': ui.sit = v; render(); window.scrollTo({ top: 0 }); break;
     case 'sitback': ui.sit = null; render(); break;
-    case 'chk': setCheck(ui.sit, id, !isDone(ui.sit, id)); commit(); break;
-    case 'editnote': openNote(id, ui.sit); break;
-    case 'resetsit': resetSit(ui.sit); break;
-    case 'picker': openPicker(ui.sit); break;
+    case 'fase': ui.fase = v; render(); window.scrollTo({ top: 0 }); break;
+    case 'faseback': ui.fase = null; render(); window.scrollTo({ top: 0 }); break;
+    case 'gosit': ui.sit = v; setTab('sits'); render(); break;
+    case 'pin': setPin(pinned() === v ? '' : v); break;
+    case 'pinnext': ui.fase = v; setPin(v); window.scrollTo({ top: 0 }); break;
+    case 'chk': setCheck(cur(), id, !isDone(cur(), id)); commit(); break;
+    case 'editnote': openNote(id, cur()); break;
+    case 'resetsit': resetSit(cur()); break;
+    case 'picker': openPicker(cur()); break;
     case 'editsit': openSit(ui.sit); break;
     case 'addsit': openSit(); break;
     case 'closedlg': $('#dlg').close(); break;
@@ -1547,7 +1802,7 @@ $('#dlg').addEventListener('submit', e => {
   else if (f.id === 'tipForm') saveTip(f);
   else if (f.id === 'noteDlg') {
     const id = f.dataset.id || uid(), old = state.notes[id] || {};
-    state.notes[id] = { ...old, id, sit: f.dataset.sit, text: d.get('text').trim(), kind: d.get('kind') === 'info' ? 'info' : 'todo', upd: now(), ...(old.id ? {} : { addedBy: me()?.ini, addedAt: now() }) };
+    state.notes[id] = { ...old, id, sit: f.dataset.sit, text: d.get('text').trim(), kind: ['info', 'vraag'].includes(d.get('kind')) ? d.get('kind') : 'todo', upd: now(), ...(old.id ? {} : { addedBy: me()?.ini, addedAt: now() }) };
     commit(); $('#dlg').close();
   } else if (f.id === 'sitForm') {
     const id = f.dataset.id || uid(), old = state.sits[id] || {};
@@ -1567,7 +1822,7 @@ document.addEventListener('submit', e => {
   else if (e.target.id === 'noteForm') {
     e.preventDefault();
     const text = $('#noteIn').value.trim(); if (!text) return;
-    const id = uid(); state.notes[id] = { id, sit: ui.sit, text, kind: 'todo', upd: now(), addedBy: me()?.ini, addedAt: now() };
+    const id = uid(); state.notes[id] = { id, sit: cur(), text, kind: 'todo', upd: now(), addedBy: me()?.ini, addedAt: now() };
     commit(); $('#noteIn').focus();
   }
 });
