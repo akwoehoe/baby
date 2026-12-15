@@ -357,6 +357,31 @@ form.addrow{display:flex;margin-bottom:0}
 .tabbtn span{font-size:11.5px}
 h1{font-size:20px;white-space:nowrap}
 
+/* ============ v0.7: startscherm, vakjes, meldingen ============ */
+.hero-top{cursor:pointer}
+.tick{width:28px;height:28px;border-radius:9px;border:2.5px solid var(--line2);font-size:17px;line-height:1}
+.tick.done{background:var(--mint-d);border-color:var(--mint-d);color:#fff}
+.tick.wens{background:var(--lav-soft);border-color:var(--lav);color:var(--lav);font-size:14px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 6px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:13px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.tile:active{transform:scale(.98)}
+.tile .em{font-size:26px;line-height:1}
+.tile b{font-size:16px;font-weight:900;line-height:1.15}
+.tile small{font-size:12.5px;font-weight:700;color:var(--muted)}
+.tile .bar{display:block;width:100%;height:7px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:5px}
+.tile .bar i{display:block;height:100%;background:linear-gradient(90deg,#8FC0FF,var(--mint-d));border-radius:6px}
+h3.pkh{margin:16px 0 8px;font-size:15px}
+.duecard{display:block;font-weight:800;font-size:15px}
+.duecard input{margin:8px 0 6px}
+.duecard small{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}
+.card.recent{margin-bottom:0}
+.toast.act{pointer-events:auto;display:flex;align-items:center;gap:10px;border-radius:18px;padding:8px 8px 8px 16px;text-align:left}
+.toast button{flex:none;border:0;border-radius:999px;background:var(--orange);color:#3B2205;font-weight:900;font-size:13.5px;padding:8px 12px}
+.toast:not(.on){pointer-events:none}
+.seg,.chip2{min-height:38px}
+.mini2{min-height:34px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
 </style>
 </head>
 <body>
@@ -365,7 +390,7 @@ h1{font-size:20px;white-space:nowrap}
   <button class="gear" data-act="tab" data-v="instellingen" aria-label="Instellingen" title="Instellingen">⚙️</button>
   <button id="syncPill" class="sync-pill" data-act="syncnow" title="Synchroniseren">☁️ …</button>
 
-  <div class="hero-top">
+  <div class="hero-top" data-act="home" title="Naar het startscherm">
     <svg class="mascot" viewBox="0 0 120 120" aria-hidden="true">
       <defs>
         <radialGradient id="halo" cx="50%" cy="50%" r="50%">
@@ -423,6 +448,7 @@ h1{font-size:20px;white-space:nowrap}
 
   <!-- ============ TIPS ============ -->
   <section id="tab-tips" class="tab" hidden>
+    <div class="searchrow"><input id="tipSearch" type="search" placeholder="🔍 Zoek in alle tips…"></div>
     <div class="segs two" id="tipKind"></div>
     <div id="tipCats" class="chips"></div>
     <div id="tipsBody"></div>
@@ -623,6 +649,11 @@ const ITEMS = [
   ['Ruggensteun', 'kraamtijd', 'must', 1, 'Advies uit het overleg met de kraamzorg.'],
   ['Kruiken', 'kraamtijd', 'must', 2, 'Warmwaterkruiken. Advies uit het overleg met de kraamzorg.'],
   ['Stopcontactbeveiligers (bij het bedje)', 'slapen', 'must', 1, 'Beveilig de stopcontacten rondom het bedje.'],
+
+  // Doorlichting 15 december: stond op gangbare uitzet- en vluchttaslijsten maar nog niet hier
+  ['Omslagdoek of wikkeldeken', 'kleding', 'handig', 1, 'Voor de eerste rit naar huis en om de baby warm te houden.'],
+  ['Voedingsbeha’s', 'voeding', 'handig', 2, 'Alleen bij borstvoeding.'],
+  ['Box met boxkleed', 'spelen', 'luxe', 1, 'Kan wachten tot na de eerste weken.'],
 ];
 
 /* Situaties: welke items horen erbij? (op itemnaam) */
@@ -639,7 +670,8 @@ const SIT_ITEMS = {
   oppas: [L, DOEK, SPUUG, 'Flesjes + spenen', 'Fopspeen', 'Baby-slaapzak', 'Digitale thermometer', 'Babyfoon', 'Nachtlampje',
     'Reservekleding voor onderweg', 'Commode of aankleedkussen', 'Pakjes / pyjama’s (maat 56)'],
   ziekenhuis: ['Ziekenhuistas / bevaltas ingepakt', 'Eerste outfit voor naar huis', 'Autostoeltje (i-Size)', L, DOEK, 'Mutsjes', 'Sokjes',
-    'Rompertjes met overslag (maat 50/56)', 'Pakjes / pyjama’s (maat 56)', 'Fopspeen', 'Jasje / pakje voor buiten'],
+    'Rompertjes met overslag (maat 50/56)', 'Pakjes / pyjama’s (maat 56)', 'Fopspeen', 'Jasje / pakje voor buiten',
+    'Omslagdoek of wikkeldeken', 'Voedingsbeha’s'],
   // Fases van "Wat nu?" (spullen die je in die fase moet regelen of kopen)
   f36: ['Bedzeil (matrasbescherming)', 'Bedverhogers voor het kraambed', 'Douchekrukje', 'Ruggensteun', 'Kruiken', 'Digitale thermometer',
     'Po (voor de placenta bij een thuisbevalling)', 'Kraampakket', 'Stopcontactbeveiligers (bij het bedje)', 'Autostoeltje (i-Size)'],
@@ -776,6 +808,16 @@ const NOTES = [
   ['freg', 'Geef de baby door aan de huisarts, met het BSN van de baby.', 'todo'],
   ['freg', 'De brief over kinderbijslag krijg je automatisch.', 'info'],
   ['freg', 'Vitamine K en D hoef je nu nog niet te kopen: dat gaat op advies.', 'info'],
+  // Doorlichting 15 december (onderaan toegevoegd: de id's hierboven blijven gelijk)
+  ['ziekenhuis', 'Uitgeprint geboorteplan en de zwangerschapskaart van de verloskundige (als je die hebt).', 'todo'],
+  ['ziekenhuis', 'Toilettas: tandenborstel, tandpasta, haarelastiekje, lippenbalsem.', 'todo'],
+  ['ziekenhuis', 'Pyjama of nachthemd en eventueel een badjas.', 'todo'],
+  ['ziekenhuis', 'Ruim ondergoed en een wijde, makkelijke broek voor naar huis.', 'todo'],
+  ['ziekenhuis', 'Bril of lenzen en medicijnen die je gebruikt.', 'todo'],
+  ['ziekenhuis', 'Telefoonnummers van verloskundige, ziekenhuis en kraamzorg in jullie telefoons.', 'todo'],
+  ['f36', 'Pak de ziekenhuistas in en zet hem klaar, ook als jullie thuis willen bevallen. De lijst staat bij Paklijsten.', 'todo'],
+  ['fstart', 'Bel de verloskundige en overleg wanneer jullie gaan (of wanneer zij komt).', 'todo'],
+  ['fstart', 'Neem de ziekenhuistas en het autostoeltje mee.', 'todo'],
 ];
 window.BABY_SEED_NOTES = NOTES.map(([sit, text, kind], i) => ({ id: 'n' + String(i + 1).padStart(3, '0'), sit, text, kind }));
 // Soort per startpunt. Staat los van de opgeslagen records, zodat het ook werkt voor lijsten die al bestaan.
@@ -995,7 +1037,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.6.0', BUILD = '15 december 2026';
+const VERSION = '0.7.0', BUILD = '15 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1026,14 +1068,14 @@ function newCode() {
 }
 let code = hashCode() || LS.get('bp:code', '') || newCode();
 LS.set('bp:code', code);
-try { history.replaceState(null, '', location.pathname + location.search + '#baby=' + code); } catch {}
+try { history.replaceState(history.state, '', location.pathname + location.search + '#baby=' + code); } catch {}
 
 /* ───────── State ───────── */
 const blank = () => ({ items: {}, tips: {}, sits: {}, notes: {}, checks: {}, meta: {} });
 let state = { ...blank(), ...LS.get('bp:state:' + code, {}) };
 for (const k of COLL) state[k] = state[k] || {};
 state.meta = state.meta || {};
-const ui = { tab: 'nu', status: 'alle', cat: 'alle', q: '', must: false, tipKind: 'know', tipCat: 'alle', sit: null, fase: null, prevLit: null };
+const ui = { tab: 'nu', status: 'alle', cat: 'alle', q: '', must: false, tipKind: 'know', tipCat: 'alle', tipQ: '', sit: null, fase: null, prevLit: null };
 
 function seed() {
   let ch = false;
@@ -1154,11 +1196,20 @@ function tier(p) {
 
 /* ───────── Render ───────── */
 function render() {
+  // Wat je aan het typen bent mag niet verdwijnen als er net een wijziging van de ander binnenkomt.
+  const keep = ['#nuBody', '#sitBody'].map(sel => { const i = $(sel + ' #noteIn'); return i && (i.value || document.activeElement === i) ? { sel, v: i.value, f: document.activeElement === i } : null; });
   renderHero(); renderFilters(); renderList(); renderNu(); renderSits(); renderTips(); renderSettings();
+  keep.forEach(k => { const i = k && $(k.sel + ' #noteIn'); if (i) { i.value = k.v; if (k.f) i.focus({ preventScroll: true }); } });
   updFab();
 }
 
 const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || (ui.tab === 'nu' && !ui.fase); };
+
+/* Hele kalenderdagen tot de uitgerekende datum (vandaag = 0), los van het tijdstip op de dag. */
+function daysToDue() {
+  const t = new Date(); t.setHours(12, 0, 0, 0);
+  return Math.round((new Date(state.meta.due + 'T12:00:00') - t) / 864e5);
+}
 
 function renderHero() {
   const s = stats();
@@ -1181,7 +1232,7 @@ function renderHero() {
 
   const due = state.meta.due;
   if (due) {
-    const days = Math.ceil((new Date(due + 'T12:00:00') - new Date()) / 864e5);
+    const days = daysToDue();
     $('#countdown').textContent = days > 1 ? `Nog ${days} dagen te gaan` : days === 1 ? 'Nog 1 dag!' : days === 0 ? 'Vandaag is de dag!' : `${-days} dagen na de uitgerekende datum`;
   } else $('#countdown').textContent = '';
 }
@@ -1230,7 +1281,7 @@ function itemHTML(i) {
   const url = safeUrl(i.url);
   const sits = (i.sit || []).map(id => state.sits[id]).filter(s => s && !s.del && !s.fase).map(s => s.emoji).join('');
   return `<div class="item st-${i.status}" data-id="${esc(i.id)}">
-    <button class="chk" data-act="toggle" aria-label="Markeer als ${i.status === 'binnen' ? 'nog nodig' : 'binnen'}">${i.status === 'binnen' ? '✅' : i.status === 'wens' ? '⭐' : '⬜'}</button>
+    <button class="chk" data-act="toggle" aria-label="Markeer als ${i.status === 'binnen' ? 'nog nodig' : 'binnen'}"><span class="tick ${i.status === 'binnen' ? 'done' : i.status === 'wens' ? 'wens' : ''}">${i.status === 'binnen' ? '✓' : i.status === 'wens' ? '★' : ''}</span></button>
     <div class="body" data-act="edit">
       <div class="name">${esc(i.name)}${i.qty > 1 ? `<span class="qty">×${i.qty}</span>` : ''}</div>
       <div class="meta">
@@ -1294,7 +1345,7 @@ function openPoints(sitId, n) {
 /* Zwangerschapsduur uit de uitgerekende datum (40 weken = 280 dagen) en de fase die daar bij hoort. */
 function pregnancy() {
   const due = state.meta.due; if (!due) return null;
-  const d = 280 - Math.ceil((new Date(due + 'T12:00:00') - new Date()) / 864e5);
+  const d = 280 - daysToDue();
   return d < 0 ? null : { weeks: Math.floor(d / 7), days: d % 7 };
 }
 function suggested() {
@@ -1311,7 +1362,7 @@ function setPin(id) {
 function rowHTML(sitId, r, isItem) {
   const d = isDone(sitId, r.id), ck = state.checks[ckey(sitId, r.id)];
   return `<div class="item st-${d ? 'binnen' : 'nodig'}" data-id="${esc(r.id)}" data-sit="${esc(sitId)}">
-    <button class="chk" data-act="chk" aria-label="Afvinken">${d ? '✅' : '⬜'}</button>
+    <button class="chk" data-act="chk" aria-label="${d ? 'Vinkje weghalen' : 'Afvinken'}"><span class="tick ${d ? 'done' : ''}">${d ? '✓' : ''}</span></button>
     <div class="body" data-act="${isItem ? 'edit' : 'editnote'}">
       <div class="name">${esc(isItem ? r.name : r.text)}${isItem && r.qty > 1 ? `<span class="qty">×${r.qty}</span>` : ''}</div>
       ${(isItem && r.status !== 'binnen') || (d && ck.by) ? `<div class="meta">
@@ -1368,7 +1419,7 @@ function detailHTML(sit) {
       br.infos.map(n => infoRowHTML(n, '⚠️')).join('') +
       `<button class="btn addrow" data-act="gosit" data-v="${esc(bag.id)}">Hele paklijst openen →</button>`);
   }
-  const sections = ph ? secTodo + secBag + (items.length ? secItems : '') + secVraag + secInfo : secItems + secTodo + secVraag + secInfo;
+  const sections = ph ? (todos.length ? secTodo : `<div class="group">${noteForm}</div>`) + secBag + (items.length ? secItems : '') + secVraag + secInfo : secItems + secTodo + secVraag + secInfo;
 
   let banner = '', top = '', bottom = '';
   if (ph) {
@@ -1436,29 +1487,56 @@ function phaseCard(s, more) {
   const pts = openPoints(s.id, more || 1);
   const chip = isNow ? '<span class="nowchip">📍 Hier zijn we</span>' : isSugg ? '<span class="suggchip">volgens de datum</span>' : '';
   return `<button class="phase ${done ? 'done' : ''} ${isNow ? 'now' : ''} ${isSugg ? 'sugg' : ''}" data-act="fase" data-v="${esc(s.id)}">
-    <span class="ph-top"><span class="em">${s.emoji}</span><span class="ph-t"><b>${esc(s.naam)}${chip}</b><small>${esc(s.sub || '')}</small></span><span class="ph-n">${p.done}/${p.total}</span></span>
-    <span class="bar"><i style="width:${p.total ? Math.round(p.done / p.total * 100) : 0}%"></i></span>
+    <span class="ph-top"><span class="em">${s.emoji}</span><span class="ph-t"><b>${esc(s.naam)}${chip}</b><small>${esc(s.sub || '')}</small></span><span class="ph-n">${p.total ? p.done + '/' + p.total : ''}</span></span>
+    ${p.total ? `<span class="bar"><i style="width:${Math.round(p.done / p.total * 100)}%"></i></span>` : `<span class="next">💡 ${rowsFor(s.id).infos.length} dingen om te weten</span>`}
     ${done ? '<span class="next">✅ Alles gedaan</span>'
       : pts.length ? (more ? pts.map(t => `<span class="next">• ${esc(t)}</span>`).join('') : `<span class="next"><em>Eerstvolgende:</em> ${esc(pts[0])}</span>`) : ''}
   </button>`;
 }
 
+/* Wat is er het laatst afgevinkt (door wie)? Items die binnen zijn plus vinkjes in stappen en paklijsten. */
+function recentActs(n) {
+  const acts = activeItems().filter(i => i.status === 'binnen' && i.doneAt).map(i => ({ t: i.doneAt, by: i.doneBy, byn: i.doneName, text: i.name, where: '' }));
+  for (const c of Object.values(state.checks)) {
+    if (!c.done || !c.by || !c.id) continue;
+    const ix = c.id.indexOf(':'), s = state.sits[c.id.slice(0, ix)], r = state.notes[c.id.slice(ix + 1)] || state.items[c.id.slice(ix + 1)];
+    if (!r || r.del || !s || s.del) continue;
+    acts.push({ t: c.upd, by: c.by, byn: c.byn, text: r.text || r.name, where: s.naam });
+  }
+  return acts.sort((a, b) => b.t - a.t).slice(0, n);
+}
+const recentHTML = n => recentActs(n).map(a => `<div>${who(a.by, a.byn, a.t) || '<span class="who">?</span>'}<span class="t">${esc(a.text)}</span><span class="when">${fmtDate(a.t)}</span></div>`).join('');
+
 function renderNu() {
   const el = $('#nuBody');
   const sit = ui.fase && state.sits[ui.fase] && !state.sits[ui.fase].del && state.sits[ui.fase].fase ? state.sits[ui.fase] : null;
-  if (!sit) {
-    ui.fase = null;
-    const ps = activePhases(), nowId = pinned() || suggested(), pr = pregnancy();
-    const feat = ps.find(x => x.id === nowId);
-    el.innerHTML = `<h2 class="nuhead">Wat nu?</h2>
-      ${pr ? `<span class="weeks">🤰 Nu ${pr.weeks} weken${pr.days ? ' en ' + pr.days + (pr.days === 1 ? ' dag' : ' dagen') : ''} zwanger</span>` : ''}
-      <p class="hint">${feat ? 'Dit is de stap waar jullie nu zijn. Daaronder staan alle stappen op volgorde.'
-        : 'Kies een stap en zie wat je dan moet regelen, doen en niet moet vergeten. Tik in een stap op 📍 om aan te geven waar jullie zijn.'}${pr ? '' : ' Vul bij Instellingen de uitgerekende datum in, dan zie je hier ook hoe ver jullie zijn.'}</p>
-      ${feat ? `<div class="phases">${phaseCard(feat, 3)}</div><h3 class="pkh">Alle stappen</h3>` : ''}
-      <div class="phases">${ps.filter(x => !feat || x.id !== feat.id).map(s => phaseCard(s)).join('')}</div>`;
-    return;
-  }
-  el.innerHTML = detailHTML(sit);
+  if (sit) { el.innerHTML = detailHTML(sit); return; }
+  ui.fase = null;
+  const s = stats(), ps = activePhases(), nowId = pinned() || suggested(), pr = pregnancy(), m = me();
+  const feat = ps.find(x => x.id === nowId);
+  const need = s.todo.filter(i => i.prio === 'must')
+    .sort((a, b) => CATS.findIndex(c => c.id === a.cat) - CATS.findIndex(c => c.id === b.cat) || a.name.localeCompare(b.name, 'nl'));
+  const bag = state.sits.ziekenhuis && !state.sits.ziekenhuis.del ? sitProgress('ziekenhuis') : null;
+  const pctOf = (d, t) => (t ? Math.round(d / t * 100) : 0);
+  const rec = recentHTML(4);
+  el.innerHTML = `<h2 class="nuhead">Hoi${m ? ' ' + esc(firstName(m.name)) : ''} 👋</h2>
+    ${pr ? `<span class="weeks">🤰 Nu ${pr.weeks} weken${pr.days ? ' en ' + pr.days + (pr.days === 1 ? ' dag' : ' dagen') : ''} zwanger</span>`
+      : state.meta.due ? '' : `<label class="card duecard">📅 Wanneer zijn jullie uitgerekend?<input id="dueHome" type="date"><small>Dan zie je hier hoe ver jullie zijn en welke stap nu aan de beurt is.</small></label>`}
+    <div class="tiles">
+      <button class="tile" data-act="gobuy"><span class="em">🛒</span><b>${s.todo.length} nog nodig</b>
+        <small>${need.length ? `waarvan ${need.length} must-have${need.length === 1 ? '' : 's'}` : 'alle must-haves zijn binnen 🎉'}</small>
+        <span class="bar"><i style="width:${s.pct}%"></i></span></button>
+      ${bag ? `<button class="tile" data-act="sit" data-v="ziekenhuis"><span class="em">🏥</span><b>Ziekenhuistas</b>
+        <small>${bag.done}/${bag.total} ingepakt</small><span class="bar"><i style="width:${pctOf(bag.done, bag.total)}%"></i></span></button>`
+        : `<button class="tile" data-act="tab" data-v="sits"><span class="em">🎒</span><b>Paklijsten</b><small>wat moet er mee?</small></button>`}
+    </div>
+    ${feat ? `<h3 class="pkh">📍 Jullie stap nu</h3><div class="phases">${phaseCard(feat, 3)}</div>` : ''}
+    ${need.length ? `<h3 class="pkh">🔥 Deze must-haves ontbreken nog</h3>${need.slice(0, 3).map(itemHTML).join('')}
+      ${need.length > 3 ? `<button class="btn addrow" data-act="gobuy">Alle ${need.length} bekijken →</button>` : ''}` : ''}
+    <h3 class="pkh">${feat ? 'Alle stappen rond de bevalling' : 'De stappen rond de bevalling'}</h3>
+    ${feat ? '' : '<p class="hint">Tik op een stap om te zien wat je dan moet doen, regelen en weten. Met 📍 geef je aan waar jullie zijn.</p>'}
+    <div class="phases">${ps.filter(x => !feat || x.id !== feat.id).map(x => phaseCard(x)).join('')}</div>
+    ${rec ? `<h3 class="pkh">🕘 Laatst afgevinkt</h3><div class="card recent">${rec}</div>` : ''}`;
 }
 
 function setCheck(sit, id, done) { state.checks[ckey(sit, id)] = { id: ckey(sit, id), done, upd: now(), ...(done ? stamp() : {}) }; }
@@ -1488,7 +1566,7 @@ function openNote(id, sitId) {
       <button type="button" class="btn" data-act="closedlg">Annuleren</button>
       <button class="btn pow" type="submit">Opslaan</button>
     </div></form>`;
-  $('#dlg').showModal();
+  showDlg();
 }
 function openSit(id) {
   const s = id ? state.sits[id] : { naam: '', emoji: '🎒', verb: 'Meenemen' };
@@ -1505,7 +1583,7 @@ function openSit(id) {
       <button type="button" class="btn" data-act="closedlg">Annuleren</button>
       <button class="btn pow" type="submit">Opslaan</button>
     </div></form>`;
-  $('#dlg').showModal();
+  showDlg();
 }
 function openPicker(sitId) {
   const sit = state.sits[sitId];
@@ -1520,7 +1598,7 @@ function openPicker(sitId) {
     <div class="pklist">${groups}</div>
     <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div>
   </form>`;
-  $('#dlg').showModal();
+  showDlg();
 }
 
 /* ───────── Instellingen ───────── */
@@ -1577,7 +1655,7 @@ function openWelcome() {
   </form>`;
   const n = $('#wName'), p = $('#wPrev');
   n.addEventListener('input', () => { p.innerHTML = n.value.trim() ? who(iniOf(n.value), n.value) : ''; });
-  $('#dlg').showModal();
+  $('#dlg').showModal(/*welkom*/);
 }
 
 /* ───────── Tips ───────── */
@@ -1587,7 +1665,9 @@ function renderTips() {
   $('#tipCats').innerHTML = [{ id: 'alle', naam: 'Alle', emoji: '✨' }, ...TIPCATS]
     .map(c => `<button class="chip2 ${ui.tipCat === c.id ? 'on' : ''}" data-act="tipcat" data-v="${c.id}">${c.emoji} ${esc(c.naam)}</button>`).join('');
 
-  const tips = activeTips().filter(t => t.kind === ui.tipKind && (ui.tipCat === 'alle' || t.cat === ui.tipCat))
+  const tq = ui.tipQ.trim().toLowerCase();
+  $('#tipKind').hidden = $('#tipCats').hidden = !!tq;
+  const tips = activeTips().filter(t => (tq ? (t.title + ' ' + t.text).toLowerCase().includes(tq) : t.kind === ui.tipKind && (ui.tipCat === 'alle' || t.cat === ui.tipCat)))
     .sort((a, b) => (b.upd || 0) - (a.upd || 0) || a.id.localeCompare(b.id));
   const card = t => {
     const c = cat(t.cat), mine = !/^t\d/.test(t.id);
@@ -1601,8 +1681,8 @@ function renderTips() {
       </div>
     </article>`;
   };
-  if (!tips.length) { $('#tipsBody').innerHTML = `<div class="empty">Nog geen tips hier. Tik op ＋ om er zelf een toe te voegen.</div>`; return; }
-  if (ui.tipCat !== 'alle') { $('#tipsBody').innerHTML = tips.map(card).join(''); return; }
+  if (!tips.length) { $('#tipsBody').innerHTML = `<div class="empty">${tq ? 'Geen tip gevonden met dat woord.' : 'Nog geen tips hier. Tik op ＋ om er zelf een toe te voegen.'}</div>`; return; }
+  if (tq || ui.tipCat !== 'alle') { $('#tipsBody').innerHTML = tips.map(card).join(''); return; }
   // "Alle": per categorie inklapbaar
   const pre = 'tips:' + ui.tipKind + ':';
   const groups = TIPCATS.map(c => ({ c, g: tips.filter(t => (TIPCATS.some(x => x.id === t.cat) ? t.cat : 'algemeen') === c.id) })).filter(x => x.g.length);
@@ -1612,19 +1692,60 @@ function renderTips() {
 }
 
 /* ───────── Acties: items ───────── */
-function setTab(t) {
-  ui.tab = t;
-  for (const id of ['nu', 'lijst', 'sits', 'tips', 'instellingen']) $('#tab-' + id).hidden = id !== t;
+/* ───────── Navigatie (de terugknop van de telefoon werkt gewoon) ─────────
+   Elk scherm komt in de browsergeschiedenis. "Terug" gaat dus naar het vorige scherm of sluit een open venster,
+   en sluit de app pas als je op het startscherm staat. De scrollpositie per scherm wordt onthouden. */
+const TABS = ['nu', 'lijst', 'sits', 'tips', 'instellingen'];
+const viewOf = () => ({ tab: ui.tab, fase: ui.fase || null, sit: ui.sit || null });
+const vkey = v => v.tab + '|' + (v.tab === 'nu' ? v.fase || '' : v.tab === 'sits' ? v.sit || '' : '');
+const scrollMem = {};
+function showTab() {
+  const t = ui.tab;
+  for (const id of TABS) $('#tab-' + id).hidden = id !== t;
   document.body.dataset.tab = t;
-  document.querySelectorAll('.tabbtn, .gear').forEach(b => b.classList.toggle('on', b.dataset.v === t));
+  document.querySelectorAll('.tabbtn, .gear').forEach(b => {
+    const on = b.dataset.v === t; b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
   updFab();
-  window.scrollTo({ top: 0 });
 }
+function go(ch) {
+  const from = viewOf(); scrollMem[vkey(from)] = window.scrollY;
+  Object.assign(ui, ch);
+  const to = viewOf(), moved = vkey(from) !== vkey(to);
+  if (moved) { try { history.pushState({ ...to, from: vkey(from) }, ''); } catch {} }
+  showTab(); render();
+  if (moved) window.scrollTo({ top: 0 });
+}
+/* "← Alle stappen": als je daar net vandaan kwam is dat gewoon één stap terug. */
+function goUp(ch) {
+  const target = { ...viewOf(), ...ch };
+  if (history.state && history.state.from === vkey(target)) history.back(); else go(ch);
+}
+window.addEventListener('popstate', e => {
+  const d = $('#dlg');
+  if (d.open && me()) d.close();
+  const st = e.state; if (!st || !TABS.includes(st.tab)) return;
+  scrollMem[vkey(viewOf())] = window.scrollY;
+  ui.tab = st.tab; ui.fase = st.fase || null; ui.sit = st.sit || null;
+  showTab(); render();
+  window.scrollTo({ top: scrollMem[vkey(viewOf())] || 0 });
+});
+/* Een venster openen telt ook als stap: "terug" sluit het venster. */
+function showDlg() {
+  $('#dlg').showModal();
+  try { history.pushState({ ...viewOf(), from: history.state && history.state.from, dlg: 1 }, ''); } catch {}
+}
+$('#dlg').addEventListener('close', () => { if (history.state && history.state.dlg) history.back(); });
+
 function upsertItem(rec) { state.items[rec.id] = { ...rec, upd: now() }; commit(); }
 function toggleItem(id) {
   const i = state.items[id]; if (!i) return;
-  const st = i.status === 'binnen' ? 'nodig' : 'binnen';
+  const st = i.status === 'binnen' ? 'nodig' : 'binnen', t0 = now();
   upsertItem({ ...i, status: st, ...doneFields(st, i) });
+  const nm = i.name.length > 30 ? i.name.slice(0, 28) + '…' : i.name;
+  const orb = lastToast.t >= t0 ? lastToast.msg + ' ' : ''; // melding van een opgeladen krachtbol niet kwijtraken
+  toast(orb + (st === 'binnen' ? `✓ “${nm}” is binnen` : `“${nm}” staat weer op nog nodig`), () => upsertItem({ ...i }));
 }
 
 function openItem(id, preset) {
@@ -1657,7 +1778,7 @@ function openItem(id, preset) {
       <button class="btn pow" type="submit">Opslaan</button>
     </div>
   </form>`;
-  $('#dlg').showModal();
+  showDlg();
 }
 function saveItem(f) {
   const d = new FormData(f), id = f.dataset.id || uid();
@@ -1689,7 +1810,7 @@ function openTip(id) {
       <button class="btn pow" type="submit">Opslaan</button>
     </div>
   </form>`;
-  $('#dlg').showModal();
+  showDlg();
 }
 function saveTip(f) {
   const d = new FormData(f), id = f.dataset.id || uid();
@@ -1713,10 +1834,17 @@ function quickAdd(e) {
 }
 
 /* ───────── Hulpjes ───────── */
-let toastT;
-function toast(msg) {
-  const el = $('#toast'); el.textContent = msg; el.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600);
+let toastT, lastToast = { msg: '', t: 0 };
+/* Melding onderin. Met `undo` komt er een knop "Ongedaan maken" bij (voor als je per ongeluk tikt). */
+function toast(msg, undo) {
+  const el = $('#toast'); el.textContent = msg; lastToast = { msg, t: now() };
+  if (undo) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Ongedaan maken';
+    b.onclick = () => { el.classList.remove('on'); undo(); };
+    el.append(b);
+  }
+  el.classList.toggle('act', !!undo); el.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), undo ? 5000 : 2600);
 }
 function celebrate() {
   const el = $('#celebrate');
@@ -1731,7 +1859,7 @@ function setNet(s) {
   net = s;
   const p = $('#syncPill');
   p.className = 'sync-pill ' + (s === 'ok' ? 'ok' : s === 'off' ? 'err' : s === 'wait' ? 'busy' : '');
-  p.textContent = s === 'ok' ? '☁️ gelijk' : s === 'off' ? '☁️ offline' : s === 'local' ? '☁️ alleen hier' : '☁️ …';
+  p.textContent = s === 'ok' ? '☁️ gesynct' : s === 'off' ? '☁️ offline' : s === 'local' ? '☁️ alleen hier' : '☁️ …';
   $('#syncStatus').textContent = s === 'ok' ? 'Verbonden. Wijzigingen staan binnen ongeveer 10 seconden bij de ander.'
     : s === 'off' ? 'Geen verbinding. Je kunt gewoon doorgaan; alles wordt bijgewerkt zodra je weer bereik hebt.'
     : s === 'local' ? 'Nog niet gekoppeld aan de Cloudflare Worker: de lijst staat alleen op dit toestel.' : 'Bezig met verbinden…';
@@ -1775,13 +1903,13 @@ document.addEventListener('click', e => {
   const act = el.dataset.act, v = el.dataset.v;
   const id = el.closest('[data-id]')?.dataset.id;
   switch (act) {
-    case 'tab': setTab(v); break;
+    case 'tab': v === ui.tab ? go(v === 'nu' ? { fase: null } : v === 'sits' ? { sit: null } : {}) : go({ tab: v }); break;
     case 'acc': { const g = el.closest('[data-key]'); setOpen(g.dataset.key, g.dataset.open !== '1'); render(); break; }
     case 'accall': el.dataset.ids.split(',').forEach(k => setOpen(el.dataset.pre + k, v === 'open')); render(); break;
     case 'status': ui.status = v; resetListOpen(); render(); break;
     case 'cat': ui.cat = v; resetListOpen(); render(); break;
     case 'must': ui.must = !ui.must; resetListOpen(); render(); break;
-    case 'orb': setTab('lijst'); ui.cat = ui.cat === v ? 'alle' : v; resetListOpen(); render(); $('#listBody').scrollIntoView({ behavior: 'smooth', block: 'start' }); break;
+    case 'orb': ui.cat = ui.cat === v ? 'alle' : v; resetListOpen(); go({ tab: 'lijst' }); $('#listBody').scrollIntoView({ behavior: 'smooth', block: 'start' }); break;
     case 'toggle': toggleItem(id); break;
     case 'edit': openItem(id); break;
     case 'add':
@@ -1794,13 +1922,14 @@ document.addEventListener('click', e => {
     case 'tipcat': ui.tipCat = v; render(); break;
     case 'edittip': openTip(id); break;
     case 'tip2list': tipToList(id); break;
-    case 'sit': ui.sit = v; render(); window.scrollTo({ top: 0 }); break;
-    case 'sitback': ui.sit = null; render(); break;
-    case 'fase': ui.fase = v; render(); window.scrollTo({ top: 0 }); break;
-    case 'faseback': ui.fase = null; render(); window.scrollTo({ top: 0 }); break;
-    case 'gosit': ui.sit = v; setTab('sits'); render(); break;
+    case 'home': go({ tab: 'nu', fase: null }); break;
+    case 'sit': case 'gosit': go({ tab: 'sits', sit: v }); break;
+    case 'sitback': goUp({ sit: null }); break;
+    case 'fase': go({ tab: 'nu', fase: v }); break;
+    case 'faseback': goUp({ fase: null }); break;
+    case 'gobuy': ui.status = 'nodig'; ui.must = stats().todo.some(i => i.prio === 'must'); ui.cat = 'alle'; ui.q = ''; $('#search').value = ''; resetListOpen(); go({ tab: 'lijst' }); break;
     case 'pin': setPin(pinned() === v ? '' : v); break;
-    case 'pinnext': ui.fase = v; setPin(v); window.scrollTo({ top: 0 }); break;
+    case 'pinnext': go({ fase: v }); setPin(v); break;
     case 'chk': { const sid = el.closest('[data-sit]')?.dataset.sit || cur(); setCheck(sid, id, !isDone(sid, id)); commit(); break; }
     case 'editnote': openNote(id, cur()); break;
     case 'resetsit': resetSit(cur()); break;
@@ -1813,7 +1942,7 @@ document.addEventListener('click', e => {
     case 'delnote': if (confirm('Dit punt verwijderen?')) { const k = $('#noteDlg').dataset.id; state.notes[k] = { ...state.notes[k], del: true, upd: now() }; commit(); $('#dlg').close(); } break;
     case 'delsit': if (confirm('Deze paklijst verwijderen?')) { const k = $('#sitForm').dataset.id; state.sits[k] = { ...state.sits[k], del: true, upd: now() }; ui.sit = null; commit(); $('#dlg').close(); } break;
     case 'closeCel': $('#celebrate').classList.remove('on'); break;
-    case 'syncnow': API_URL ? sync(false) : setTab('instellingen'); break;
+    case 'syncnow': API_URL ? (toast('Bezig met synchroniseren…'), sync(false)) : go({ tab: 'instellingen' }); break;
   }
 });
 $('#dlg').addEventListener('click', e => { if (e.target === $('#dlg') && me()) $('#dlg').close(); });
@@ -1845,12 +1974,14 @@ document.addEventListener('submit', e => {
   if (e.target.id === 'quickAdd') quickAdd(e);
   else if (e.target.id === 'noteForm') {
     e.preventDefault();
-    const text = $('#noteIn').value.trim(); if (!text) return;
+    const inp = e.target.querySelector('input'), text = inp.value.trim(); if (!text) return;
     const id = uid(); state.notes[id] = { id, sit: cur(), text, kind: 'todo', upd: now(), addedBy: me()?.ini, addedAt: now() };
-    commit(); $('#noteIn').focus();
+    inp.value = ''; commit();
   }
 });
 $('#search').addEventListener('input', e => { ui.q = e.target.value; resetListOpen(); renderList(); });
+$('#tipSearch').addEventListener('input', e => { ui.tipQ = e.target.value; renderTips(); });
+document.addEventListener('change', e => { if (e.target.id === 'dueHome' && e.target.value) { state.meta = { ...state.meta, due: e.target.value, dueUpd: now() }; $('#dueDate').value = e.target.value; commit(); } });
 
 // Instellingen
 const shareLink = () => location.origin + location.pathname + '#baby=' + code;
@@ -1921,7 +2052,9 @@ $('#motionOff').checked = LS.get('bp:motion', 'on') === 'off';
 applyTheme();
 { const m0 = me(); if (m0) saveMe(m0.name, m0.ini); else showMe(); } // zet Amir/Mandy altijd op AK/MJ
 setNet(net);
-document.body.dataset.tab = ui.tab;
+{ const st = history.state; if (st && TABS.includes(st.tab)) { ui.tab = st.tab; ui.fase = st.fase || null; ui.sit = st.sit || null; }
+  try { history.replaceState({ ...viewOf(), from: st && st.from }, ''); } catch {} }
+showTab();
 render();
 sync(false);
 setTimeout(checkVersion, 4000);
