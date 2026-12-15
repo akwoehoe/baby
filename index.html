@@ -337,11 +337,32 @@ dialog textarea{min-height:76px;resize:vertical}
 html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+/* ============ v0.6: rustiger kop en bediening ============ */
+body:not([data-tab=lijst]) .meter-wrap, body:not([data-tab=lijst]) .orbs{display:none}
+body:not([data-tab=lijst]) .hero{padding-bottom:10px;border-radius:0 0 20px 20px}
+body:not([data-tab=lijst]) .hero-top{min-height:48px}
+body:not([data-tab=lijst]) .mascot{width:44px;height:44px}
+.hero-top{padding-right:128px}
+h1{font-size:22px}
+.gear{position:absolute;right:12px;top:10px;z-index:3;width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(35,48,79,.14);background:rgba(255,255,255,.85);font-size:17px;padding:0;display:grid;place-items:center}
+.gear.on{background:var(--orange-soft);border-color:var(--orange)}
+html[data-theme=dark] .gear{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.18)}
+.sync-pill{right:54px;top:14px}
+.item .chk{width:58px;font-size:24px}
+.item .body{padding:13px 12px 13px 0}
+.addrow{margin-top:4px;width:100%}
+form.addrow{display:flex;margin-bottom:0}
+.btn.addrow{background:transparent;border-style:dashed;box-shadow:none;color:var(--muted);text-align:center}
+.tabbtn{font-size:23px;padding:7px 0 6px}
+.tabbtn span{font-size:11.5px}
+h1{font-size:20px;white-space:nowrap}
+
 </style>
 </head>
 <body>
 
 <header class="hero">
+  <button class="gear" data-act="tab" data-v="instellingen" aria-label="Instellingen" title="Instellingen">⚙️</button>
   <button id="syncPill" class="sync-pill" data-act="syncnow" title="Synchroniseren">☁️ …</button>
 
   <div class="hero-top">
@@ -385,18 +406,11 @@ html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *:
 
   <!-- ============ LIJST ============ -->
   <section id="tab-lijst" class="tab" hidden>
-    <form id="quickAdd" class="quick" autocomplete="off">
-      <input id="quickName" type="text" placeholder="Snel toevoegen…" maxlength="120">
-      <select id="quickCat" aria-label="Categorie"></select>
-      <button class="btn pow" type="submit">＋</button>
-    </form>
-
     <div class="searchrow">
-      <input id="search" type="search" placeholder="🔍 Zoeken…">
+      <input id="search" type="search" placeholder="🔍 Zoek in de lijst…">
       <button id="mustToggle" class="chip2" data-act="must">🔥 Alleen must-haves</button>
     </div>
     <div id="statusSeg" class="segs"></div>
-    <div id="catChips" class="chips"></div>
 
     <div id="summary" class="summary"></div>
     <div id="listBody"></div>
@@ -479,10 +493,9 @@ html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *:
 
 <nav class="bottom">
   <button class="tabbtn on" data-act="tab" data-v="nu">🧭<span>Wat nu?</span></button>
-  <button class="tabbtn" data-act="tab" data-v="lijst">📦<span>Lijst</span></button>
-  <button class="tabbtn" data-act="tab" data-v="sits">🎒<span>Situaties</span></button>
+  <button class="tabbtn" data-act="tab" data-v="lijst">📦<span>Kopen</span></button>
+  <button class="tabbtn" data-act="tab" data-v="sits">🎒<span>Paklijsten</span></button>
   <button class="tabbtn" data-act="tab" data-v="tips">💡<span>Tips</span></button>
-  <button class="tabbtn" data-act="tab" data-v="instellingen">⚙️<span>Instellingen</span></button>
 </nav>
 
 <button id="fab" class="fab" data-act="add" aria-label="Toevoegen">＋</button>
@@ -982,7 +995,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.5.0', BUILD = '4 december 2026';
+const VERSION = '0.6.0', BUILD = '15 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1178,10 +1191,7 @@ function renderFilters() {
   const n = k => k === 'alle' ? its.length : its.filter(i => i.status === k).length;
   $('#statusSeg').innerHTML = [['alle', 'Alles'], ['nodig', 'Nog nodig'], ['binnen', 'Binnen'], ['wens', 'Wensen']]
     .map(([k, l]) => `<button class="seg ${ui.status === k ? 'on' : ''}" data-act="status" data-v="${k}">${l} <b>${n(k)}</b></button>`).join('');
-  $('#catChips').innerHTML = [{ id: 'alle', naam: 'Alle', emoji: '✨' }, ...CATS]
-    .map(c => `<button class="chip2 ${ui.cat === c.id ? 'on' : ''}" data-act="cat" data-v="${c.id}">${c.emoji} ${esc(c.naam)}</button>`).join('');
   $('#mustToggle').classList.toggle('on', ui.must);
-  $('#quickCat').innerHTML = CATS.map(c => `<option value="${c.id}" ${ui.cat === c.id ? 'selected' : ''}>${c.emoji} ${esc(c.naam)}</option>`).join('');
 }
 
 const RANK_S = { nodig: 0, wens: 1, binnen: 2 }, RANK_P = { must: 0, handig: 1, luxe: 2 };
@@ -1203,6 +1213,7 @@ function renderList() {
   $('#summary').innerHTML =
     `<span>🛒 Nog kopen: ${s.todo.length}${s.todoCost ? ' · ±' + eur(s.todoCost) : ''}</span>` +
     `<span>⭐ Wensen: ${s.wish.length}${s.wishCost ? ' · ±' + eur(s.wishCost) : ''}</span>` +
+    (ui.cat !== 'alle' ? `<button class="chip2 on" data-act="cat" data-v="alle">✕ Alleen ${esc(cat(ui.cat).naam)}</button>` : '') +
     (groups.length ? accAllBtn('list:', groups.map(x => x.c.id), allOpen) : '');
 
   if (!its.length) { $('#listBody').innerHTML = `<div class="empty">Niks gevonden. Tik op ＋ om iets toe te voegen.</div>`; return; }
@@ -1299,7 +1310,7 @@ function setPin(id) {
 
 function rowHTML(sitId, r, isItem) {
   const d = isDone(sitId, r.id), ck = state.checks[ckey(sitId, r.id)];
-  return `<div class="item st-${d ? 'binnen' : 'nodig'}" data-id="${esc(r.id)}">
+  return `<div class="item st-${d ? 'binnen' : 'nodig'}" data-id="${esc(r.id)}" data-sit="${esc(sitId)}">
     <button class="chk" data-act="chk" aria-label="Afvinken">${d ? '✅' : '⬜'}</button>
     <div class="body" data-act="${isItem ? 'edit' : 'editnote'}">
       <div class="name">${esc(isItem ? r.name : r.text)}${isItem && r.qty > 1 ? `<span class="qty">×${r.qty}</span>` : ''}</div>
@@ -1332,15 +1343,32 @@ function detailHTML(sit) {
 
   const itemsBody = items.length
     ? (ph ? byCat(items, itemHTML) : byCat(items, i => rowHTML(sit.id, i, true)))
-    : `<div class="empty">Nog niks. Tik op “＋ Uit mijn lijst”.</div>`;
+    : `<div class="empty">Nog niks.</div>`;
   const itemsDoneN = ph ? items.filter(i => i.status === 'binnen').length : doneOf(items);
-  const secItems = acc(k('items'), true, `<span class="grow">${L.items}</span>${cnt(itemsDoneN, items.length)}`, itemsBody);
+  const pickBtn = `<button class="btn addrow" data-act="picker">＋ Iets uit de lijst toevoegen</button>`;
+  const noteForm = `<form id="noteForm" class="quick addrow" autocomplete="off">
+      <input id="noteIn" type="text" placeholder="${ph ? 'Zelf iets toevoegen…' : 'Zelf iets toevoegen (bijv. sleutels, powerbank…)'}" maxlength="300">
+      <button class="btn pow" type="submit">＋</button></form>`;
+  const secItems = acc(k('items'), true, `<span class="grow">${L.items}</span>${cnt(itemsDoneN, items.length)}`, itemsBody + pickBtn);
   const secTodo = acc(k('todo'), true, `<span class="grow">${L.todo}</span>${cnt(doneOf(todos), todos.length)}`,
-    todos.length ? todos.map(n => rowHTML(sit.id, n, false)).join('') : '<div class="empty">Nog niks. Voeg hierboven iets toe.</div>');
+    todos.map(n => rowHTML(sit.id, n, false)).join('') + noteForm);
   const secVraag = vragen.length ? acc(k('vraag'), true, `<span class="grow">${L.vraag}</span>${cnt(doneOf(vragen), vragen.length)}`, vragen.map(n => rowHTML(sit.id, n, false)).join('')) : '';
   const secInfo = infos.length ? acc(k('info'), true, `<span class="grow">${L.info}</span><small>${infos.length}</small>`, infos.map(n => infoRowHTML(n, L.infoEm)).join('')) : '';
-  const secTodoPh = todos.length ? secTodo : '';
-  const sections = ph ? secTodoPh + (items.length ? secItems : '') + secVraag + secInfo : secItems + secTodo + secVraag + secInfo;
+  // Fase met een paklijst eraan (de bevalling begint -> ziekenhuistas): toon meteen wat erin moet.
+  let secBag = '';
+  const bag = ph && sit.link && state.sits[sit.link] && !state.sits[sit.link].del ? state.sits[sit.link] : null;
+  if (bag) {
+    const br = rowsFor(bag.id); br.items = br.items.filter(i => !(i.sit || []).includes(sit.id)); // niet de tas zelf
+    const bAll = [...br.items, ...br.todos];
+    const bDone = bAll.filter(r => isDone(bag.id, r.id)).length;
+    secBag = acc(k('bag'), true, `<span class="grow">${bag.emoji} Dit moet in de ${esc(bag.naam.toLowerCase())}</span>${cnt(bDone, bAll.length)}`,
+      `<p class="hint">Vink af wat er al in zit. Dit is dezelfde lijst als bij Paklijsten.</p>` +
+      (br.todos.length ? `<h4 class="pkh">🧳 Voor jullie zelf</h4>` + br.todos.map(n => rowHTML(bag.id, n, false)).join('') : '') +
+      byCat(br.items, i => rowHTML(bag.id, i, true)) +
+      br.infos.map(n => infoRowHTML(n, '⚠️')).join('') +
+      `<button class="btn addrow" data-act="gosit" data-v="${esc(bag.id)}">Hele paklijst openen →</button>`);
+  }
+  const sections = ph ? secTodo + secBag + (items.length ? secItems : '') + secVraag + secInfo : secItems + secTodo + secVraag + secInfo;
 
   let banner = '', top = '', bottom = '';
   if (ph) {
@@ -1351,8 +1379,8 @@ function detailHTML(sit) {
           ${next ? `<button class="btn pow" data-act="pinnext" data-v="${esc(next.id)}">📍 Door naar: ${next.emoji} ${esc(next.naam)}</button>` : ''}</div>` : '';
     top = `<div class="row sitactions">
         <button class="btn pinbtn ${pin ? 'on' : ''}" data-act="pin" data-v="${esc(sit.id)}">📍 ${pin ? 'Hier zijn we nu ✓' : 'Hier zijn we nu'}</button>
-        ${sit.link && state.sits[sit.link] && !state.sits[sit.link].del ? `<button class="btn" data-act="gosit" data-v="${esc(sit.link)}">${state.sits[sit.link].emoji} ${esc(state.sits[sit.link].naam)}</button>` : ''}
-        <button class="btn" data-act="picker">＋ Uit mijn lijst</button></div>`;
+        ${items.length ? '' : '<button class="btn" data-act="picker">＋ Iets uit de lijst</button>'}</div>
+      <p class="hint">Tik op het vakje om iets af te vinken. Tik op de tekst om het aan te passen.</p>`;
     bottom = `<div class="nav2">${prev ? `<button class="btn" data-act="fase" data-v="${esc(prev.id)}">← ${esc(prev.naam)}</button>` : '<span></span>'}
         ${next ? `<button class="btn" data-act="fase" data-v="${esc(next.id)}">${esc(next.naam)} →</button>` : '<span></span>'}</div>`;
   } else {
@@ -1364,23 +1392,18 @@ function detailHTML(sit) {
             <button class="btn pow" data-act="resetsit">↺ Nieuwe keer beginnen</button></div>`
         : '';
     top = `<div class="row sitactions">
-        <button class="btn" data-act="resetsit">↺ Nieuwe keer</button>
-        <button class="btn" data-act="picker">＋ Uit mijn lijst</button>
-        <button class="btn" data-act="editsit">✏️</button></div>
-      <p class="hint">Dit is jullie vaste lijst. Vink af wat je klaar hebt. Volgende keer maak je met “Nieuwe keer” de vinkjes weer leeg.</p>`;
+        <button class="btn" data-act="resetsit">↺ Nieuwe keer (vinkjes leeg)</button>
+        <button class="btn" data-act="editsit">✏️ Naam</button></div>
+      <p class="hint">Dit is jullie vaste lijst. Tik op het vakje om af te vinken. Volgende keer maak je met “Nieuwe keer” de vinkjes weer leeg.</p>`;
   }
   const missingTxt = ph ? `${p.missing} ${p.missing === 1 ? 'ding' : 'dingen'} nog te regelen of kopen` : `${p.missing} ${p.missing === 1 ? 'ding hebben' : 'dingen hebben'} we nog niet binnen`;
   return `
-    <button class="btn back" data-act="${ph ? 'faseback' : 'sitback'}">← ${ph ? 'Alle fases' : 'Alle situaties'}</button>
+    <button class="btn back" data-act="${ph ? 'faseback' : 'sitback'}">← ${ph ? 'Alle stappen' : 'Alle paklijsten'}</button>
     <h2 class="sithead"><span>${sit.emoji}</span> ${esc(sit.naam)}</h2>
     ${ph && sit.sub ? `<p class="subhead">${esc(sit.sub)}</p>` : ''}
     <div class="sitbar"><div style="width:${p.total ? Math.round(p.done / p.total * 100) : 0}%"></div><span>${p.done}/${p.total} klaar</span></div>
     ${p.missing ? `<div class="summary"><span>🛒 ${missingTxt}</span></div>` : ''}
     ${banner}${top}
-    <form id="noteForm" class="quick" autocomplete="off">
-      <input id="noteIn" type="text" placeholder="${ph ? 'Punt toevoegen (iets regelen, bellen, meenemen…)' : 'Niet vergeten toevoegen (bijv. sleutels, powerbank…)'}" maxlength="300">
-      <button class="btn pow" type="submit">＋</button>
-    </form>
     ${sections}${bottom}`;
 }
 
@@ -1389,7 +1412,7 @@ function renderSits() {
   const sit = ui.sit && state.sits[ui.sit] && !state.sits[ui.sit].del && !state.sits[ui.sit].fase ? state.sits[ui.sit] : null;
   if (!sit) {
     ui.sit = null;
-    el.innerHTML = `<p class="hint">Kies een situatie en zie in één oogopslag wat er mee moet en wat je niet moet vergeten. De lijst blijft altijd staan, ook voor de volgende keer.</p>
+    el.innerHTML = `<p class="hint">Kies een lijst en zie in één oogopslag wat er mee moet en wat je niet moet vergeten. De lijst blijft altijd staan, ook voor de volgende keer.</p>
       <div class="sitgrid">${activeSits().map(s => {
         const p = sitProgress(s.id);
         const info = !p.total ? 'nog leeg' : p.done === p.total ? `✅ alles klaar${p.last ? ' · ' + fmtDate(p.last) : ''}` : p.done ? `${p.done}/${p.total} klaar` : `${p.total} punten`;
@@ -1398,7 +1421,7 @@ function renderSits() {
           <small>${info}${p.missing ? ` · <em>${p.missing} nog kopen</em>` : ''}</small>
         </button>`;
       }).join('')}
-        <button class="sitcard add" data-act="addsit"><span class="em">＋</span><b>Nieuwe situatie</b></button>
+        <button class="sitcard add" data-act="addsit"><span class="em">＋</span><b>Nieuwe paklijst</b></button>
       </div>`;
     return;
   }
@@ -1470,7 +1493,7 @@ function openNote(id, sitId) {
 function openSit(id) {
   const s = id ? state.sits[id] : { naam: '', emoji: '🎒', verb: 'Meenemen' };
   $('#dlg').innerHTML = `<form id="sitForm" data-id="${esc(id || '')}">
-    <h3>${id ? 'Situatie aanpassen' : 'Nieuwe situatie'}</h3>
+    <h3>${id ? 'Paklijst aanpassen' : 'Nieuwe paklijst'}</h3>
     <div class="grid2">
       <label class="f">Emoji<input name="emoji" maxlength="4" value="${esc(s.emoji)}"></label>
       <label class="f">Naam<input name="naam" required maxlength="40" value="${esc(s.naam)}" placeholder="bijv. Weekendje weg"></label>
@@ -1493,7 +1516,7 @@ function openPicker(sitId) {
   }).join('');
   $('#dlg').innerHTML = `<form id="pickForm" data-sit="${esc(sitId)}">
     <h3>${sit.emoji} ${esc(sit.naam)}</h3>
-    <p class="hint">Vink aan wat bij deze situatie hoort.</p>
+    <p class="hint">Vink aan wat hierbij hoort.</p>
     <div class="pklist">${groups}</div>
     <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div>
   </form>`;
@@ -1592,7 +1615,8 @@ function renderTips() {
 function setTab(t) {
   ui.tab = t;
   for (const id of ['nu', 'lijst', 'sits', 'tips', 'instellingen']) $('#tab-' + id).hidden = id !== t;
-  document.querySelectorAll('.tabbtn').forEach(b => b.classList.toggle('on', b.dataset.v === t));
+  document.body.dataset.tab = t;
+  document.querySelectorAll('.tabbtn, .gear').forEach(b => b.classList.toggle('on', b.dataset.v === t));
   updFab();
   window.scrollTo({ top: 0 });
 }
@@ -1616,9 +1640,9 @@ function openItem(id, preset) {
     <label class="f">Categorie<select name="cat">${CATS.map(c => `<option value="${c.id}" ${i.cat === c.id ? 'selected' : ''}>${c.emoji} ${esc(c.naam)}</option>`).join('')}</select></label>
     <div class="f">Status<div class="pick">${radios('status', STATUS, i.status)}</div></div>
     <div class="f">Belangrijkheid<div class="pick">${radios('prio', PRIO, i.prio)}</div></div>
-    <div class="f">Nodig bij (situaties)<div class="pick">${activeSits().map(s =>
+    <div class="f">Staat op paklijst<div class="pick">${activeSits().map(s =>
       `<label><input type="checkbox" name="sit" value="${esc(s.id)}" ${(i.sit || []).includes(s.id) ? 'checked' : ''}><span>${s.emoji} ${esc(s.naam)}</span></label>`).join('')}</div></div>
-    <div class="f">Hoort bij (Wat nu?)<div class="pick">${activePhases().map(s =>
+    <div class="f">Hoort bij stap (Wat nu?)<div class="pick">${activePhases().map(s =>
       `<label><input type="checkbox" name="sit" value="${esc(s.id)}" ${(i.sit || []).includes(s.id) ? 'checked' : ''}><span>${s.emoji} ${esc(s.naam)}</span></label>`).join('')}</div></div>
     <div class="grid2">
       <label class="f">Aantal<input name="qty" type="number" min="1" max="99" inputmode="numeric" value="${i.qty || 1}"></label>
@@ -1777,7 +1801,7 @@ document.addEventListener('click', e => {
     case 'gosit': ui.sit = v; setTab('sits'); render(); break;
     case 'pin': setPin(pinned() === v ? '' : v); break;
     case 'pinnext': ui.fase = v; setPin(v); window.scrollTo({ top: 0 }); break;
-    case 'chk': setCheck(cur(), id, !isDone(cur(), id)); commit(); break;
+    case 'chk': { const sid = el.closest('[data-sit]')?.dataset.sit || cur(); setCheck(sid, id, !isDone(sid, id)); commit(); break; }
     case 'editnote': openNote(id, cur()); break;
     case 'resetsit': resetSit(cur()); break;
     case 'picker': openPicker(cur()); break;
@@ -1787,7 +1811,7 @@ document.addEventListener('click', e => {
     case 'delitem': if (confirm('Dit item verwijderen?')) { const k = $('#itemForm').dataset.id; upsertItem({ ...state.items[k], del: true }); $('#dlg').close(); } break;
     case 'deltip': if (confirm('Deze tip verwijderen?')) { const k = $('#tipForm').dataset.id; state.tips[k] = { ...state.tips[k], del: true, upd: now() }; commit(); $('#dlg').close(); } break;
     case 'delnote': if (confirm('Dit punt verwijderen?')) { const k = $('#noteDlg').dataset.id; state.notes[k] = { ...state.notes[k], del: true, upd: now() }; commit(); $('#dlg').close(); } break;
-    case 'delsit': if (confirm('Deze situatie verwijderen?')) { const k = $('#sitForm').dataset.id; state.sits[k] = { ...state.sits[k], del: true, upd: now() }; ui.sit = null; commit(); $('#dlg').close(); } break;
+    case 'delsit': if (confirm('Deze paklijst verwijderen?')) { const k = $('#sitForm').dataset.id; state.sits[k] = { ...state.sits[k], del: true, upd: now() }; ui.sit = null; commit(); $('#dlg').close(); } break;
     case 'closeCel': $('#celebrate').classList.remove('on'); break;
     case 'syncnow': API_URL ? sync(false) : setTab('instellingen'); break;
   }
@@ -1868,7 +1892,19 @@ $('#resetBtn').addEventListener('click', () => {
   state = { ...blank() }; seed(); commit();
 });
 
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(false); });
+let lastVer = 0;
+async function checkVersion() {
+  if (location.protocol !== 'https:' || now() - lastVer < 6e5) return;
+  lastVer = now();
+  try {
+    const t = await (await fetch('index.html?v=' + now(), { cache: 'no-store' })).text();
+    const m = t.match(/const VERSION = '([\d.]+)'/);
+    if (!m || m[1] === VERSION || sessionStorage.getItem('bp:reload') === m[1]) return;
+    if ($('#dlg').open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) { lastVer = 0; return; }
+    sessionStorage.setItem('bp:reload', m[1]); location.reload();
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(false); checkVersion(); } });
 window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
@@ -1885,8 +1921,10 @@ $('#motionOff').checked = LS.get('bp:motion', 'on') === 'off';
 applyTheme();
 { const m0 = me(); if (m0) saveMe(m0.name, m0.ini); else showMe(); } // zet Amir/Mandy altijd op AK/MJ
 setNet(net);
+document.body.dataset.tab = ui.tab;
 render();
 sync(false);
+setTimeout(checkVersion, 4000);
 if (!me()) openWelcome();
 })();
 
