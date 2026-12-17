@@ -382,6 +382,28 @@ h3.pkh{margin:16px 0 8px;font-size:15px}
 .mini2{min-height:34px}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 
+/* ============ v0.8: na de geboorte ============ */
+button.weeks{border:0;text-align:left;line-height:1.3;border-radius:14px;padding:6px 12px;color:var(--text)}
+.bornbtn{margin:0 0 10px}
+
+/* ============ v0.9: kolflijst ============ */
+.tile.wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}
+.tile.wide .tw{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tile.wide .plus{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#FFBE72,#F59E3D);color:#3B2205;font-size:22px;font-weight:800}
+.tile.static{cursor:default}
+.tile.static b{font-size:20px}
+.bigadd{width:100%;padding:14px;font-size:17px;border-radius:16px;margin:6px 0 14px}
+.item.klog .ktime{flex:none;width:74px;border:0;background:var(--blue-soft);color:var(--text);font-weight:900;font-size:16px;display:grid;place-items:center;padding:0}
+.item.klog .body{padding-left:12px}
+.item.klog .name{font-size:17px;font-weight:900}
+.ksplit{font-size:12.5px;font-weight:700;color:var(--muted);margin-left:8px}
+.kchart{display:flex;align-items:flex-end;gap:6px;height:150px;margin-top:6px}
+.kbar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;min-width:0}
+.kbar span{font-size:11px;font-weight:800;min-height:14px}
+.kbar i{display:block;width:100%;min-height:3px;border-radius:7px 7px 3px 3px;background:var(--blue-soft)}
+.kbar.today i{background:linear-gradient(180deg,#8FC0FF,var(--lav))}
+.kbar small{font-size:10.5px;font-weight:800;color:var(--muted);text-align:center;line-height:1.25}
+
 </style>
 </head>
 <body>
@@ -477,6 +499,7 @@ h3.pkh{margin:16px 0 8px;font-size:15px}
     <div class="card">
       <h3>📅 Uitgerekende datum</h3>
       <input id="dueDate" type="date">
+      <button type="button" class="btn addrow" data-act="born">👶 Geboorte invullen of aanpassen</button>
     </div>
 
     <div class="card">
@@ -654,6 +677,9 @@ const ITEMS = [
   ['Omslagdoek of wikkeldeken', 'kleding', 'handig', 1, 'Voor de eerste rit naar huis en om de baby warm te houden.'],
   ['Voedingsbeha’s', 'voeding', 'handig', 2, 'Alleen bij borstvoeding.'],
   ['Box met boxkleed', 'spelen', 'luxe', 1, 'Kan wachten tot na de eerste weken.'],
+
+  // Vroeggeboorte (17 december)
+  ['Kleertjes in maat 44/50', 'kleding', 'handig', 3, 'Vraag de verpleging welke maat de baby nu heeft. Het ziekenhuis heeft vaak zelf kleertjes. Koop niet te veel: een baby groeit er snel uit.'],
 ];
 
 /* Situaties: welke items horen erbij? (op itemnaam) */
@@ -678,11 +704,17 @@ const SIT_ITEMS = {
   fstart: ['Ziekenhuistas / bevaltas ingepakt'],
   fzkh: ['Geboorteaangifte', 'Kind erkennen (indien van toepassing)', 'Eerste outfit voor naar huis', 'Autostoeltje (i-Size)'],
   freg: ['Zorgverzekering aangepast / kind verzekeren'],
+  // Vroeggeboorte of ziekenhuisopname
+  n1: ['Geboorteaangifte', 'Kind erkennen (indien van toepassing)'],
+  n3: ['Wieg, co-sleeper of ledikant', 'Matras (stevig, passend)', 'Hoeslakens', 'Baby-slaapzak', L, DOEK, SPUUG, 'Commode of aankleedkussen',
+    'Digitale thermometer', 'Hydrofiele doeken', 'Rompertjes met overslag (maat 50/56)', 'Pakjes / pyjama’s (maat 56)', 'Kleertjes in maat 44/50', 'Mutsjes',
+    'Autostoeltje (i-Size)', 'Kruiken', 'Omslagdoek of wikkeldeken', 'Kraampakket'],
 };
 const sitsOf = name => Object.keys(SIT_ITEMS).filter(k => SIT_ITEMS[k].includes(name));
 
 /* Situaties (volgorde = volgorde in de app). id's mogen niet veranderen. */
 window.BABY_SEED_SITS = [
+  { id: 'zkhdag',     naam: 'Dag in het ziekenhuis',   emoji: '👜', verb: 'Meenemen' },
   { id: 'bezoek',     naam: 'Op bezoek bij opa & oma', emoji: '👵', verb: 'Meenemen' },
   { id: 'logeren',    naam: 'Logeren',                 emoji: '🌙', verb: 'Meenemen' },
   { id: 'oppas',      naam: 'Oppas komt',              emoji: '🍼', verb: 'Klaarleggen' },
@@ -693,11 +725,16 @@ window.BABY_SEED_SITS = [
 /* Fases van het tabblad "Wat nu?" (volgorde = tijdlijn). id's mogen niet veranderen.
    Ze gebruiken dezelfde opzet als situaties: punten (NOTES) en items die erbij horen. */
 window.BABY_SEED_PHASES = [
-  { id: 'f36',    naam: 'Vanaf 36 weken',         sub: 'Thuis klaarmaken',                         emoji: '🛏️', verb: 'Regelen & kopen', fase: true },
-  { id: 'f37',    naam: 'Vanaf 37 weken',         sub: 'Thuis bevallen mag nu eventueel',          emoji: '🏡', verb: 'Regelen & kopen', fase: true },
-  { id: 'fstart', naam: 'De bevalling begint',    sub: 'Op weg naar het ziekenhuis of thuis',      emoji: '🚗', verb: 'Regelen & kopen', fase: true, link: 'ziekenhuis' },
-  { id: 'fzkh',   naam: 'Na de bevalling',        sub: 'In het ziekenhuis of thuis: wat nu?',      emoji: '👶', verb: 'Regelen & kopen', fase: true },
-  { id: 'fthuis', naam: 'De kraamweek thuis',     sub: '8 dagen kraamzorg',                        emoji: '🏠', verb: 'Regelen & kopen', fase: true },
+  { id: 'f36',    naam: 'Vanaf 36 weken',         sub: 'Thuis klaarmaken',                         emoji: '🛏️', verb: 'Regelen & kopen', fase: true, track: 'pre' },
+  { id: 'f37',    naam: 'Vanaf 37 weken',         sub: 'Thuis bevallen mag nu eventueel',          emoji: '🏡', verb: 'Regelen & kopen', fase: true, track: 'pre' },
+  { id: 'fstart', naam: 'De bevalling begint',    sub: 'Op weg naar het ziekenhuis of thuis',      emoji: '🚗', verb: 'Regelen & kopen', fase: true, track: 'pre', link: 'ziekenhuis' },
+  { id: 'fzkh',   naam: 'Na de bevalling',        sub: 'In het ziekenhuis of thuis: wat nu?',      emoji: '👶', verb: 'Regelen & kopen', fase: true, track: 'term' },
+  { id: 'fthuis', naam: 'De kraamweek thuis',     sub: '8 dagen kraamzorg',                        emoji: '🏠', verb: 'Regelen & kopen', fase: true, track: 'term' },
+  // Vroeggeboorte of ziekenhuisopname (zichtbaar zodra de geboorte zo is ingevuld)
+  { id: 'n1',     naam: 'De eerste dagen',             sub: 'Regelen terwijl de baby in het ziekenhuis ligt', emoji: '🌱', verb: 'Regelen', fase: true, track: 'neo' },
+  { id: 'n2',     naam: 'De weken in het ziekenhuis',  sub: 'Ritme, vragen en zelf leren verzorgen',          emoji: '🏥', verb: 'Regelen', fase: true, track: 'neo', link: 'zkhdag', linkTitle: 'Elke dag mee naar het ziekenhuis' },
+  { id: 'n3',     naam: 'Naar huis toewerken',         sub: 'Thuis alles klaar voor de grote dag',            emoji: '🧸', verb: 'Dit moet in huis zijn', fase: true, track: 'neo' },
+  { id: 'n4',     naam: 'De eerste weken thuis',       sub: 'Wennen, rust en nazorg',                         emoji: '🛋️', verb: 'Regelen', fase: true, track: 'neo' },
   { id: 'freg',   naam: 'Regelen na de geboorte', sub: 'Huisarts, verzekering, consultatiebureau', emoji: '📋', verb: 'Regelen & kopen', fase: true },
 ];
 
@@ -818,6 +855,64 @@ const NOTES = [
   ['f36', 'Pak de ziekenhuistas in en zet hem klaar, ook als jullie thuis willen bevallen. De lijst staat bij Paklijsten.', 'todo'],
   ['fstart', 'Bel de verloskundige en overleg wanneer jullie gaan (of wanneer zij komt).', 'todo'],
   ['fstart', 'Neem de ziekenhuistas en het autostoeltje mee.', 'todo'],
+  // Vroeggeboorte of ziekenhuisopname (17 december). Praktisch en administratief; medische vragen gaan altijd via de afdeling.
+  ['n1', 'Amir: meld de geboorte bij je werkgever en vraag het geboorteverlof aan (1 werkweek, op te nemen binnen 4 weken).', 'todo'],
+  ['n1', 'Mandy: meld de geboorte bij je werkgever. Het bevallingsverlof is nu ingegaan.', 'todo'],
+  ['n1', 'Bel de kraamzorg: de baby is geboren en ligt in het ziekenhuis. Vraag wat er met jullie uren gebeurt en of zij couveusenazorg (uitgestelde kraamzorg) geven.', 'todo'],
+  ['n1', 'Bel de zorgverzekeraar: wat wordt vergoed (couveusenazorg, kolf huren, vervoer) en hoe meld je de baby aan?', 'todo'],
+  ['n1', 'Laat de verloskundige weten dat de baby geboren is, als het ziekenhuis dat niet al heeft gedaan.', 'todo'],
+  ['n1', 'Vraag het ziekenhuis om een verklaring van de opname (begin- en einddatum). Mandy heeft die nodig voor extra bevallingsverlof.', 'todo'],
+  ['n1', 'Hoe lang verwachten jullie dat de baby moet blijven, en waar hangt dat van af?', 'vraag'],
+  ['n1', 'Kan Mandy bij de baby blijven slapen als zij zelf naar huis mag? Kan Amir ook blijven?', 'vraag'],
+  ['n1', 'Wie mag er op bezoek komen, en wanneer?', 'vraag'],
+  ['n1', 'Is er een maatschappelijk werker die kan helpen met de regelzaken?', 'vraag'],
+  ['n1', 'Aangifte: binnen 3 dagen in de gemeente waar de baby geboren is. De geboortedag telt niet mee en een weekend of feestdag geeft uitstel. Kijk op de website van die gemeente; soms kan het online of in het ziekenhuis.', 'info'],
+  ['n1', 'Bij een vroeggeboorte duren zwangerschaps- en bevallingsverlof samen altijd 16 weken: wat van het zwangerschapsverlof overbleef, komt bij het bevallingsverlof (Rijksoverheid).', 'info'],
+  ['n1', 'Ligt de baby langer dan een week in het ziekenhuis? Dan kan Mandy extra bevallingsverlof krijgen voor de opnamedagen na die eerste week. De werkgever vraagt dat aan bij UWV (Rijksoverheid, UWV).', 'info'],
+  ['n1', 'Amir heeft naast het geboorteverlof recht op maximaal 5 weken aanvullend geboorteverlof, op te nemen binnen 6 maanden. Je kunt een deel bewaren voor als de baby thuiskomt.', 'info'],
+  ['n2', 'Vraag of jullie mogen buidelen (huid-op-huid) en plan dat elke dag in. Draag kleding die van voren open kan.', 'todo'],
+  ['n2', 'Mandy: bespreek het kolven of de borstvoeding met de verpleging of de lactatiekundige. Vraag of je een kolf kunt lenen of huren.', 'todo'],
+  ['n2', 'Leer zelf verschonen, temperaturen en voeden. Vraag de verpleging of jullie het mogen doen.', 'todo'],
+  ['n2', 'Zet vragen voor de arts hieronder bij “Nog bespreken”. Dan vergeet je ze niet tijdens de visite.', 'todo'],
+  ['n2', 'Regel het praktische: parkeren (vraag naar een weekkaart of korting), eten, en wie thuis de post en de planten doet.', 'todo'],
+  ['n2', 'Spreek met familie af hoe jullie nieuws delen, bijvoorbeeld één bericht per dag in een groepsapp.', 'todo'],
+  ['n2', 'Zorg ook voor jezelf: slaap, eet en wissel elkaar af.', 'todo'],
+  ['n2', 'Wanneer is de visite van de arts, en mogen wij daarbij zijn?', 'vraag'],
+  ['n2', 'Wat moet de baby kunnen voordat hij of zij naar huis mag?', 'vraag'],
+  ['n2', 'Worden de hielprik en de gehoortest hier in het ziekenhuis gedaan?', 'vraag'],
+  ['n2', 'Welke vitamines of medicijnen krijgt de baby, en gaat dat thuis door?', 'vraag'],
+  ['n2', 'Welke maat kleding en luiers is nu nodig? Mogen we eigen kleertjes meenemen?', 'vraag'],
+  ['n2', 'Baby’s die tussen 32 en 36 weken geboren zijn, liggen meestal aan de monitor, in een couveuse, een warmtebedje of een wieg (Ouders van Nu).', 'info'],
+  ['n2', 'Vanaf ongeveer 34 weken kan een baby voorzichtig zelf leren drinken. Dat kost tijd en energie (Ouders van Nu).', 'info'],
+  ['n2', 'Wanneer een baby naar huis mag, verschilt per ziekenhuis en per kind. Vraag de afdeling naar hun voorwaarden.', 'info'],
+  ['n3', 'Maak thuis het bedje, de verschoonplek en de eerste kleertjes klaar. De lijst staat hieronder.', 'todo'],
+  ['n3', 'Zet het autostoeltje in de auto en oefen ermee. Neem het mee naar het ziekenhuis en vraag de verpleging of de baby er goed in past.', 'todo'],
+  ['n3', 'Vraag de kraamzorg voor na de thuiskomst aan en geef de ontslagdatum door zodra die bekend is.', 'todo'],
+  ['n3', 'Was de kleertjes en het beddengoed.', 'todo'],
+  ['n3', 'Vraag wie je belt bij zorgen na de thuiskomst, overdag en ’s nachts. Zet de nummers in jullie telefoons.', 'todo'],
+  ['n3', 'Houd de eerste dagen thuis vrij en spreek met familie af dat bezoek even wacht.', 'todo'],
+  ['n3', 'Kunnen we voor het ontslag een nacht bij de baby slapen en alles zelf doen?', 'vraag'],
+  ['n3', 'Welke controles komen er na het ontslag (kinderarts, consultatiebureau)?', 'vraag'],
+  ['n3', 'Krijgt de baby bescherming tegen het RS-virus, en wanneer?', 'vraag'],
+  ['n3', 'Hoe vaak en hoeveel moet de baby thuis drinken, en wanneer moeten we bellen?', 'vraag'],
+  ['n3', 'Wat krijgen we mee bij het ontslag (recepten, overdracht, afspraken)?', 'vraag'],
+  ['n4', 'Meet de eerste dagen de temperatuur van de baby zoals het ziekenhuis het heeft uitgelegd.', 'todo'],
+  ['n4', 'Houd bezoek kort. Laat verkouden bezoek later komen en vraag iedereen de handen te wassen.', 'todo'],
+  ['n4', 'Bel het consultatiebureau als jullie een week na de thuiskomst nog niets hebben gehoord.', 'todo'],
+  ['n4', 'Mandy: stuur de verklaring van het ziekenhuis naar je werkgever voor het extra bevallingsverlof. De aanvraag gaat in de laatste 2 weken van het gewone verlof naar UWV.', 'todo'],
+  ['n4', 'Amir: plan je aanvullend geboorteverlof.', 'todo'],
+  ['n4', 'Couveusenazorg (uitgestelde kraamzorg): een aantal uren kraamzorg nadat de baby thuis is. De vergoeding loopt vaak via de aanvullende verzekering; vraag het na.', 'info'],
+  ['n4', 'Gecorrigeerde leeftijd: voor groei en ontwikkeling trek je de weken dat de baby te vroeg kwam af van de leeftijd. Dat gebeurt tot een kind 2 jaar is.', 'info'],
+  ['n4', 'Te vroeg geboren baby’s zijn sneller moe en gevoeliger voor prikkels. Rust gaat voor.', 'info'],
+  ['freg', 'Meld de baby binnen 4 maanden aan bij de zorgverzekering. De verzekering gaat dan in vanaf de geboortedag (Rijksoverheid).', 'info'],
+  ['zkhdag', 'Telefoon, oplader en oordopjes.', 'todo'],
+  ['zkhdag', 'Eten, drinken en een waterfles.', 'todo'],
+  ['zkhdag', 'Kleding die van voren open kan (voor het buidelen).', 'todo'],
+  ['zkhdag', 'Kolfspullen en een koeltas voor gekolfde melk (als je kolft).', 'todo'],
+  ['zkhdag', 'Pasje of kaart voor het parkeren.', 'todo'],
+  ['zkhdag', 'Schone kleertjes en een doekje met jullie geur voor bij de baby.', 'todo'],
+  ['zkhdag', 'Iets te lezen of te doen voor de rustige uren.', 'todo'],
+  ['zkhdag', 'Vuile was mee terug naar huis.', 'todo'],
 ];
 window.BABY_SEED_NOTES = NOTES.map(([sit, text, kind], i) => ({ id: 'n' + String(i + 1).padStart(3, '0'), sit, text, kind }));
 // Soort per startpunt. Staat los van de opgeslagen records, zodat het ook werkt voor lijsten die al bestaan.
@@ -1037,7 +1132,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.7.0', BUILD = '15 december 2026';
+const VERSION = '0.9.0', BUILD = '17 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1106,14 +1201,15 @@ function applySeedUpdates() {
     if (r && !r.del && r.upd === 0 && JSON.stringify(r.sit || []) !== JSON.stringify(sd.sit || [])) { r.sit = sd.sit; ch = true; }
   }
   const touched = Object.values(state.items).some(r => r.upd > 0);
-  if (touched && !state.checks['mig:fase5']) {
-    const ph = PH_IDS();
+  const neo = window.BABY_SEED_PHASES.filter(f => f.track === 'neo').map(f => f.id);
+  for (const [flag, ph] of [['mig:fase5', PH_IDS().filter(x => !neo.includes(x))], ['mig:fase8', neo]]) {
+    if (!touched || state.checks[flag]) continue;
     for (const sd of window.BABY_SEED_ITEMS) {
       const r = state.items[sd.id]; if (!r || r.del || r.upd === 0) continue;
       const add = (sd.sit || []).filter(x => ph.includes(x) && !(r.sit || []).includes(x));
       if (add.length) state.items[sd.id] = { ...r, sit: [...(r.sit || []), ...add], upd: now() };
     }
-    state.checks['mig:fase5'] = { id: 'mig:fase5', upd: now() };
+    state.checks[flag] = { id: flag, upd: now() };
     ch = true;
   }
   return ch;
@@ -1147,11 +1243,16 @@ const activeTips = () => live('tips');
 const activeSits = () => {
   const order = window.BABY_SEED_SITS.map(s => s.id);
   const rank = s => { const i = order.indexOf(s.id); return i < 0 ? 100 + (s.upd || 0) / 1e13 : i; };
-  return live('sits').filter(s => !s.fase).sort((a, b) => rank(a) - rank(b));
+  return live('sits').filter(s => !s.fase && (s.id !== 'zkhdag' || (born() && born().neo))).sort((a, b) => rank(a) - rank(b));
 };
 const activePhases = () => {
   const order = window.BABY_SEED_PHASES.map(s => s.id);
-  return live('sits').filter(s => s.fase).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  return live('sits').filter(s => s.fase && phaseVisible(s)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+};
+/* Stappen van vóór de geboorte: na de geboorte nog na te lezen onder "Eerder". */
+const archivedPhases = () => {
+  const order = window.BABY_SEED_PHASES.map(s => s.id);
+  return born() ? live('sits').filter(s => s.fase && !phaseVisible(s) && TRACK[s.id] !== 'neo').sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) : [];
 };
 const cur = () => (ui.tab === 'nu' ? ui.fase : ui.sit);
 
@@ -1203,6 +1304,61 @@ function render() {
   updFab();
 }
 
+/* ───────── De baby is geboren ─────────
+   Geboortedatum en naam staan in de gedeelde lijst (niet in de code). Daarna schakelt de app om:
+   de stappen van vóór de geboorte gaan naar "Eerder", en bij een vroeggeboorte of ziekenhuisopname
+   komen er eigen stappen (eerste dagen, weken in het ziekenhuis, naar huis toewerken, eerste weken thuis). */
+const born = () => { const b = state.checks.born; return b && b.date ? b : null; };
+const TRACK = Object.fromEntries(window.BABY_SEED_PHASES.map(f => [f.id, f.track || 'all']));
+const NEO_IDS = window.BABY_SEED_PHASES.filter(f => f.track === 'neo').map(f => f.id);
+function phaseVisible(s) {
+  const t = TRACK[s.id] || 'all', b = born();
+  if (t === 'all') return true;
+  if (!b) return t !== 'neo';
+  return b.neo ? t === 'neo' : t === 'term';
+}
+const fmtAge = d => (d <= 0 ? 'vandaag geboren' : d < 21 ? `${d} ${d === 1 ? 'dag' : 'dagen'} oud` : `${Math.floor(d / 7)} weken${d % 7 ? ' en ' + (d % 7) + (d % 7 === 1 ? ' dag' : ' dagen') : ''} oud`);
+const wd = d => `${Math.floor(d / 7)} wk${d % 7 ? ' + ' + (d % 7) + ' d' : ''}`;
+/* Leeftijd in dagen, en als de uitgerekende datum bekend is ook de zwangerschapsduur bij de geboorte en "nu". */
+function ageInfo() {
+  const b = born(); if (!b) return null;
+  const t = new Date(); t.setHours(12, 0, 0, 0);
+  const days = Math.round((t - new Date(b.date + 'T12:00:00')) / 864e5);
+  const ga = state.meta.due ? { now: 280 - daysToDue(), birth: 280 - daysToDue() - days } : null;
+  return { days, ga, name: b.name || '' };
+}
+function openBorn() {
+  const b = born() || {}, due = state.meta.due || '';
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  $('#dlg').innerHTML = `<form id="bornForm">
+    <h3>👶 De baby is geboren</h3>
+    <label class="f">Naam (mag leeg blijven)<input name="name" type="text" maxlength="40" value="${esc(b.name || '')}" autocomplete="off"></label>
+    <div class="grid2">
+      <label class="f">Geboortedatum<input name="date" type="date" required max="${today}" value="${esc(b.date || today)}"></label>
+      <label class="f">Uitgerekende datum<input name="due" type="date" value="${esc(due)}"></label>
+    </div>
+    <label class="switch"><input type="checkbox" name="neo" ${b.neo ? 'checked' : ''}> Te vroeg geboren of opgenomen in het ziekenhuis</label>
+    <p class="hint">Met dit vinkje krijg je de stappen voor een ziekenhuisopname: de eerste dagen, de weken in het ziekenhuis, naar huis toewerken en de eerste weken thuis. Bij een geboorte vóór 37 weken zet de app het vinkje zelf aan.</p>
+    <div class="actions">
+      ${b.date ? '<button type="button" class="btn danger left" data-act="unborn">Wissen</button>' : ''}
+      <button type="button" class="btn" data-act="closedlg">Annuleren</button>
+      <button class="btn pow" type="submit">Opslaan</button>
+    </div></form>`;
+  showDlg();
+}
+function saveBorn(d) {
+  const date = d.get('date'); if (!date) return false;
+  const first = !born(), due = d.get('due') || '';
+  if (due !== (state.meta.due || '')) { state.meta = { ...state.meta, due, dueUpd: now() }; $('#dueDate').value = due; }
+  const early = due ? Math.round((new Date(due + 'T12:00:00') - new Date(date + 'T12:00:00')) / 864e5) >= 21 : false;
+  const neo = !!d.get('neo') || (first && early);
+  state.checks.born = { id: 'born', date, name: (d.get('name') || '').trim(), neo, upd: now(), ...stamp() };
+  const target = neo ? NEO_IDS[0] : 'fzkh', cur0 = pinned();
+  if (first || !cur0 || !phaseVisible(state.sits[cur0])) state.checks['pin:fase'] = { id: 'pin:fase', phase: state.sits[target] ? target : '', upd: now(), ...stamp() };
+  ui.fase = null;
+  return true;
+}
+
 const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || (ui.tab === 'nu' && !ui.fase); };
 
 /* Hele kalenderdagen tot de uitgerekende datum (vandaag = 0), los van het tijdstip op de dag. */
@@ -1230,8 +1386,9 @@ function renderHero() {
   if (ui.prevLit && lit.length === ORBS.length && ui.prevLit.length < ORBS.length) celebrate();
   ui.prevLit = lit;
 
-  const due = state.meta.due;
-  if (due) {
+  const due = state.meta.due, ai = ageInfo();
+  if (ai) $('#countdown').textContent = `👶 ${ai.name ? ai.name + ' · ' : ''}${fmtAge(ai.days)}`;
+  else if (due) {
     const days = daysToDue();
     $('#countdown').textContent = days > 1 ? `Nog ${days} dagen te gaan` : days === 1 ? 'Nog 1 dag!' : days === 0 ? 'Vandaag is de dag!' : `${-days} dagen na de uitgerekende datum`;
   } else $('#countdown').textContent = '';
@@ -1349,7 +1506,7 @@ function pregnancy() {
   return d < 0 ? null : { weeks: Math.floor(d / 7), days: d % 7 };
 }
 function suggested() {
-  const pr = pregnancy(); if (!pr) return '';
+  const pr = pregnancy(); if (!pr || born()) return '';
   return pr.weeks >= 37 ? 'f37' : pr.weeks >= 36 ? 'f36' : '';
 }
 const pinned = () => { const p = state.checks['pin:fase']; return p && p.phase && state.sits[p.phase] && !state.sits[p.phase].del ? p.phase : ''; };
@@ -1412,7 +1569,7 @@ function detailHTML(sit) {
     const br = rowsFor(bag.id); br.items = br.items.filter(i => !(i.sit || []).includes(sit.id)); // niet de tas zelf
     const bAll = [...br.items, ...br.todos];
     const bDone = bAll.filter(r => isDone(bag.id, r.id)).length;
-    secBag = acc(k('bag'), true, `<span class="grow">${bag.emoji} Dit moet in de ${esc(bag.naam.toLowerCase())}</span>${cnt(bDone, bAll.length)}`,
+    secBag = acc(k('bag'), true, `<span class="grow">${bag.emoji} ${sit.linkTitle ? esc(sit.linkTitle) : 'Dit moet in de ' + esc(bag.naam.toLowerCase())}</span>${cnt(bDone, bAll.length)}`,
       `<p class="hint">Vink af wat er al in zit. Dit is dezelfde lijst als bij Paklijsten.</p>` +
       (br.todos.length ? `<h4 class="pkh">🧳 Voor jullie zelf</h4>` + br.todos.map(n => rowHTML(bag.id, n, false)).join('') : '') +
       byCat(br.items, i => rowHTML(bag.id, i, true)) +
@@ -1423,7 +1580,7 @@ function detailHTML(sit) {
 
   let banner = '', top = '', bottom = '';
   if (ph) {
-    const ps = activePhases(), ix = ps.findIndex(x => x.id === sit.id), prev = ps[ix - 1], next = ps[ix + 1];
+    const ps = phaseVisible(sit) ? activePhases() : archivedPhases(), ix = ps.findIndex(x => x.id === sit.id), prev = ps[ix - 1], next = ps[ix + 1];
     const pin = pinned() === sit.id;
     banner = allDone
       ? `<div class="banner ok"><b>🎉 Deze fase is klaar!</b>${last ? `<small>Laatst afgevinkt: ${lastWho} ${last}.</small>` : ''}
@@ -1507,35 +1664,136 @@ function recentActs(n) {
 }
 const recentHTML = n => recentActs(n).map(a => `<div>${who(a.by, a.byn, a.t) || '<span class="who">?</span>'}<span class="t">${esc(a.text)}</span><span class="when">${fmtDate(a.t)}</span></div>`).join('');
 
+/* ───────── Kolflijst ─────────
+   Per keer: tijdstip, hoeveel ml (links/rechts of alleen het totaal), eventueel de duur en een notitie.
+   De sessies staan in de gedeelde lijst (als notities met sit '_kolf'), dus allebei zien hetzelfde en de worker hoeft niet te veranderen.
+   De app telt alleen op; hoe vaak en hoeveel bespreek je met de verpleging of de lactatiekundige. */
+const KOLF = '_kolf';
+const kolfLogs = () => live('notes').filter(n => n.sit === KOLF && n.at).sort((a, b) => b.at - a.at);
+const kTot = n => (n.l || 0) + (n.r || 0);
+const p2 = n => String(n).padStart(2, '0');
+const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+const hhmm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+const dayShift = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return dayKey(d.getTime()); };
+const dayLabel = k => (k === dayShift(0) ? 'Vandaag' : k === dayShift(-1) ? 'Gisteren' : new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }));
+function ago(t) {
+  const m = Math.max(0, Math.round((now() - t) / 6e4));
+  return m < 1 ? 'zojuist' : m < 60 ? `${m} min geleden` : m < 1440 ? `${Math.floor(m / 60)} uur${m % 60 ? ' en ' + (m % 60) + ' min' : ''} geleden` : `${Math.floor(m / 1440)} ${Math.floor(m / 1440) === 1 ? 'dag' : 'dagen'} geleden`;
+}
+function kolfStats() {
+  const logs = kolfLogs(), tk = dayShift(0), today = logs.filter(n => dayKey(n.at) === tk);
+  return { logs, n: today.length, ml: today.reduce((s, n) => s + kTot(n), 0), last: logs[0] || null };
+}
+const kolfRow = x => `<div class="item klog" data-id="${esc(x.id)}">
+  <button class="ktime" data-act="kolfedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
+  <div class="body" data-act="kolfedit">
+    <div class="name">${kTot(x)} ml${x.r != null ? `<span class="ksplit">links ${x.l || 0} · rechts ${x.r || 0}</span>` : ''}</div>
+    ${x.min || x.by || x.text ? `<div class="meta">${x.min ? `<span class="badge handig">${x.min} min</span>` : ''}${x.by ? who(x.by, x.byn, x.at) : ''}</div>` : ''}
+    ${x.text ? `<div class="note">${esc(x.text)}</div>` : ''}
+  </div></div>`;
+function kolfHTML() {
+  const { logs, n, ml, last } = kolfStats();
+  const byDay = {}; logs.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
+  const sum = k => (byDay[k] || []).reduce((s, x) => s + kTot(x), 0);
+  const days = [...Array(7)].map((_, i) => dayShift(i - 6)), tot = days.map(sum), mx = Math.max(1, ...tot);
+  const chart = logs.length ? `<div class="card"><h3>Laatste 7 dagen</h3><div class="kchart">${days.map((k, i) =>
+    `<div class="kbar${i === 6 ? ' today' : ''}"><span>${tot[i] || ''}</span><i style="height:${Math.round(tot[i] / mx * 100)}%"></i><small>${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short' }).slice(0, 2)}<br>${(byDay[k] || []).length ? (byDay[k].length + '×') : '·'}</small></div>`).join('')}</div>
+    <p class="hint">Bovenaan het aantal ml per dag, onderaan het aantal keer.</p></div>` : '';
+  return `<button class="btn back" data-act="faseback">← Start</button>
+    <h2 class="sithead"><span>🍼</span> Kolflijst</h2>
+    <p class="subhead">Noteer na elke keer kolven hoeveel het was. Jullie zien allebei dezelfde lijst.</p>
+    <div class="tiles">
+      <div class="tile static"><b>${n}× vandaag</b><small>${ml} ml in totaal</small></div>
+      <div class="tile static"><b>${last ? hhmm(last.at) : '–'}</b><small>${last ? 'laatste keer · ' + ago(last.at) : 'nog niets genoteerd'}</small></div>
+    </div>
+    <button class="btn pow bigadd" data-act="kolfadd">＋ Kolfsessie noteren</button>
+    ${chart}
+    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh">${dayLabel(k)} · ${byDay[k].length}× · ${sum(k)} ml</h3>` + byDay[k].map(kolfRow).join('')).join('')
+      || '<div class="empty">Nog geen sessies. Tik na het kolven op de knop hierboven.</div>'}
+    ${logs.length ? '<button class="btn addrow" data-act="kolfcopy">📋 Kopieer overzicht (bijvoorbeeld voor de lactatiekundige)</button>' : ''}`;
+}
+function openKolf(id) {
+  const x = id ? state.notes[id] : null;
+  const t = x ? x.at : now(), loc = new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  const split = x && x.r != null;
+  $('#dlg').innerHTML = `<form id="kolfForm" data-id="${esc(id || '')}">
+    <h3>🍼 ${x ? 'Sessie aanpassen' : 'Kolfsessie noteren'}</h3>
+    <label class="f">Wanneer<input name="at" type="datetime-local" required value="${loc}"></label>
+    <div class="grid2">
+      <label class="f">Links (ml)<input name="l" type="number" inputmode="numeric" min="0" max="999" step="1" value="${split ? x.l || 0 : ''}"></label>
+      <label class="f">Rechts (ml)<input name="r" type="number" inputmode="numeric" min="0" max="999" step="1" value="${split ? x.r || 0 : ''}"></label>
+    </div>
+    <label class="f">Of alleen het totaal (ml)<input name="tot" type="number" inputmode="numeric" min="0" max="1999" step="1" value="${x && !split ? x.l || 0 : ''}"></label>
+    <div class="grid2">
+      <label class="f">Duur in minuten (mag leeg)<input name="min" type="number" inputmode="numeric" min="0" max="180" step="1" value="${x && x.min ? x.min : ''}"></label>
+      <label class="f">Notitie (mag leeg)<input name="text" type="text" maxlength="120" value="${esc(x ? x.text || '' : '')}" autocomplete="off"></label>
+    </div>
+    <div class="actions">
+      ${x ? '<button type="button" class="btn danger left" data-act="kolfdel">Verwijderen</button>' : ''}
+      <button type="button" class="btn" data-act="closedlg">Annuleren</button>
+      <button class="btn pow" type="submit">Opslaan</button>
+    </div></form>`;
+  showDlg();
+}
+function saveKolf(f, d) {
+  const num = k => (d.get(k) === '' || d.get(k) == null ? null : Math.max(0, Math.round(+d.get(k)) || 0));
+  const l = num('l'), r = num('r'), tot = num('tot'), at = new Date(d.get('at')).getTime();
+  if (!at || (l == null && r == null && tot == null)) { toast('Vul een tijd en een aantal ml in (0 mag ook)'); return false; }
+  const id = f.dataset.id || uid(), old = state.notes[id] || { ...stamp() };
+  const amt = l != null || r != null ? { l: l || 0, r: r || 0 } : { l: tot, r: null };
+  state.notes[id] = { ...old, id, sit: KOLF, kind: 'log', at, ...amt, min: num('min') || 0, text: (d.get('text') || '').trim(), upd: now() };
+  return kTot(state.notes[id]);
+}
+async function copyKolf() {
+  const logs = kolfLogs().filter(x => x.at > now() - 14 * 864e5), byDay = {};
+  logs.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
+  const txt = 'Kolflijst\n' + Object.keys(byDay).sort().reverse().map(k => {
+    const d = byDay[k].slice().reverse();
+    return `\n${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.length}× · ${d.reduce((s, x) => s + kTot(x), 0)} ml\n` +
+      d.map(x => `  ${hhmm(x.at)}  ${kTot(x)} ml${x.r != null ? ` (links ${x.l || 0}, rechts ${x.r || 0})` : ''}${x.min ? `, ${x.min} min` : ''}${x.text ? ` – ${x.text}` : ''}`).join('\n');
+  }).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('Overzicht gekopieerd. Plak het in WhatsApp of een mail.'); }
+  catch { prompt('Kopieer het overzicht:', txt); }
+}
+
 function renderNu() {
   const el = $('#nuBody');
+  if (ui.fase === 'kolf') { el.innerHTML = kolfHTML(); return; }
   const sit = ui.fase && state.sits[ui.fase] && !state.sits[ui.fase].del && state.sits[ui.fase].fase ? state.sits[ui.fase] : null;
   if (sit) { el.innerHTML = detailHTML(sit); return; }
   ui.fase = null;
-  const s = stats(), ps = activePhases(), nowId = pinned() || suggested(), pr = pregnancy(), m = me();
+  const s = stats(), ps = activePhases(), nowId = pinned() || suggested(), pr = pregnancy(), m = me(), ai = ageInfo(), arch = archivedPhases();
+  const neoOn = !!(born() && born().neo);
   const feat = ps.find(x => x.id === nowId);
-  const need = s.todo.filter(i => i.prio === 'must')
+  const home = neoOn && state.sits.n3 ? activeItems().filter(i => i.status !== 'binnen' && (i.sit || []).includes('n3')) : null;
+  const need = (home || s.todo.filter(i => i.prio === 'must'))
     .sort((a, b) => CATS.findIndex(c => c.id === a.cat) - CATS.findIndex(c => c.id === b.cat) || a.name.localeCompare(b.name, 'nl'));
-  const bag = state.sits.ziekenhuis && !state.sits.ziekenhuis.del ? sitProgress('ziekenhuis') : null;
+  const bagId = neoOn ? 'zkhdag' : 'ziekenhuis';
+  const bag = state.sits[bagId] && !state.sits[bagId].del && !(born() && !neoOn) ? sitProgress(bagId) : null;
   const pctOf = (d, t) => (t ? Math.round(d / t * 100) : 0);
   const rec = recentHTML(4);
   el.innerHTML = `<h2 class="nuhead">Hoi${m ? ' ' + esc(firstName(m.name)) : ''} 👋</h2>
-    ${pr ? `<span class="weeks">🤰 Nu ${pr.weeks} weken${pr.days ? ' en ' + pr.days + (pr.days === 1 ? ' dag' : ' dagen') : ''} zwanger</span>`
+    ${ai ? `<button class="weeks" data-act="born">👶 ${ai.name ? esc(ai.name) + ' is ' : ''}${fmtAge(ai.days)}${ai.ga && ai.ga.birth < 259 ? ` · geboren met ${wd(ai.ga.birth)}${ai.ga.now < 280 ? ', nu ' + wd(ai.ga.now) : ''}` : ''} ✏️</button>`
+      : pr ? `<span class="weeks">🤰 Nu ${pr.weeks} weken${pr.days ? ' en ' + pr.days + (pr.days === 1 ? ' dag' : ' dagen') : ''} zwanger</span>`
       : state.meta.due ? '' : `<label class="card duecard">📅 Wanneer zijn jullie uitgerekend?<input id="dueHome" type="date"><small>Dan zie je hier hoe ver jullie zijn en welke stap nu aan de beurt is.</small></label>`}
+    ${ai ? '' : '<button class="btn addrow bornbtn" data-act="born">👶 De baby is geboren</button>'}
     <div class="tiles">
+      ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst</b>
+        <small>${k.last ? `vandaag ${k.n}× · ${k.ml} ml · laatste ${hhmm(k.last.at)} (${ago(k.last.at)})` : 'noteer hoeveel je kolft, per keer'}</small></span><span class="plus">＋</span></button>`; })() : ''}
       <button class="tile" data-act="gobuy"><span class="em">🛒</span><b>${s.todo.length} nog nodig</b>
         <small>${need.length ? `waarvan ${need.length} must-have${need.length === 1 ? '' : 's'}` : 'alle must-haves zijn binnen 🎉'}</small>
         <span class="bar"><i style="width:${s.pct}%"></i></span></button>
-      ${bag ? `<button class="tile" data-act="sit" data-v="ziekenhuis"><span class="em">🏥</span><b>Ziekenhuistas</b>
-        <small>${bag.done}/${bag.total} ingepakt</small><span class="bar"><i style="width:${pctOf(bag.done, bag.total)}%"></i></span></button>`
+      ${bag ? `<button class="tile" data-act="sit" data-v="${bagId}"><span class="em">${neoOn ? '👜' : '🏥'}</span><b>${neoOn ? 'Mee naar het ziekenhuis' : 'Ziekenhuistas'}</b>
+        <small>${bag.done}/${bag.total} ${neoOn ? 'gepakt voor vandaag' : 'ingepakt'}</small><span class="bar"><i style="width:${pctOf(bag.done, bag.total)}%"></i></span></button>`
         : `<button class="tile" data-act="tab" data-v="sits"><span class="em">🎒</span><b>Paklijsten</b><small>wat moet er mee?</small></button>`}
     </div>
     ${feat ? `<h3 class="pkh">📍 Jullie stap nu</h3><div class="phases">${phaseCard(feat, 3)}</div>` : ''}
-    ${need.length ? `<h3 class="pkh">🔥 Deze must-haves ontbreken nog</h3>${need.slice(0, 3).map(itemHTML).join('')}
-      ${need.length > 3 ? `<button class="btn addrow" data-act="gobuy">Alle ${need.length} bekijken →</button>` : ''}` : ''}
-    <h3 class="pkh">${feat ? 'Alle stappen rond de bevalling' : 'De stappen rond de bevalling'}</h3>
+    ${need.length ? `<h3 class="pkh">${home ? '🏠 Nog in huis halen voor de thuiskomst' : '🔥 Deze must-haves ontbreken nog'}</h3>${need.slice(0, 3).map(itemHTML).join('')}
+      ${need.length > 3 ? `<button class="btn addrow" data-act="${home ? 'fase' : 'gobuy'}" data-v="n3">Alle ${need.length} bekijken →</button>` : ''}` : ''}
+    <h3 class="pkh">${born() ? 'De stappen hierna' : feat ? 'Alle stappen rond de bevalling' : 'De stappen rond de bevalling'}</h3>
     ${feat ? '' : '<p class="hint">Tik op een stap om te zien wat je dan moet doen, regelen en weten. Met 📍 geef je aan waar jullie zijn.</p>'}
     <div class="phases">${ps.filter(x => !feat || x.id !== feat.id).map(x => phaseCard(x)).join('')}</div>
+    ${arch.length ? acc('home:arch', false, '<span class="grow">🗂️ Eerder (vóór de geboorte)</span><small>' + arch.length + '</small>', '<div class="phases">' + arch.map(x => phaseCard(x)).join('') + '</div>') : ''}
     ${rec ? `<h3 class="pkh">🕘 Laatst afgevinkt</h3><div class="card recent">${rec}</div>` : ''}`;
 }
 
@@ -1914,7 +2172,7 @@ document.addEventListener('click', e => {
     case 'edit': openItem(id); break;
     case 'add':
       if (ui.tab === 'tips') openTip();
-      else if (ui.tab === 'nu') { if (ui.fase) openNote(null, ui.fase); }
+      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase) openNote(null, ui.fase); }
       else if (ui.tab === 'sits') ui.sit ? openNote(null, ui.sit) : openSit();
       else openItem();
       break;
@@ -1923,6 +2181,13 @@ document.addEventListener('click', e => {
     case 'edittip': openTip(id); break;
     case 'tip2list': tipToList(id); break;
     case 'home': go({ tab: 'nu', fase: null }); break;
+    case 'born': openBorn(); break;
+    case 'kolf': go({ tab: 'nu', fase: 'kolf' }); break;
+    case 'kolfadd': openKolf(); break;
+    case 'kolfedit': openKolf(id); break;
+    case 'kolfcopy': copyKolf(); break;
+    case 'kolfdel': { const kid = el.closest('form').dataset.id; if (state.notes[kid] && confirm('Deze sessie verwijderen?')) { state.notes[kid] = { ...state.notes[kid], del: true, upd: now() }; $('#dlg').close(); commit(); } break; }
+    case 'unborn': if (confirm('De geboorte weer wissen? De stappen van vóór de geboorte komen dan terug.')) { state.checks.born = { id: 'born', date: '', upd: now() }; $('#dlg').close(); commit(); } break;
     case 'sit': case 'gosit': go({ tab: 'sits', sit: v }); break;
     case 'sitback': goUp({ sit: null }); break;
     case 'fase': go({ tab: 'nu', fase: v }); break;
@@ -1950,7 +2215,9 @@ $('#dlg').addEventListener('cancel', e => { if (!me()) e.preventDefault(); }); /
 $('#dlg').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, d = new FormData(f);
-  if (f.id === 'welcomeForm') { if (saveMe(d.get('name'))) { $('#dlg').close(); render(); toast(`Welkom, ${me().name}! 🎉`); } }
+  if (f.id === 'kolfForm') { const ml = saveKolf(f, d); if (ml !== false) { $('#dlg').close(); commit(); toast(`✓ ${ml} ml genoteerd`); } }
+  else if (f.id === 'bornForm') { if (saveBorn(d)) { $('#dlg').close(); commit(); toast('Opgeslagen. De app staat nu op na de geboorte.'); } }
+  else if (f.id === 'welcomeForm') { if (saveMe(d.get('name'))) { $('#dlg').close(); render(); toast(`Welkom, ${me().name}! 🎉`); } }
   else if (f.id === 'itemForm') saveItem(f);
   else if (f.id === 'tipForm') saveTip(f);
   else if (f.id === 'noteDlg') {
@@ -2040,6 +2307,8 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
+// "x min geleden" op de kolflijst en het startscherm actueel houden
+setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || (!ui.fase && born()))) renderNu(); }, 60000);
 
 /* ───────── Start ───────── */
 // Installeerbaar op Android. Op iPhone bewust niet: daar zou de lijstcode uit de link verloren gaan.
