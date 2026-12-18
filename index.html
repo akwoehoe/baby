@@ -404,6 +404,17 @@ button.weeks{border:0;text-align:left;line-height:1.3;border-radius:14px;padding
 .kbar.today i{background:linear-gradient(180deg,#8FC0FF,var(--lav))}
 .kbar small{font-size:10.5px;font-weight:800;color:var(--muted);text-align:center;line-height:1.25}
 
+/* ============ v0.9.1: tijd tussen kolfsessies ============ */
+.daynav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.daynav b{font-size:16px;font-weight:900}
+.daynav .btn{width:44px;height:40px;padding:0;font-size:22px;line-height:1}
+.daynav .btn:disabled{opacity:.3}
+.gapchart .kbar i{background:var(--orange-soft);border:1.5px solid var(--orange);border-bottom:0}
+.gapchart .kbar.run i{background:transparent;border:2px dashed var(--lav);border-bottom:0}
+.gapchart .kbar span{font-size:11.5px}
+.badge.gap{background:var(--orange-soft)}
+.gapcard .summary{margin:8px 0 0}
+
 </style>
 </head>
 <body>
@@ -1132,7 +1143,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.9.0', BUILD = '17 december 2026';
+const VERSION = '0.9.1', BUILD = '18 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1677,18 +1688,27 @@ const hhmm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.
 const dayShift = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return dayKey(d.getTime()); };
 const dayLabel = k => (k === dayShift(0) ? 'Vandaag' : k === dayShift(-1) ? 'Gisteren' : new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' }));
 function ago(t) {
-  const m = Math.max(0, Math.round((now() - t) / 6e4));
+  const m = Math.max(0, Math.floor((now() - t) / 6e4));
   return m < 1 ? 'zojuist' : m < 60 ? `${m} min geleden` : m < 1440 ? `${Math.floor(m / 60)} uur${m % 60 ? ' en ' + (m % 60) + ' min' : ''} geleden` : `${Math.floor(m / 1440)} ${Math.floor(m / 1440) === 1 ? 'dag' : 'dagen'} geleden`;
 }
+/* Tijd tussen sessies: van het begin van de vorige tot het begin van deze (ook over middernacht heen). */
+function kolfGaps() {
+  const asc = kolfLogs().slice().reverse(), g = {};
+  asc.forEach((x, i) => { g[x.id] = i ? x.at - asc[i - 1].at : null; });
+  return g;
+}
+const durTxt = ms => { const m = Math.round(ms / 6e4); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} u ${p2(m % 60)}`; };
+const durShort = ms => { const m = Math.round(ms / 6e4); return Math.floor(m / 60) + ':' + p2(m % 60); };
+const avg = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 function kolfStats() {
   const logs = kolfLogs(), tk = dayShift(0), today = logs.filter(n => dayKey(n.at) === tk);
   return { logs, n: today.length, ml: today.reduce((s, n) => s + kTot(n), 0), last: logs[0] || null };
 }
-const kolfRow = x => `<div class="item klog" data-id="${esc(x.id)}">
+const kolfRow = (x, gap) => `<div class="item klog" data-id="${esc(x.id)}">
   <button class="ktime" data-act="kolfedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
   <div class="body" data-act="kolfedit">
     <div class="name">${kTot(x)} ml${x.r != null ? `<span class="ksplit">links ${x.l || 0} · rechts ${x.r || 0}</span>` : ''}</div>
-    ${x.min || x.by || x.text ? `<div class="meta">${x.min ? `<span class="badge handig">${x.min} min</span>` : ''}${x.by ? who(x.by, x.byn, x.at) : ''}</div>` : ''}
+    <div class="meta">${gap != null ? `<span class="badge gap">⏱ ${durTxt(gap)} na de vorige</span>` : ''}${x.min ? `<span class="badge handig">${x.min} min gekolfd</span>` : ''}${x.by ? who(x.by, x.byn, x.at) : ''}</div>
     ${x.text ? `<div class="note">${esc(x.text)}</div>` : ''}
   </div></div>`;
 function kolfHTML() {
@@ -1696,9 +1716,29 @@ function kolfHTML() {
   const byDay = {}; logs.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
   const sum = k => (byDay[k] || []).reduce((s, x) => s + kTot(x), 0);
   const days = [...Array(7)].map((_, i) => dayShift(i - 6)), tot = days.map(sum), mx = Math.max(1, ...tot);
-  const chart = logs.length ? `<div class="card"><h3>Laatste 7 dagen</h3><div class="kchart">${days.map((k, i) =>
+  const chart = logs.length ? `<div class="card"><h3>🍼 Hoeveelheid, laatste 7 dagen</h3><div class="kchart">${days.map((k, i) =>
     `<div class="kbar${i === 6 ? ' today' : ''}"><span>${tot[i] || ''}</span><i style="height:${Math.round(tot[i] / mx * 100)}%"></i><small>${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short' }).slice(0, 2)}<br>${(byDay[k] || []).length ? (byDay[k].length + '×') : '·'}</small></div>`).join('')}</div>
     <p class="hint">Bovenaan het aantal ml per dag, onderaan het aantal keer.</p></div>` : '';
+  // Tijd tussen de sessies, per dag te bekijken
+  const gaps = kolfGaps(), tk = dayShift(0);
+  const allDays = Object.keys(byDay).sort();
+  if (!ui.kolfDay || ui.kolfDay > tk || (allDays.length && ui.kolfDay < allDays[0])) ui.kolfDay = tk;
+  const sel = ui.kolfDay, dl = (byDay[sel] || []).slice().reverse();
+  const dg = dl.map(x => gaps[x.id]).filter(v => v != null);
+  const run = sel === tk && last ? now() - last.at : 0;
+  const gmx = Math.max(4 * 36e5, run, ...dg);
+  const canPrev = allDays.length && sel > allDays[0], canNext = sel < tk;
+  const shift = n => { const d = new Date(sel + 'T12:00:00'); d.setDate(d.getDate() + n); return dayKey(d.getTime()); };
+  const gapCard = logs.length ? `<div class="card gapcard"><h3>⏱ Tijd tussen de sessies</h3>
+    <div class="daynav"><button class="btn" data-act="kolfday" data-v="${shift(-1)}" ${canPrev ? '' : 'disabled'} aria-label="Dag eerder">‹</button>
+      <b>${dayLabel(sel)}</b><button class="btn" data-act="kolfday" data-v="${shift(1)}" ${canNext ? '' : 'disabled'} aria-label="Dag later">›</button></div>
+    ${dl.length || run ? `<div class="kchart gapchart">${dl.map(x => { const g = gaps[x.id];
+        return `<div class="kbar"><span>${g != null ? durShort(g) : ''}</span><i style="height:${g != null ? Math.max(3, Math.round(g / gmx * 100)) : 0}%"></i><small>${hhmm(x.at)}</small></div>`; }).join('')}
+      ${run ? `<div class="kbar run"><span>${durShort(run)}</span><i style="height:${Math.max(3, Math.round(run / gmx * 100))}%"></i><small>nu</small></div>` : ''}</div>
+      <p class="hint">Elke staaf is één sessie: onderaan het tijdstip, bovenaan hoeveel uur en minuten na de vorige.${run ? ' De gestreepte staaf loopt nog: de tijd sinds de laatste keer.' : ''}</p>
+      ${dg.length ? `<div class="summary"><span>gemiddeld ${durTxt(avg(dg))}</span><span>kortste ${durTxt(Math.min(...dg))}</span><span>langste ${durTxt(Math.max(...dg))}</span></div>` : ''}`
+      : '<div class="empty">Geen sessies op deze dag.</div>'}</div>` : '';
+  const dayHead = k => { const g = byDay[k].map(x => gaps[x.id]).filter(v => v != null); return `${dayLabel(k)} · ${byDay[k].length}× · ${sum(k)} ml${g.length ? ' · gem. ' + durTxt(avg(g)) + ' ertussen' : ''}`; };
   return `<button class="btn back" data-act="faseback">← Start</button>
     <h2 class="sithead"><span>🍼</span> Kolflijst</h2>
     <p class="subhead">Noteer na elke keer kolven hoeveel het was. Jullie zien allebei dezelfde lijst.</p>
@@ -1707,8 +1747,8 @@ function kolfHTML() {
       <div class="tile static"><b>${last ? hhmm(last.at) : '–'}</b><small>${last ? 'laatste keer · ' + ago(last.at) : 'nog niets genoteerd'}</small></div>
     </div>
     <button class="btn pow bigadd" data-act="kolfadd">＋ Kolfsessie noteren</button>
-    ${chart}
-    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh">${dayLabel(k)} · ${byDay[k].length}× · ${sum(k)} ml</h3>` + byDay[k].map(kolfRow).join('')).join('')
+    ${gapCard}${chart}
+    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh">${dayHead(k)}</h3>` + byDay[k].map(x => kolfRow(x, gaps[x.id])).join('')).join('')
       || '<div class="empty">Nog geen sessies. Tik na het kolven op de knop hierboven.</div>'}
     ${logs.length ? '<button class="btn addrow" data-act="kolfcopy">📋 Kopieer overzicht (bijvoorbeeld voor de lactatiekundige)</button>' : ''}`;
 }
@@ -1745,12 +1785,12 @@ function saveKolf(f, d) {
   return kTot(state.notes[id]);
 }
 async function copyKolf() {
-  const logs = kolfLogs().filter(x => x.at > now() - 14 * 864e5), byDay = {};
+  const logs = kolfLogs().filter(x => x.at > now() - 14 * 864e5), byDay = {}, gaps = kolfGaps();
   logs.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
   const txt = 'Kolflijst\n' + Object.keys(byDay).sort().reverse().map(k => {
     const d = byDay[k].slice().reverse();
     return `\n${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.length}× · ${d.reduce((s, x) => s + kTot(x), 0)} ml\n` +
-      d.map(x => `  ${hhmm(x.at)}  ${kTot(x)} ml${x.r != null ? ` (links ${x.l || 0}, rechts ${x.r || 0})` : ''}${x.min ? `, ${x.min} min` : ''}${x.text ? ` – ${x.text}` : ''}`).join('\n');
+      d.map(x => `  ${hhmm(x.at)}  ${kTot(x)} ml${x.r != null ? ` (links ${x.l || 0}, rechts ${x.r || 0})` : ''}${gaps[x.id] != null ? `, ${durTxt(gaps[x.id])} na de vorige` : ''}${x.min ? `, ${x.min} min gekolfd` : ''}${x.text ? ` – ${x.text}` : ''}`).join('\n');
   }).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('Overzicht gekopieerd. Plak het in WhatsApp of een mail.'); }
   catch { prompt('Kopieer het overzicht:', txt); }
@@ -2184,6 +2224,7 @@ document.addEventListener('click', e => {
     case 'born': openBorn(); break;
     case 'kolf': go({ tab: 'nu', fase: 'kolf' }); break;
     case 'kolfadd': openKolf(); break;
+    case 'kolfday': ui.kolfDay = v; renderNu(); break;
     case 'kolfedit': openKolf(id); break;
     case 'kolfcopy': copyKolf(); break;
     case 'kolfdel': { const kid = el.closest('form').dataset.id; if (state.notes[kid] && confirm('Deze sessie verwijderen?')) { state.notes[kid] = { ...state.notes[kid], del: true, upd: now() }; $('#dlg').close(); commit(); } break; }
