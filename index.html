@@ -435,6 +435,12 @@ button.weeks{border:0;text-align:left;line-height:1.3;border-radius:14px;padding
 .planbtns .btn{flex:1;padding:9px 8px;font-size:14px}
 .tile.static b{font-size:18px}
 
+/* ============ v0.11: kolfmoment overslaan ============ */
+.rit[data-act]{cursor:pointer}
+.rit .rgo{flex:none;align-self:center;color:var(--muted);font-size:20px;font-weight:800;padding-left:4px}
+.rit.skipped .r2{color:var(--muted)}
+.badge.skipb{background:var(--lav-soft);border:1px solid var(--lav)}
+
 </style>
 </head>
 <body>
@@ -1163,7 +1169,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.10.0', BUILD = '18 december 2026';
+const VERSION = '0.11.0', BUILD = '18 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1740,28 +1746,51 @@ function planSlots(dayOffset) {
     const care = b + t * 6e4, nextT = i + 1 < ts.length ? ts[i + 1] : ts[0] + 1440;
     const feed = care + p.feed * 6e4, pEnd = b + (nextT + p.feed) * 6e4, ws = care + p.off * 6e4, we = ws + p.len * 6e4;
     const hit = logs.filter(x => x.at >= feed && x.at < pEnd).sort((a, c) => a.at - c.at)[0] || null;
-    return { t, care, feed, ws, we, pEnd, on: !p.skip.includes(t), hit };
+    const sk = state.checks['kskip:' + care];
+    return { t, care, feed, ws, we, pEnd, on: !p.skip.includes(t), hit, skipped: sk && sk.skip ? sk : null };
   });
 }
-const slotState = s => { const n = now(); return !s.on ? 'off' : s.hit ? 'done' : n < s.ws ? 'later' : n <= s.we ? 'now' : n < s.pEnd ? 'late' : 'missed'; };
-const nextPump = () => [...planSlots(-1), ...planSlots(0), ...planSlots(1)].find(s => s.on && !s.hit && s.pEnd > now()) || null;
+const slotState = s => { const n = now(); return !s.on ? 'off' : s.hit ? 'done' : s.skipped ? 'skipped' : n < s.ws ? 'later' : n <= s.we ? 'now' : n < s.pEnd ? 'late' : 'missed'; };
+const nextPump = () => [...planSlots(-1), ...planSlots(0), ...planSlots(1)].find(s => s.on && !s.hit && !s.skipped && s.pEnd > now()) || null;
 const nextTxt = s => { const st = slotState(s); return st === 'later' ? `${hhmm(s.ws)}–${hhmm(s.we)} · over ${durTxt(s.ws - now())}` : st === 'now' ? `nu, tot ${hhmm(s.we)}` : `nu nog (venster was tot ${hhmm(s.we)})`; };
 function planHTML() {
   const p = kolfPlan(), slots = planSlots(0), nx = nextPump();
   const chip = s => { const st = slotState(s);
     return st === 'done' ? `<span class="badge ok">✓ ${hhmm(s.hit.at)} · ${kTot(s.hit)} ml</span>` : st === 'now' ? '<span class="badge nowb">nu kolven</span>'
-      : st === 'late' ? '<span class="badge warn">nog doen</span>' : st === 'missed' ? '<span class="badge miss">overgeslagen</span>'
+      : st === 'skipped' ? `<span class="badge skipb">⏭ overgeslagen${s.skipped.reason ? ': ' + esc(s.skipped.reason) : ''}</span>`
+      : st === 'late' ? '<span class="badge warn">nog doen</span>' : st === 'missed' ? '<span class="badge miss">niet genoteerd</span>'
       : nx && nx.ws === s.ws ? `<span class="badge handig">over ${durTxt(s.ws - now())}</span>` : ''; };
   const active = [...p.times].sort((a, c) => a - c).filter(t => !p.skip.includes(t));
   return `<div class="card plancard"><h3>🗓️ Dagritme van vandaag</h3>
     ${p.draft ? '<p class="hint">Dit is een voorstel: kolven een uur na elk verzorgmoment (dus na de voeding), niet om 03:00. Pas het aan met “Ritme instellen”.</p>' : ''}
     ${p.note ? `<p class="plannote">🤝 ${esc(p.note)}</p>` : ''}
-    ${slots.map(s => `<div class="rit ${slotState(s)}"><b class="rt">${mm(s.t)}</b><div class="rb">
+    ${slots.map(s => `<div class="rit ${slotState(s)}" ${s.on ? `data-act="slot" data-v="${s.care}" role="button" tabindex="0"` : ''}><b class="rt">${mm(s.t)}</b><div class="rb">
         <div class="r1">🧷 verzorgen · 🍼 voeding ${hhmm(s.feed)}</div>
-        <div class="r2">${s.on ? `💧 kolven ${hhmm(s.ws)}–${hhmm(s.we)}` : '<span class="off">geen kolfmoment</span>'} ${chip(s)}</div></div></div>`).join('')}
+        <div class="r2">${s.on ? `💧 kolven ${hhmm(s.ws)}–${hhmm(s.we)}` : '<span class="off">geen kolfmoment</span>'} ${chip(s)}</div></div>${s.on ? '<span class="rgo">›</span>' : ''}</div>`).join('')}
+    <p class="hint">Tik op een moment om een sessie te noteren of het over te slaan.</p>
     <div class="row planbtns"><button class="btn" data-act="planedit">⚙️ Ritme instellen</button><button class="btn" data-act="planics">⏰ Wekkers in mijn agenda</button></div>
     <p class="hint">Wekkers op je telefoon gaan ook af als de app dicht is. Zelf zetten kan ook: ${active.map(t => mm(t + p.off)).join(' · ')}.</p></div>`;
 }
+const SKIP_REASONS = ['Buidelen', 'Aan de borst gedronken', 'Onderzoek of visite', 'Geslapen', 'Te moe'];
+function openSlot(care) {
+  const s = [...planSlots(-1), ...planSlots(0), ...planSlots(1)].find(x => x.care === +care); if (!s) return;
+  const st = slotState(s), r = s.skipped ? s.skipped.reason || '' : '';
+  $('#dlg').innerHTML = `<form id="slotForm" data-care="${s.care}">
+    <h3>💧 Kolfmoment van ${mm(s.t)}</h3>
+    <p class="hint">Venster ${hhmm(s.ws)}–${hhmm(s.we)} · voeding om ${hhmm(s.feed)}.${s.hit ? ` Genoteerd: ${hhmm(s.hit.at)}, ${kTot(s.hit)} ml.` : ''}</p>
+    ${s.hit ? '' : `<button type="button" class="btn pow bigadd" data-act="slotlog" data-v="${s.care}">＋ Sessie noteren</button>
+    <div class="f">${s.skipped ? 'Overgeslagen, met als reden' : 'Of sla dit moment over. Reden (mag leeg)'}
+      <div class="pick">${SKIP_REASONS.map(x => `<label><input type="radio" name="quick" value="${esc(x)}" ${r === x ? 'checked' : ''}><span>${esc(x)}</span></label>`).join('')}</div></div>
+    <label class="f">Andere reden<input name="reason" type="text" maxlength="80" value="${esc(SKIP_REASONS.includes(r) ? '' : r)}" autocomplete="off"></label>`}
+    <div class="actions">
+      ${s.skipped ? '<button type="button" class="btn danger left" data-act="slotunskip">Toch niet overslaan</button>' : ''}
+      <button type="button" class="btn" data-act="closedlg">${s.hit ? 'Sluiten' : 'Annuleren'}</button>
+      ${s.hit ? '' : `<button class="btn pow" type="submit">${s.skipped ? 'Reden opslaan' : '⏭ Overslaan'}</button>`}
+    </div></form>`;
+  showDlg();
+}
+function setSkip(care, on, reason) { state.checks['kskip:' + care] = { id: 'kskip:' + care, skip: !!on, care: +care, reason: on ? reason || '' : '', upd: now(), ...stamp() }; }
+
 function openPlan() {
   const p = kolfPlan(), ts = [...p.times].sort((a, c) => a - c);
   $('#dlg').innerHTML = `<form id="planForm">
@@ -1816,7 +1845,7 @@ function downloadICS() {
 function kolfTick() {
   if (localStorage.getItem('bp:kolfsein') !== '1' || !born()) return;
   let fired = {}; try { fired = JSON.parse(localStorage.getItem('bp:kolffired') || '{}'); } catch {}
-  const n = now(), s = [...planSlots(-1), ...planSlots(0)].find(x => x.on && !x.hit && n >= x.ws && n < x.ws + 15 * 6e4 && !fired[x.ws]);
+  const n = now(), s = [...planSlots(-1), ...planSlots(0)].find(x => x.on && !x.hit && !x.skipped && n >= x.ws && n < x.ws + 15 * 6e4 && !fired[x.ws]);
   if (!s) return;
   for (const k of Object.keys(fired)) if (+k < n - 2 * 864e5) delete fired[k];
   fired[s.ws] = 1; localStorage.setItem('bp:kolffired', JSON.stringify(fired));
@@ -1870,7 +1899,7 @@ function kolfHTML() {
     <h2 class="sithead"><span>🍼</span> Kolflijst</h2>
     <p class="subhead">Noteer na elke keer kolven hoeveel het was. Jullie zien allebei dezelfde lijst.</p>
     <div class="tiles">
-      <div class="tile static"><b>${n} van ${kolfPlan().goal} vandaag</b><small>${ml} ml in totaal${last ? ' · laatste ' + hhmm(last.at) + ' (' + ago(last.at) + ')' : ''}</small></div>
+      <div class="tile static"><b>${n} van ${kolfPlan().goal} vandaag</b><small>${ml} ml in totaal${(() => { const k = planSlots(0).filter(x => x.on && !x.hit && x.skipped).length; return k ? ' · ' + k + ' overgeslagen' : ''; })()}${last ? ' · laatste ' + hhmm(last.at) + ' (' + ago(last.at) + ')' : ''}</small></div>
       <div class="tile static">${(() => { const nx = nextPump(); return nx ? `<b>${slotState(nx) === 'later' ? hhmm(nx.ws) : 'Nu'}</b><small>volgende keer kolven · ${nextTxt(nx)}</small>` : '<b>–</b><small>geen kolfmoment gepland</small>'; })()}</div>
     </div>
     <button class="btn pow bigadd" data-act="kolfadd">＋ Kolfsessie noteren</button>
@@ -1880,9 +1909,9 @@ function kolfHTML() {
       || '<div class="empty">Nog geen sessies. Tik na het kolven op de knop hierboven.</div>'}
     ${logs.length ? '<button class="btn addrow" data-act="kolfcopy">📋 Kopieer overzicht (bijvoorbeeld voor de lactatiekundige)</button>' : ''}`;
 }
-function openKolf(id) {
+function openKolf(id, at) {
   const x = id ? state.notes[id] : null;
-  const t = x ? x.at : now(), loc = new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  const t = x ? x.at : at || now(), loc = new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   const split = x && x.r != null;
   $('#dlg').innerHTML = `<form id="kolfForm" data-id="${esc(id || '')}">
     <h3>🍼 ${x ? 'Sessie aanpassen' : 'Kolfsessie noteren'}</h3>
@@ -1917,7 +1946,8 @@ async function copyKolf() {
   logs.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
   const txt = 'Kolflijst\n' + Object.keys(byDay).sort().reverse().map(k => {
     const d = byDay[k].slice().reverse();
-    return `\n${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.length}× · ${d.reduce((s, x) => s + kTot(x), 0)} ml\n` +
+    const sk = Object.values(state.checks).filter(c => c.skip && c.care && dayKey(c.care) === k).sort((a, b) => a.care - b.care);
+    return `\n${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.length}× · ${d.reduce((s, x) => s + kTot(x), 0)} ml${sk.length ? `\n  overgeslagen: ${sk.map(c => hhmm(c.care) + (c.reason ? ' (' + c.reason + ')' : '')).join(', ')}` : ''}\n` +
       d.map(x => `  ${hhmm(x.at)}  ${kTot(x)} ml${x.r != null ? ` (links ${x.l || 0}, rechts ${x.r || 0})` : ''}${gaps[x.id] != null ? `, ${durTxt(gaps[x.id])} na de vorige` : ''}${x.min ? `, ${x.min} min gekolfd` : ''}${x.text ? ` – ${x.text}` : ''}`).join('\n');
   }).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('Overzicht gekopieerd. Plak het in WhatsApp of een mail.'); }
@@ -2159,6 +2189,7 @@ window.addEventListener('popstate', e => {
 });
 /* Een venster openen telt ook als stap: "terug" sluit het venster. */
 function showDlg() {
+  if ($('#dlg').open) return; // al open: alleen de inhoud is vervangen
   $('#dlg').showModal();
   try { history.pushState({ ...viewOf(), from: history.state && history.state.from, dlg: 1 }, ''); } catch {}
 }
@@ -2353,6 +2384,12 @@ document.addEventListener('click', e => {
     case 'kolf': go({ tab: 'nu', fase: 'kolf' }); break;
     case 'kolfadd': openKolf(); break;
     case 'planedit': openPlan(); break;
+    case 'slot': openSlot(v); break;
+    case 'slotlog': { const sl = [...planSlots(-1), ...planSlots(0), ...planSlots(1)].find(x => x.care === +v), n = now();
+      // Loopt het moment nog, dan is "nu" de logische tijd; anders het begin van het venster.
+      const at = sl && n >= sl.feed && n < sl.pEnd ? n : sl ? sl.ws : n;
+      openKolf(null, at); break; }
+    case 'slotunskip': setSkip(el.closest('form').dataset.care, false); $('#dlg').close(); commit(); toast('Het kolfmoment staat weer open'); break;
     case 'planics': downloadICS(); break;
     case 'kolfday': ui.kolfDay = v; renderNu(); break;
     case 'kolfedit': openKolf(id); break;
@@ -2386,7 +2423,8 @@ $('#dlg').addEventListener('cancel', e => { if (!me()) e.preventDefault(); }); /
 $('#dlg').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, d = new FormData(f);
-  if (f.id === 'planForm') { if (savePlan(d)) { $('#dlg').close(); commit(); toast('Ritme opgeslagen'); } }
+  if (f.id === 'slotForm') { setSkip(f.dataset.care, true, (d.get('reason') || '').trim() || d.get('quick') || ''); $('#dlg').close(); commit(); toast('⏭ Overgeslagen genoteerd'); }
+  else if (f.id === 'planForm') { if (savePlan(d)) { $('#dlg').close(); commit(); toast('Ritme opgeslagen'); } }
   else if (f.id === 'kolfForm') { const ml = saveKolf(f, d); if (ml !== false) { $('#dlg').close(); commit(); toast(`✓ ${ml} ml genoteerd`); } }
   else if (f.id === 'bornForm') { if (saveBorn(d)) { $('#dlg').close(); commit(); toast('Opgeslagen. De app staat nu op na de geboorte.'); } }
   else if (f.id === 'welcomeForm') { if (saveMe(d.get('name'))) { $('#dlg').close(); render(); toast(`Welkom, ${me().name}! 🎉`); } }
