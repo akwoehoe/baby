@@ -415,6 +415,26 @@ button.weeks{border:0;text-align:left;line-height:1.3;border-radius:14px;padding
 .badge.gap{background:var(--orange-soft)}
 .gapcard .summary{margin:8px 0 0}
 
+/* ============ v0.10: dagritme kolven ============ */
+.rit{display:flex;gap:10px;align-items:stretch;padding:8px 0;border-top:1.5px solid var(--line)}
+.rit:first-of-type{border-top:0}
+.rit .rt{flex:none;width:54px;font-size:16px;font-weight:900;padding-top:1px}
+.rit .rb{flex:1;min-width:0}
+.rit .r1{font-size:12.5px;font-weight:700;color:var(--muted)}
+.rit .r2{font-size:14.5px;font-weight:800;margin-top:2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rit .off{color:var(--muted);font-weight:700}
+.rit.done .r2{color:var(--muted)}
+.rit.now{background:var(--orange-soft);margin:0 -8px;padding:8px;border-radius:12px;border-top-color:transparent}
+.rit.now + .rit{border-top-color:transparent}
+.badge.ok{background:var(--ok);border:1px solid var(--mint-d)}
+.badge.nowb{background:var(--orange);color:#3B2205}
+.badge.warn{background:var(--stale)}
+.badge.miss{background:var(--line);color:var(--muted)}
+.plannote{margin:0 0 8px;font-size:14px;font-weight:700;background:var(--lav-soft);border-radius:12px;padding:8px 10px}
+.planbtns{margin-top:10px}
+.planbtns .btn{flex:1;padding:9px 8px;font-size:14px}
+.tile.static b{font-size:18px}
+
 </style>
 </head>
 <body>
@@ -1143,7 +1163,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.9.1', BUILD = '18 december 2026';
+const VERSION = '0.10.0', BUILD = '18 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1704,6 +1724,113 @@ function kolfStats() {
   const logs = kolfLogs(), tk = dayShift(0), today = logs.filter(n => dayKey(n.at) === tk);
   return { logs, n: today.length, ml: today.reduce((s, n) => s + kTot(n), 0), last: logs[0] || null };
 }
+/* ───────── Dagritme voor het kolven ─────────
+   Het ritme van de afdeling (verzorgmomenten, voeding erna) plus per moment een kolfvenster dat je zelf instelt.
+   Het plan staat in de gedeelde lijst (checks.kolfplan), zodat allebei hetzelfde zien. De app plant en telt alleen;
+   de tijden zelf spreek je af met de verpleging of de lactatiekundige. */
+const PLAN_DEF = { times: [0, 180, 360, 540, 720, 900, 1080, 1260], feed: 30, off: 60, len: 60, skip: [180], goal: 7, note: '' };
+const kolfPlan = () => { const p = state.checks.kolfplan; return p && Array.isArray(p.times) && p.times.length ? { ...PLAN_DEF, ...p } : { ...PLAN_DEF, draft: true }; };
+const mm = m => { m = ((m % 1440) + 1440) % 1440; return p2(Math.floor(m / 60)) + ':' + p2(m % 60); };
+/* De verzorgmomenten van één dag (0 = vandaag). Een kolfsessie telt voor het moment waarvan de voeding eraan voorafging:
+   de periode loopt van deze voeding tot de volgende voeding. */
+function planSlots(dayOffset) {
+  const p = kolfPlan(), base = new Date(); base.setHours(0, 0, 0, 0); base.setDate(base.getDate() + dayOffset);
+  const b = base.getTime(), ts = p.times.slice().sort((a, c) => a - c), logs = kolfLogs();
+  return ts.map((t, i) => {
+    const care = b + t * 6e4, nextT = i + 1 < ts.length ? ts[i + 1] : ts[0] + 1440;
+    const feed = care + p.feed * 6e4, pEnd = b + (nextT + p.feed) * 6e4, ws = care + p.off * 6e4, we = ws + p.len * 6e4;
+    const hit = logs.filter(x => x.at >= feed && x.at < pEnd).sort((a, c) => a.at - c.at)[0] || null;
+    return { t, care, feed, ws, we, pEnd, on: !p.skip.includes(t), hit };
+  });
+}
+const slotState = s => { const n = now(); return !s.on ? 'off' : s.hit ? 'done' : n < s.ws ? 'later' : n <= s.we ? 'now' : n < s.pEnd ? 'late' : 'missed'; };
+const nextPump = () => [...planSlots(-1), ...planSlots(0), ...planSlots(1)].find(s => s.on && !s.hit && s.pEnd > now()) || null;
+const nextTxt = s => { const st = slotState(s); return st === 'later' ? `${hhmm(s.ws)}–${hhmm(s.we)} · over ${durTxt(s.ws - now())}` : st === 'now' ? `nu, tot ${hhmm(s.we)}` : `nu nog (venster was tot ${hhmm(s.we)})`; };
+function planHTML() {
+  const p = kolfPlan(), slots = planSlots(0), nx = nextPump();
+  const chip = s => { const st = slotState(s);
+    return st === 'done' ? `<span class="badge ok">✓ ${hhmm(s.hit.at)} · ${kTot(s.hit)} ml</span>` : st === 'now' ? '<span class="badge nowb">nu kolven</span>'
+      : st === 'late' ? '<span class="badge warn">nog doen</span>' : st === 'missed' ? '<span class="badge miss">overgeslagen</span>'
+      : nx && nx.ws === s.ws ? `<span class="badge handig">over ${durTxt(s.ws - now())}</span>` : ''; };
+  const active = [...p.times].sort((a, c) => a - c).filter(t => !p.skip.includes(t));
+  return `<div class="card plancard"><h3>🗓️ Dagritme van vandaag</h3>
+    ${p.draft ? '<p class="hint">Dit is een voorstel: kolven een uur na elk verzorgmoment (dus na de voeding), niet om 03:00. Pas het aan met “Ritme instellen”.</p>' : ''}
+    ${p.note ? `<p class="plannote">🤝 ${esc(p.note)}</p>` : ''}
+    ${slots.map(s => `<div class="rit ${slotState(s)}"><b class="rt">${mm(s.t)}</b><div class="rb">
+        <div class="r1">🧷 verzorgen · 🍼 voeding ${hhmm(s.feed)}</div>
+        <div class="r2">${s.on ? `💧 kolven ${hhmm(s.ws)}–${hhmm(s.we)}` : '<span class="off">geen kolfmoment</span>'} ${chip(s)}</div></div></div>`).join('')}
+    <div class="row planbtns"><button class="btn" data-act="planedit">⚙️ Ritme instellen</button><button class="btn" data-act="planics">⏰ Wekkers in mijn agenda</button></div>
+    <p class="hint">Wekkers op je telefoon gaan ook af als de app dicht is. Zelf zetten kan ook: ${active.map(t => mm(t + p.off)).join(' · ')}.</p></div>`;
+}
+function openPlan() {
+  const p = kolfPlan(), ts = [...p.times].sort((a, c) => a - c);
+  $('#dlg').innerHTML = `<form id="planForm">
+    <h3>⚙️ Ritme instellen</h3>
+    <label class="f">Verzorgmomenten (tijden met een spatie ertussen)<input name="times" type="text" required value="${ts.map(mm).join(' ')}" autocomplete="off"></label>
+    <div class="grid2">
+      <label class="f">Voeding begint na (min)<input name="feed" type="number" inputmode="numeric" min="0" max="120" value="${p.feed}"></label>
+      <label class="f">Minstens kolven per dag<input name="goal" type="number" inputmode="numeric" min="1" max="12" value="${p.goal}"></label>
+    </div>
+    <div class="grid2">
+      <label class="f">Kolven vanaf (min na het verzorgmoment)<input name="off" type="number" inputmode="numeric" min="0" max="170" value="${p.off}"></label>
+      <label class="f">Het kolfvenster duurt (min)<input name="len" type="number" inputmode="numeric" min="10" max="170" value="${p.len}"></label>
+    </div>
+    <div class="f">Na deze verzorgmomenten kolf ik<div class="pick">${ts.map(t =>
+      `<label><input type="checkbox" name="on" value="${t}" ${p.skip.includes(t) ? '' : 'checked'}><span>${mm(t)}</span></label>`).join('')}</div></div>
+    <label class="f">Afspraak tussen jullie (mag leeg)<input name="note" type="text" maxlength="160" value="${esc(p.note || '')}" placeholder="Bijv. na de voeding buidelt hij bij Amir, ik kolf, daarna overdragen" autocomplete="off"></label>
+    <label class="switch"><input type="checkbox" name="sein" ${localStorage.getItem('bp:kolfsein') === '1' ? 'checked' : ''}> Seintje op dit toestel als het kolfvenster begint</label>
+    <p class="hint">Het seintje werkt alleen terwijl de app open staat. Voor een echte wekker gebruik je “Wekkers in mijn agenda” of de klok van je telefoon.</p>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  showDlg();
+}
+function savePlan(d) {
+  const times = [...new Set([...(d.get('times') || '').matchAll(/(\d{1,2})(?:[:.u](\d{2}))?/g)].map(m => (+m[1]) * 60 + (+(m[2] || 0))).filter(t => t >= 0 && t < 1440))].sort((a, c) => a - c);
+  if (!times.length) { toast('Vul minstens één verzorgmoment in, bijvoorbeeld 09:00'); return false; }
+  const n = (k, lo, hi, def) => { const v = Math.round(+d.get(k)); return Number.isFinite(v) && d.get(k) !== '' ? Math.min(hi, Math.max(lo, v)) : def; };
+  const old = kolfPlan(), on = d.getAll('on').map(Number);
+  // Een nieuw toegevoegd moment doet standaard mee; een bestaand moment volgt het vinkje.
+  const skip = times.filter(t => old.times.includes(t) && !on.includes(t));
+  state.checks.kolfplan = { id: 'kolfplan', times, feed: n('feed', 0, 120, 30), off: n('off', 0, 170, 60), len: n('len', 10, 170, 60), skip, goal: n('goal', 1, 12, 7), note: (d.get('note') || '').trim(), upd: now(), ...stamp() };
+  const sein = !!d.get('sein'); localStorage.setItem('bp:kolfsein', sein ? '1' : '0');
+  if (sein && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} }
+  return true;
+}
+/* Agendabestand met dagelijkse afspraken (met melding) voor elk kolfvenster, 6 weken lang. */
+function planICS() {
+  const p = kolfPlan(), z = n => p2(n), stampUtc = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const ev = [...p.times].sort((a, c) => a - c).filter(t => !p.skip.includes(t)).map(t => {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setMinutes(t + p.off);
+    const dt = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}T${z(d.getHours())}${z(d.getMinutes())}00`;
+    return ['BEGIN:VEVENT', `UID:kolf-${t}@baby-power-up`, `DTSTAMP:${stampUtc}`, `DTSTART:${dt}`, `DURATION:PT${p.len}M`, 'RRULE:FREQ=DAILY;COUNT=42',
+      'SUMMARY:Kolven', `DESCRIPTION:Verzorgmoment ${mm(t)}\\, voeding ${mm(t + p.feed)}.`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Tijd om te kolven', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
+  });
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Baby Power-Up//Kolfwekkers//NL', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n') + '\r\n';
+}
+function downloadICS() {
+  const blob = new Blob([planICS()], { type: 'text/calendar;charset=utf-8' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'kolfwekkers.ics'; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Open het bestand kolfwekkers.ics en voeg de afspraken toe aan je agenda.');
+}
+/* Seintje als een kolfvenster begint (alleen terwijl de app open staat, per toestel aan te zetten). */
+function kolfTick() {
+  if (localStorage.getItem('bp:kolfsein') !== '1' || !born()) return;
+  let fired = {}; try { fired = JSON.parse(localStorage.getItem('bp:kolffired') || '{}'); } catch {}
+  const n = now(), s = [...planSlots(-1), ...planSlots(0)].find(x => x.on && !x.hit && n >= x.ws && n < x.ws + 15 * 6e4 && !fired[x.ws]);
+  if (!s) return;
+  for (const k of Object.keys(fired)) if (+k < n - 2 * 864e5) delete fired[k];
+  fired[s.ws] = 1; localStorage.setItem('bp:kolffired', JSON.stringify(fired));
+  const msg = `Tijd om te kolven (${hhmm(s.ws)}–${hhmm(s.we)})`;
+  toast('⏰ ' + msg);
+  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch {}
+  try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.5); } catch {}
+  try { if ('Notification' in window && Notification.permission === 'granted') {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('🍼 Kolven', { body: msg, tag: 'kolf' })).catch(() => {});
+    else new Notification('🍼 Kolven', { body: msg, tag: 'kolf' });
+  } } catch {}
+}
+
 const kolfRow = (x, gap) => `<div class="item klog" data-id="${esc(x.id)}">
   <button class="ktime" data-act="kolfedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
   <div class="body" data-act="kolfedit">
@@ -1743,10 +1870,11 @@ function kolfHTML() {
     <h2 class="sithead"><span>🍼</span> Kolflijst</h2>
     <p class="subhead">Noteer na elke keer kolven hoeveel het was. Jullie zien allebei dezelfde lijst.</p>
     <div class="tiles">
-      <div class="tile static"><b>${n}× vandaag</b><small>${ml} ml in totaal</small></div>
-      <div class="tile static"><b>${last ? hhmm(last.at) : '–'}</b><small>${last ? 'laatste keer · ' + ago(last.at) : 'nog niets genoteerd'}</small></div>
+      <div class="tile static"><b>${n} van ${kolfPlan().goal} vandaag</b><small>${ml} ml in totaal${last ? ' · laatste ' + hhmm(last.at) + ' (' + ago(last.at) + ')' : ''}</small></div>
+      <div class="tile static">${(() => { const nx = nextPump(); return nx ? `<b>${slotState(nx) === 'later' ? hhmm(nx.ws) : 'Nu'}</b><small>volgende keer kolven · ${nextTxt(nx)}</small>` : '<b>–</b><small>geen kolfmoment gepland</small>'; })()}</div>
     </div>
     <button class="btn pow bigadd" data-act="kolfadd">＋ Kolfsessie noteren</button>
+    ${planHTML()}
     ${gapCard}${chart}
     ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh">${dayHead(k)}</h3>` + byDay[k].map(x => kolfRow(x, gaps[x.id])).join('')).join('')
       || '<div class="empty">Nog geen sessies. Tik na het kolven op de knop hierboven.</div>'}
@@ -1819,7 +1947,7 @@ function renderNu() {
     ${ai ? '' : '<button class="btn addrow bornbtn" data-act="born">👶 De baby is geboren</button>'}
     <div class="tiles">
       ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst</b>
-        <small>${k.last ? `vandaag ${k.n}× · ${k.ml} ml · laatste ${hhmm(k.last.at)} (${ago(k.last.at)})` : 'noteer hoeveel je kolft, per keer'}</small></span><span class="plus">＋</span></button>`; })() : ''}
+        <small>${k.last ? `vandaag ${k.n} van ${kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${(() => { const nx = nextPump(); return nx ? '<br>volgende: ' + nextTxt(nx) : ''; })()}</small></span><span class="plus">＋</span></button>`; })() : ''}
       <button class="tile" data-act="gobuy"><span class="em">🛒</span><b>${s.todo.length} nog nodig</b>
         <small>${need.length ? `waarvan ${need.length} must-have${need.length === 1 ? '' : 's'}` : 'alle must-haves zijn binnen 🎉'}</small>
         <span class="bar"><i style="width:${s.pct}%"></i></span></button>
@@ -2224,6 +2352,8 @@ document.addEventListener('click', e => {
     case 'born': openBorn(); break;
     case 'kolf': go({ tab: 'nu', fase: 'kolf' }); break;
     case 'kolfadd': openKolf(); break;
+    case 'planedit': openPlan(); break;
+    case 'planics': downloadICS(); break;
     case 'kolfday': ui.kolfDay = v; renderNu(); break;
     case 'kolfedit': openKolf(id); break;
     case 'kolfcopy': copyKolf(); break;
@@ -2256,7 +2386,8 @@ $('#dlg').addEventListener('cancel', e => { if (!me()) e.preventDefault(); }); /
 $('#dlg').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, d = new FormData(f);
-  if (f.id === 'kolfForm') { const ml = saveKolf(f, d); if (ml !== false) { $('#dlg').close(); commit(); toast(`✓ ${ml} ml genoteerd`); } }
+  if (f.id === 'planForm') { if (savePlan(d)) { $('#dlg').close(); commit(); toast('Ritme opgeslagen'); } }
+  else if (f.id === 'kolfForm') { const ml = saveKolf(f, d); if (ml !== false) { $('#dlg').close(); commit(); toast(`✓ ${ml} ml genoteerd`); } }
   else if (f.id === 'bornForm') { if (saveBorn(d)) { $('#dlg').close(); commit(); toast('Opgeslagen. De app staat nu op na de geboorte.'); } }
   else if (f.id === 'welcomeForm') { if (saveMe(d.get('name'))) { $('#dlg').close(); render(); toast(`Welkom, ${me().name}! 🎉`); } }
   else if (f.id === 'itemForm') saveItem(f);
@@ -2348,6 +2479,9 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
+window.BabyApp = { planICS, kolfTick, toast, renderNu }; // voor de geautomatiseerde tests
+setInterval(() => { if (document.visibilityState === 'visible') kolfTick(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kolfTick(); });
 // "x min geleden" op de kolflijst en het startscherm actueel houden
 setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || (!ui.fase && born()))) renderNu(); }, 60000);
 
