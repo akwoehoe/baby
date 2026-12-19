@@ -480,6 +480,36 @@ button.weeks{border:0;text-align:left;line-height:1.3;border-radius:14px;padding
 .tile.nexttile .nextchip{margin:0 0 3px}
 .tile.nexttile b{font-size:18px}
 
+/* ============ v0.13: lijngrafiek per dag ============ */
+.lwrap{display:flex;gap:6px;margin-top:6px}
+.lyax{flex:none;width:34px;height:170px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;font-size:11px;font-weight:800;color:var(--muted);line-height:1}
+.lplot{position:relative;flex:1;height:170px;border-bottom:1.5px solid var(--line2)}
+.lplot .lg{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.lplot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.lplot polyline{stroke:var(--blue)}
+.lday{position:absolute;top:0;bottom:0;width:7.143%;border:0;padding:0;background:transparent;border-radius:8px;cursor:pointer}
+.lday:disabled{cursor:default}
+.lday span{position:absolute;left:50%;width:9px;height:9px;transform:translate(-50%,-50%);border-radius:50%;background:var(--blue);box-shadow:0 0 0 2px var(--card)}
+.lday.on{background:color-mix(in srgb,var(--blue) 15%,transparent)}
+.lday.on span{width:14px;height:14px;background:var(--text)}
+.lxax{display:flex;justify-content:space-between;padding-left:40px;margin-top:4px;font-size:11px;font-weight:800;color:var(--muted)}
+.dayd{border-top:1.5px solid var(--line);margin-top:10px;padding-top:10px;display:flex;flex-direction:column;gap:6px}
+.dd-h{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;font-weight:900}
+.dd-h b:last-child{font-size:20px}
+.dayd small{font-size:13px;font-weight:700;color:var(--muted)}
+.dsess{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:var(--blue-soft);color:var(--text);text-align:left;font-size:15px}
+.dsess b{font-weight:900}
+.dsess b:first-child{width:48px}
+.dsess span{margin-left:auto;font-size:12.5px;font-weight:700}
+.dsess i{font-style:normal;color:var(--muted);font-weight:800;font-size:18px}
+.tile.goaltile{cursor:pointer}
+.tile.goaltile b{font-size:18px}
+.goalok{font-style:normal;align-self:flex-start;background:var(--ok);border:1px solid var(--mint-d);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:900}
+.tile .tap{font-size:11.5px;opacity:.85}
+.lplot polyline.lnow{stroke:var(--blue);opacity:.7}
+.lday.open span{background:var(--card);box-shadow:0 0 0 2.5px var(--blue)}
+.lday.open.on span{background:var(--card);box-shadow:0 0 0 3px var(--text)}
+
 </style>
 </head>
 <body>
@@ -1208,7 +1238,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.12.0', BUILD = '19 december 2026';
+const VERSION = '0.13.0', BUILD = '19 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1953,21 +1983,43 @@ function kolfHTML() {
       <p class="hint">Elke staaf is één sessie: onderaan het tijdstip, bovenaan hoeveel uur en minuten na de vorige.${run ? ' De gestreepte staaf loopt nog: de tijd sinds de laatste keer.' : ''}</p>
       ${dg.length ? `<div class="summary"><span>gemiddeld ${durTxt(avg(dg))}</span><span>kortste ${durTxt(Math.min(...dg))}</span><span>langste ${durTxt(Math.max(...dg))}</span></div>` : ''}`
       : '<div class="empty">Geen sessies op deze dag.</div>'}</div>` : '';
+  // Lijngrafiek: ml per dag over de laatste 14 dagen. Een dag aantikken kiest die dag (ook voor de kaart eronder).
+  const first = allDays[0], ldays = [...Array(14)].map((_, i) => dayShift(i - 13));
+  const lvals = ldays.map(k => (first && k >= first ? sum(k) : null));
+  const ltop = [20, 50, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000].find(v => v >= Math.max(1, ...lvals.filter(v => v != null))) || 5000;
+  const lx = i => (i + 0.5) / 14 * 100, ly = v => 100 - v / ltop * 100;
+  const lpt = lvals.map((v, i) => (v == null ? '' : lx(i).toFixed(2) + ',' + ly(v).toFixed(2)));
+  // Vandaag is nog niet af: het laatste stukje is gestreept en het bolletje open, zodat het niet op een daling lijkt.
+  const lpts = lpt.slice(0, 13).filter(Boolean).join(' '), lptsNow = lpt[12] && lpt[13] ? lpt[12] + ' ' + lpt[13] : '';
+  const dshort = k => new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+  const nSkip = Object.values(state.checks).filter(c => c.skip && c.care && dayKey(c.care) === sel).length;
+  const lineCard = logs.length ? `<div class="card linecard"><h3>📈 Hoeveelheid per dag</h3>
+    <div class="lwrap"><div class="lyax" aria-hidden="true"><span>${ltop}</span><span>${ltop / 2}</span><span>0</span></div>
+      <div class="lplot"><i class="lg" style="top:0"></i><i class="lg" style="top:50%"></i>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${lpts}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>${lptsNow ? `<polyline class="lnow" points="${lptsNow}" fill="none" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : ''}</svg>
+        ${ldays.map((k, i) => `<button class="lday${k === sel ? ' on' : ''}${i === 13 ? ' open' : ''}" data-act="kolfday" data-v="${k}" style="left:${(i / 14 * 100).toFixed(3)}%" ${lvals[i] == null ? 'disabled' : ''} aria-label="${dayLabel(k)}: ${lvals[i] == null ? 'geen gegevens' : lvals[i] + ' ml'}">${lvals[i] == null ? '' : `<span style="top:${ly(lvals[i]).toFixed(2)}%"></span>`}</button>`).join('')}
+      </div></div>
+    <div class="lxax" aria-hidden="true"><span>${dshort(ldays[0])}</span><span>${dshort(ldays[7])}</span><span>vandaag</span></div>
+    <p class="hint">In ml per dag, de laatste 14 dagen. Tik op een dag om hem te bekijken. Vandaag loopt nog: open bolletje, gestreepte lijn.</p>
+    <div class="dayd"><div class="dd-h"><b>${dayLabel(sel)}</b><b>${sum(sel)} ml</b></div>
+      <small>${dl.length}× gekolfd${dg.length ? ' · gemiddeld ' + durTxt(avg(dg)) + ' ertussen' : ''}${nSkip ? ' · ' + nSkip + ' overgeslagen' : ''}</small>
+      ${dl.map(x => `<button class="dsess" data-id="${esc(x.id)}" data-act="kolfedit"><b>${hhmm(x.at)}</b><b>${kTot(x)} ml</b><span>${gaps[x.id] != null ? durTxt(gaps[x.id]) + ' na de vorige' : ''}</span><i>›</i></button>`).join('')}
+      ${dl.length ? `<button class="btn addrow" data-act="kolfgoto" data-v="${sel}">Naar deze dag in de lijst ↓</button>` : '<div class="empty">Geen sessies op deze dag.</div>'}</div></div>` : '';
   const dayHead = k => { const g = byDay[k].map(x => gaps[x.id]).filter(v => v != null); return `${dayLabel(k)} · ${byDay[k].length}× · ${sum(k)} ml${g.length ? ' · gem. ' + durTxt(avg(g)) + ' ertussen' : ''}`; };
   return `<button class="btn back" data-act="faseback">← Start</button>
     <h2 class="sithead"><span>🍼</span> Kolflijst</h2>
     <p class="subhead">Noteer na elke keer kolven hoeveel het was. Jullie zien allebei dezelfde lijst.</p>
     <div class="tiles">
-      <div class="tile static"><b>${n} van ${kolfPlan().goal} vandaag</b><small>${ml} ml in totaal${(() => { const k = planSlots(0).filter(x => x.on && !x.hit && x.skipped).length; return k ? ' · ' + k + ' overgeslagen' : ''; })()}</small>
-        <small>${last ? 'laatste om ' + hhmm(last.at) + ' (' + ago(last.at) + ')' : 'nog niets genoteerd'}</small></div>
+      <button class="tile goaltile" data-act="planedit" aria-label="Doel aanpassen"><b>${n >= kolfPlan().goal ? n + ' keer vandaag' : n + ' van ' + kolfPlan().goal + ' vandaag'}</b>${n >= kolfPlan().goal ? `<em class="goalok">✓ minimum van ${kolfPlan().goal} gehaald</em>` : ''}<small>${ml} ml in totaal${(() => { const k = planSlots(0).filter(x => x.on && !x.hit && x.skipped).length; return k ? ' · ' + k + ' overgeslagen' : ''; })()}</small>
+        <small>${last ? 'laatste om ' + hhmm(last.at) + ' (' + ago(last.at) + ')' : 'nog niets genoteerd'}</small><small class="tap">✏️ doel aanpassen</small></button>
       ${(() => { const nx = nextPump(); return nx
         ? `<button class="tile nexttile" data-act="slot" data-v="${nx.care}"><em class="nextchip">Volgende</em><b>${slotState(nx) === 'later' ? hhmm(nx.ws) + '–' + hhmm(nx.we) : 'Nu'}</b><small>kolven · ${slotState(nx) === 'later' ? 'over ' + durTxt(nx.ws - now()) : nextTxt(nx)}</small></button>`
         : '<div class="tile static"><b>–</b><small>geen kolfmoment gepland</small></div>'; })()}
     </div>
     <button class="btn pow bigadd" data-act="kolfadd">＋ Kolfsessie noteren</button>
     ${planHTML()}
-    ${gapCard}${chart}
-    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh">${dayHead(k)}</h3>` + byDay[k].map(x => kolfRow(x, gaps[x.id])).join('')).join('')
+    ${lineCard}${gapCard}
+    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh" id="kd-${k}">${dayHead(k)}</h3>` + byDay[k].map(x => kolfRow(x, gaps[x.id])).join('')).join('')
       || '<div class="empty">Nog geen sessies. Tik na het kolven op de knop hierboven.</div>'}
     ${logs.length ? '<button class="btn addrow" data-act="kolfcopy">📋 Kopieer overzicht (bijvoorbeeld voor de lactatiekundige)</button>' : ''}`;
 }
@@ -2039,7 +2091,7 @@ function renderNu() {
     ${ai ? '' : '<button class="btn addrow bornbtn" data-act="born">👶 De baby is geboren</button>'}
     <div class="tiles">
       ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst</b>
-        <small>${k.last ? `vandaag ${k.n} van ${kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${(() => { const nx = nextPump(); return nx ? '<br>volgende: ' + nextTxt(nx) : ''; })()}</small></span><span class="plus">＋</span></button>`; })() : ''}
+        <small>${k.last ? `vandaag ${k.n >= kolfPlan().goal ? k.n + '× (minimum gehaald ✓)' : k.n + ' van ' + kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${(() => { const nx = nextPump(); return nx ? '<br>volgende: ' + nextTxt(nx) : ''; })()}</small></span><span class="plus">＋</span></button>`; })() : ''}
       <button class="tile" data-act="gobuy"><span class="em">🛒</span><b>${s.todo.length} nog nodig</b>
         <small>${need.length ? `waarvan ${need.length} must-have${need.length === 1 ? '' : 's'}` : 'alle must-haves zijn binnen 🎉'}</small>
         <span class="bar"><i style="width:${s.pct}%"></i></span></button>
@@ -2454,6 +2506,7 @@ document.addEventListener('click', e => {
     case 'slotunskip': setSkip(el.closest('form').dataset.care, false); $('#dlg').close(); commit(); toast('Het kolfmoment staat weer open'); break;
     case 'planics': downloadICS(); break;
     case 'kolfday': ui.kolfDay = v; renderNu(); break;
+    case 'kolfgoto': { const h = document.getElementById('kd-' + v); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
     case 'kolfedit': openKolf(id); break;
     case 'kolfcopy': copyKolf(); break;
     case 'kolfdel': { const kid = el.closest('form').dataset.id; if (state.notes[kid] && confirm('Deze sessie verwijderen?')) { state.notes[kid] = { ...state.notes[kid], del: true, upd: now() }; $('#dlg').close(); commit(); } break; }
