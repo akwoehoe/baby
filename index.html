@@ -1275,7 +1275,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.15.0', BUILD = '19 december 2026';
+const VERSION = '0.15.1', BUILD = '19 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1852,19 +1852,34 @@ function kolfStats() {
 const PLAN_DEF = { times: [0, 180, 360, 540, 720, 900, 1080, 1260], feed: 30, off: 60, len: 60, skip: [180], goal: 7, note: '', dayStart: 0 };
 const kolfPlan = () => { const p = state.checks.kolfplan; return p && Array.isArray(p.times) && p.times.length ? { ...PLAN_DEF, ...p } : { ...PLAN_DEF, draft: true }; };
 const mm = m => { m = ((m % 1440) + 1440) % 1440; return p2(Math.floor(m / 60)) + ':' + p2(m % 60); };
-/* De verzorgmomenten van één dag (0 = vandaag). Een kolfsessie telt voor het moment waarvan de voeding eraan voorafging:
-   de periode loopt van deze voeding tot de volgende voeding. */
-function planSlots(dayOffset) {
+/* De verzorgmomenten van één dag (0 = vandaag), met per moment het kolfvenster. */
+function slotGeom(dayOffset) {
   const p = kolfPlan(), ds = p.dayStart || 0, base = new Date(now() - ds * 6e4); base.setHours(0, 0, 0, 0); base.setDate(base.getDate() + dayOffset);
   // Momenten vóór het begin van de dag horen bij het einde van de kolfdag (dus na middernacht).
-  const b = base.getTime(), ts = p.times.map(t => ({ t, m: t >= ds ? t : t + 1440 })).sort((a, c) => a.m - c.m), logs = kolfLogs();
+  const b = base.getTime(), ts = p.times.map(t => ({ t, m: t >= ds ? t : t + 1440 })).sort((a, c) => a.m - c.m);
   return ts.map(({ t, m }, i) => {
     const care = b + m * 6e4, nextT = i + 1 < ts.length ? ts[i + 1].m : ts[0].m + 1440;
     const feed = care + p.feed * 6e4, pEnd = b + (nextT + p.feed) * 6e4, ws = care + p.off * 6e4, we = ws + p.len * 6e4;
-    const hit = logs.filter(x => x.at >= feed && x.at < pEnd).sort((a, c) => a.at - c.at)[0] || null;
     const sk = state.checks['kskip:' + care];
-    return { t, care, feed, ws, we, pEnd, on: !p.skip.includes(t), hit, skipped: sk && sk.skip ? sk : null };
+    return { t, care, feed, ws, we, pEnd, on: !p.skip.includes(t), skipped: sk && sk.skip ? sk : null };
   });
+}
+/* Een sessie telt voor het kolfmoment waarvan het venster het dichtst bij ligt (erin, of er het kortst voor of na).
+   Zo valt een sessie van 00:27 bij het venster van 00:30 en niet bij het moment van de avond ervoor.
+   Komen er twee sessies bij hetzelfde moment uit, dan is de eerste "gedaan" en telt de rest als extra. */
+function planSlots(dayOffset) {
+  const mine = slotGeom(dayOffset), cand = [...slotGeom(dayOffset - 1), ...mine, ...slotGeom(dayOffset + 1)].filter(x => x.on);
+  const byCare = {};
+  if (cand.length) {
+    const lo = cand[0].ws - 864e5, hi = cand[cand.length - 1].we + 864e5;
+    for (const x of kolfLogs()) {
+      if (x.at < lo || x.at > hi) continue;
+      let best = null, bd = Infinity;
+      for (const c of cand) { const dist = x.at < c.ws ? c.ws - x.at : x.at > c.we ? x.at - c.we : 0; if (dist < bd) { bd = dist; best = c; } }
+      (byCare[best.care] = byCare[best.care] || []).push(x);
+    }
+  }
+  return mine.map(g => { const l = (byCare[g.care] || []).sort((a, c) => a.at - c.at); return { ...g, hit: g.on ? l[0] || null : null, extra: g.on ? Math.max(0, l.length - 1) : 0 }; });
 }
 const slotState = s => { const n = now(); return !s.on ? 'off' : s.hit ? 'done' : s.skipped ? 'skipped' : n < s.ws ? 'later' : n <= s.we ? 'now' : n < s.pEnd ? 'late' : 'missed'; };
 const nextPump = () => [...planSlots(-1), ...planSlots(0), ...planSlots(1)].find(s => s.on && !s.hit && !s.skipped && s.pEnd > now()) || null;
@@ -1887,7 +1902,7 @@ function planHTML() {
       let placed = false, out = '';
       for (const x of slots) {
         const st = slotState(x), isNext = !!(nx && nx.care === x.care);
-        const txt = st === 'done' ? `Gekolfd om ${hhmm(x.hit.at)} · ${kTot(x.hit)} ml`
+        const txt = st === 'done' ? `Gekolfd om ${hhmm(x.hit.at)} · ${kTot(x.hit)} ml${x.extra ? ` · +${x.extra} extra` : ''}`
           : st === 'skipped' ? `Overgeslagen${x.skipped.reason ? ': ' + esc(x.skipped.reason) : ''}`
           : st === 'now' ? `Nu kolven · nog tot ${hhmm(x.we)}` : st === 'late' ? `Nog doen · het venster was tot ${hhmm(x.we)}`
           : st === 'missed' ? 'Niet genoteerd' : isNext ? `Over ${durTxt(x.ws - n)}` : 'Straks';
