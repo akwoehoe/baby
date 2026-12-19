@@ -441,6 +441,45 @@ button.weeks{border:0;text-align:left;line-height:1.3;border-radius:14px;padding
 .rit.skipped .r2{color:var(--muted)}
 .badge.skipb{background:var(--lav-soft);border:1px solid var(--lav)}
 
+/* ============ v0.12: dagritme als tijdlijn ============ */
+.plancard .rit{display:block;padding:0;border:0;margin:0 0 10px;background:none;border-radius:0}
+.plancard .rit.now{margin:0 0 10px;padding:0;background:none}
+.tl{margin-top:10px}
+.tl-h{font-size:12.5px;font-weight:700;color:var(--muted);margin:0 0 4px 2px}
+.tl-h b{color:var(--text);font-weight:900;font-size:13.5px;margin-right:2px}
+.tl-c{display:flex;align-items:center;gap:11px;padding:10px 12px;border:1.5px solid var(--line);border-left-width:5px;border-radius:14px;background:var(--card)}
+.tl-c .dot{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:900;border:2.5px solid var(--line2);color:var(--muted);background:var(--card)}
+.tl-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.tl-b b{font-size:15.5px;font-weight:900;line-height:1.2}
+.tl-b small{font-size:13px;font-weight:700;color:var(--muted)}
+.rit.done .tl-c{border-left-color:var(--mint-d);background:var(--ok)}
+.rit.done .dot{background:var(--mint-d);border-color:var(--mint-d);color:#fff}
+.rit.skipped .tl-c{border-left-color:var(--lav);background:var(--lav-soft)}
+.rit.skipped .dot{border-color:var(--lav);color:var(--lav);font-size:12px}
+.rit.missed .tl-c{opacity:.6;border-style:dashed;border-left-style:solid}
+.rit.late .tl-c{border-left-color:#E9C46A;background:var(--stale)}
+.rit.late .dot{border-color:#E9C46A;color:var(--warn)}
+.rit.now .tl-c,.rit.next .tl-c{border-color:var(--orange);border-left-color:var(--orange);box-shadow:0 0 0 3px color-mix(in srgb,var(--orange) 22%,transparent)}
+.rit.now .tl-c{background:var(--orange-soft)}
+.rit.now .dot{border-color:var(--orange);color:var(--orange-d);font-size:12px}
+.rit.next .dot{border-color:var(--orange)}
+.rit.done .tl-b b,.rit.skipped .tl-b b,.rit.missed .tl-b b{font-weight:800}
+.rit.off .tl-h{margin-bottom:0}
+.nextchip{font-style:normal;display:inline-block;background:var(--orange);color:#3B2205;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:900;margin-left:8px;vertical-align:middle;letter-spacing:.2px}
+.tl-now{display:flex;align-items:center;gap:8px;margin:2px 0 10px;color:var(--blue);font-size:12px;font-weight:900}
+.tl-now::before,.tl-now::after{content:"";flex:1;height:2px;border-radius:2px;background:var(--blue)}
+.tl-now span{background:var(--blue);color:#fff;border-radius:999px;padding:1px 10px}
+.pips{display:flex;gap:5px;margin:2px 0 0}
+.pips i{flex:1;height:8px;border-radius:6px;background:var(--line)}
+.pips i.done{background:var(--mint-d)}
+.pips i.skipped{background:var(--lav)}
+.pips i.late{background:#E9C46A}
+.pips i.now,.pips i.next{background:var(--orange)}
+.pips i.missed{background:var(--line2)}
+.tile.nexttile{border-color:var(--orange);box-shadow:0 0 0 3px color-mix(in srgb,var(--orange) 22%,transparent),var(--shadow)}
+.tile.nexttile .nextchip{margin:0 0 3px}
+.tile.nexttile b{font-size:18px}
+
 </style>
 </head>
 <body>
@@ -1169,7 +1208,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.11.0', BUILD = '18 december 2026';
+const VERSION = '0.12.0', BUILD = '19 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1764,10 +1803,30 @@ function planHTML() {
   return `<div class="card plancard"><h3>🗓️ Dagritme van vandaag</h3>
     ${p.draft ? '<p class="hint">Dit is een voorstel: kolven een uur na elk verzorgmoment (dus na de voeding), niet om 03:00. Pas het aan met “Ritme instellen”.</p>' : ''}
     ${p.note ? `<p class="plannote">🤝 ${esc(p.note)}</p>` : ''}
-    ${slots.map(s => `<div class="rit ${slotState(s)}" ${s.on ? `data-act="slot" data-v="${s.care}" role="button" tabindex="0"` : ''}><b class="rt">${mm(s.t)}</b><div class="rb">
-        <div class="r1">🧷 verzorgen · 🍼 voeding ${hhmm(s.feed)}</div>
-        <div class="r2">${s.on ? `💧 kolven ${hhmm(s.ws)}–${hhmm(s.we)}` : '<span class="off">geen kolfmoment</span>'} ${chip(s)}</div></div>${s.on ? '<span class="rgo">›</span>' : ''}</div>`).join('')}
-    <p class="hint">Tik op een moment om een sessie te noteren of het over te slaan.</p>
+    <div class="pips" aria-hidden="true">${slots.filter(x => x.on).map(x => `<i class="${slotState(x)}${nx && nx.care === x.care ? ' next' : ''}"></i>`).join('')}</div>
+    <div class="tl">${(() => {
+      const n = now(), nowLine = `<div class="tl-now"><span>nu · ${hhmm(n)}</span></div>`;
+      const ICON = { done: '✓', skipped: '⏭', now: '●', late: '!', missed: '–', later: '' };
+      let placed = false, out = '';
+      for (const x of slots) {
+        const st = slotState(x), isNext = !!(nx && nx.care === x.care);
+        const txt = st === 'done' ? `Gekolfd om ${hhmm(x.hit.at)} · ${kTot(x.hit)} ml`
+          : st === 'skipped' ? `Overgeslagen${x.skipped.reason ? ': ' + esc(x.skipped.reason) : ''}`
+          : st === 'now' ? `Nu kolven · nog tot ${hhmm(x.we)}` : st === 'late' ? `Nog doen · het venster was tot ${hhmm(x.we)}`
+          : st === 'missed' ? 'Niet genoteerd' : isNext ? `Over ${durTxt(x.ws - n)}` : 'Straks';
+        if (!placed && n < x.care) { out += nowLine; placed = true; }
+        out += `<div class="rit ${st}${isNext ? ' next' : ''}" ${x.on ? `data-act="slot" data-v="${x.care}" role="button" tabindex="0"` : ''}>
+          <div class="tl-h"><b>${mm(x.t)}</b> verzorgen · voeding ${hhmm(x.feed)}${x.on ? '' : ' · <span class="off">geen kolfmoment</span>'}</div>`;
+        if (x.on) {
+          if (!placed && n <= x.we && (st === 'later' || st === 'now')) { out += nowLine; placed = true; }
+          out += `<div class="tl-c"><span class="dot">${ICON[st] || ''}</span>
+            <span class="tl-b"><b>Kolven ${hhmm(x.ws)}–${hhmm(x.we)}${isNext ? '<em class="nextchip">Volgende</em>' : ''}</b><small>${txt}</small></span><span class="rgo">›</span></div>`;
+        }
+        out += '</div>';
+      }
+      return out + (placed ? '' : nowLine);
+    })()}</div>
+    <p class="hint">Tik op een kolfmoment om een sessie te noteren of het over te slaan.</p>
     <div class="row planbtns"><button class="btn" data-act="planedit">⚙️ Ritme instellen</button><button class="btn" data-act="planics">⏰ Wekkers in mijn agenda</button></div>
     <p class="hint">Wekkers op je telefoon gaan ook af als de app dicht is. Zelf zetten kan ook: ${active.map(t => mm(t + p.off)).join(' · ')}.</p></div>`;
 }
@@ -1899,8 +1958,11 @@ function kolfHTML() {
     <h2 class="sithead"><span>🍼</span> Kolflijst</h2>
     <p class="subhead">Noteer na elke keer kolven hoeveel het was. Jullie zien allebei dezelfde lijst.</p>
     <div class="tiles">
-      <div class="tile static"><b>${n} van ${kolfPlan().goal} vandaag</b><small>${ml} ml in totaal${(() => { const k = planSlots(0).filter(x => x.on && !x.hit && x.skipped).length; return k ? ' · ' + k + ' overgeslagen' : ''; })()}${last ? ' · laatste ' + hhmm(last.at) + ' (' + ago(last.at) + ')' : ''}</small></div>
-      <div class="tile static">${(() => { const nx = nextPump(); return nx ? `<b>${slotState(nx) === 'later' ? hhmm(nx.ws) : 'Nu'}</b><small>volgende keer kolven · ${nextTxt(nx)}</small>` : '<b>–</b><small>geen kolfmoment gepland</small>'; })()}</div>
+      <div class="tile static"><b>${n} van ${kolfPlan().goal} vandaag</b><small>${ml} ml in totaal${(() => { const k = planSlots(0).filter(x => x.on && !x.hit && x.skipped).length; return k ? ' · ' + k + ' overgeslagen' : ''; })()}</small>
+        <small>${last ? 'laatste om ' + hhmm(last.at) + ' (' + ago(last.at) + ')' : 'nog niets genoteerd'}</small></div>
+      ${(() => { const nx = nextPump(); return nx
+        ? `<button class="tile nexttile" data-act="slot" data-v="${nx.care}"><em class="nextchip">Volgende</em><b>${slotState(nx) === 'later' ? hhmm(nx.ws) + '–' + hhmm(nx.we) : 'Nu'}</b><small>kolven · ${slotState(nx) === 'later' ? 'over ' + durTxt(nx.ws - now()) : nextTxt(nx)}</small></button>`
+        : '<div class="tile static"><b>–</b><small>geen kolfmoment gepland</small></div>'; })()}
     </div>
     <button class="btn pow bigadd" data-act="kolfadd">＋ Kolfsessie noteren</button>
     ${planHTML()}
