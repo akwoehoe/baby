@@ -510,6 +510,27 @@ button.weeks{border:0;text-align:left;line-height:1.3;border-radius:14px;padding
 .lday.open span{background:var(--card);box-shadow:0 0 0 2.5px var(--blue)}
 .lday.open.on span{background:var(--card);box-shadow:0 0 0 3px var(--text)}
 
+/* ============ v0.14: medicatie ============ */
+.medcard{display:flex;flex-direction:column;gap:10px}
+.medcard.due{border-color:var(--orange);box-shadow:0 0 0 3px color-mix(in srgb,var(--orange) 22%,transparent),var(--shadow)}
+.mc-h{display:flex;align-items:flex-start;gap:10px}
+.mc-h b{display:block;font-size:19px;font-weight:900;line-height:1.15}
+.mc-h small{display:block;font-size:13.5px;font-weight:700;color:var(--muted);margin-top:2px}
+.mc-h small:first-of-type{color:var(--text);font-size:14.5px;font-weight:800}
+.mc-s{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mc-s > div{background:var(--card2);border-radius:14px;padding:9px 11px;display:flex;flex-direction:column;gap:1px}
+.mc-s > div.now{background:var(--orange-soft);outline:1.5px solid var(--orange)}
+.mc-s small{font-size:12px;font-weight:700;color:var(--muted)}
+.mc-s b{font-size:20px;font-weight:900;line-height:1.15}
+.mc-c{margin:0;font-size:13px;font-weight:700;color:var(--muted)}
+.mc-c.warn{color:var(--warn);font-weight:900}
+.medcard .bigadd{margin:0}
+.medbtns .btn{flex:1;padding:9px 6px;font-size:13.5px}
+.medbtns .btn.on{background:var(--blue-soft);border-color:var(--blue)}
+.medsw{margin-top:14px}
+.item.mlog .ktime{background:var(--lav-soft)}
+.tile.duetile{border-color:var(--orange);background:var(--orange-soft)}
+
 </style>
 </head>
 <body>
@@ -1238,7 +1259,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.13.0', BUILD = '19 december 2026';
+const VERSION = '0.14.0', BUILD = '19 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1924,6 +1945,171 @@ function planICS() {
   });
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Baby Power-Up//Kolfwekkers//NL', 'CALSCALE:GREGORIAN', ...ev, 'END:VCALENDAR'].join('\r\n') + '\r\n';
 }
+/* ───────── Medicatie ─────────
+   Zelf instellen: wat, de dosering (eigen tekst) en om de hoeveel uur. Innames noteer je met één tik.
+   Alles staat in de gedeelde lijst (notities met sit '_med' en '_medlog'), dus de worker hoeft niet te veranderen.
+   De app rekent alleen met wat je zelf hebt ingevuld en geeft geen advies over doseringen. */
+/* Tijdstempel voor een wijziging: altijd later dan de vorige versie, ook als de klok van dit toestel iets achterloopt. */
+const newer = rec => Math.max(now(), ((rec && rec.upd) || 0) + 1);
+const MED = '_med', MEDLOG = '_medlog';
+const meds = () => live('notes').filter(n => n.sit === MED).sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+const medLogs = id => live('notes').filter(n => n.sit === MEDLOG && n.at && (!id || n.med === id)).sort((a, b) => b.at - a.at);
+const whenTxt = t => (dayKey(t) === dayShift(0) ? '' : dayLabel(dayKey(t)).toLowerCase() + ' ') + hhmm(t);
+const hoursTxt = min => { const h = min / 60; return (Number.isInteger(h) ? h : String(Math.round(h * 100) / 100).replace('.', ',')) + ' uur'; };
+function medInfo(m) {
+  const logs = medLogs(m.id), last = logs[0] || null, n = now();
+  const next = last && m.every ? last.at + m.every * 6e4 : null;
+  return { last, next, due: next != null && n >= next, c24: logs.filter(x => x.at > n - 864e5 && x.at <= n).length };
+}
+const medNextTxt = i => (i.next == null ? '' : i.due ? `nu aan de beurt (sinds ${whenTxt(i.next)})` : `volgende om ${whenTxt(i.next)} · over ${durTxt(i.next - now())}`);
+function medHTML() {
+  const ms = meds(), logs = medLogs(), byDay = {};
+  logs.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
+  const card = m => { const i = medInfo(m), over = m.max24 && i.c24 >= m.max24;
+    return `<div class="card medcard${i.due ? ' due' : ''}" data-id="${esc(m.id)}">
+      <div class="mc-h"><div class="grow"><b>${esc(m.name)}</b>${m.dose ? `<small>${esc(m.dose)}</small>` : ''}<small>om de ${hoursTxt(m.every)}${m.text ? ' · ' + esc(m.text) : ''}</small></div>
+        <button class="btn mini2" data-act="mededit" aria-label="${esc(m.name)} instellen">⚙️</button></div>
+      <div class="mc-s">
+        <div><small>Laatst ingenomen</small><b>${i.last ? whenTxt(i.last.at) : '–'}</b><small>${i.last ? ago(i.last.at) : 'nog niet genoteerd'}</small></div>
+        <div class="${i.due ? 'now' : ''}"><small>Volgende</small><b>${i.next == null ? '–' : i.due ? 'Nu' : whenTxt(i.next)}</b><small>${i.next == null ? 'start bij de eerste inname' : i.due ? 'sinds ' + whenTxt(i.next) : 'over ' + durTxt(i.next - now())}</small></div>
+      </div>
+      <p class="mc-c${over ? ' warn' : ''}">${i.c24}× genoteerd in de laatste 24 uur${m.max24 ? ` · jouw maximum is ${m.max24}` : ''}</p>
+      <button class="btn pow bigadd" data-act="medtake">✓ Ingenomen, nu</button>
+      <div class="row medbtns"><button class="btn" data-act="medtakeat">Ander tijdstip</button>
+        <button class="btn${m.remind === false ? '' : ' on'}" data-act="medbell" aria-pressed="${m.remind === false ? 'false' : 'true'}">${m.remind === false ? '🔕 Herinnering uit' : '🔔 Herinnering aan'}</button>
+        ${i.next != null && !i.due ? '<button class="btn" data-act="medics">⏰ Wekker</button>' : ''}</div>
+    </div>`; };
+  const row = x => `<div class="item klog mlog" data-id="${esc(x.id)}"><button class="ktime" data-act="medlogedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
+    <div class="body" data-act="medlogedit"><div class="name">${esc(x.name || 'Medicijn')}${x.dose ? `<span class="ksplit">${esc(x.dose)}</span>` : ''}</div>
+      <div class="meta">${x.by ? who(x.by, x.byn, x.at) : ''}</div>${x.text ? `<div class="note">${esc(x.text)}</div>` : ''}</div></div>`;
+  return `<button class="btn back" data-act="faseback">← Start</button>
+    <h2 class="sithead"><span>💊</span> Medicatie</h2>
+    <p class="subhead">Noteer wat is ingenomen en krijg een seintje als het weer tijd is. Het schema vul je zelf in, zoals afgesproken met de arts of apotheek. Jullie zien allebei dezelfde lijst.</p>
+    ${ms.map(card).join('') || '<div class="empty">Nog geen medicijn ingesteld.</div>'}
+    <button class="btn addrow" data-act="medadd">＋ Medicijn toevoegen</button>
+    <label class="switch medsw"><input type="checkbox" id="medSein" ${localStorage.getItem('bp:medsein') === '1' ? 'checked' : ''}> Seintje op dit toestel als het weer tijd is</label>
+    <p class="hint">Het seintje geldt per telefoon. Per medicijn zet je de herinnering aan of uit met het belletje; dat geldt voor jullie allebei.</p>
+    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh">${dayLabel(k)} · ${byDay[k].length}× ingenomen</h3>` + byDay[k].map(row).join('')).join('')}
+    ${logs.length ? '<button class="btn addrow" data-act="medcopy">📋 Kopieer overzicht</button>' : ''}`;
+}
+function openMed(id) {
+  const m = id ? state.notes[id] : null;
+  $('#dlg').innerHTML = `<form id="medForm" data-id="${esc(id || '')}">
+    <h3>💊 ${m ? 'Medicijn aanpassen' : 'Medicijn toevoegen'}</h3>
+    <label class="f">Naam<input name="name" type="text" required maxlength="60" value="${esc(m ? m.name : '')}" placeholder="Bijvoorbeeld: Paracetamol" autocomplete="off"></label>
+    <label class="f">Dosering per keer (eigen tekst, zoals op het etiket of afgesproken)<input name="dose" type="text" maxlength="80" value="${esc(m ? m.dose || '' : '')}" autocomplete="off"></label>
+    <div class="grid2">
+      <label class="f">Om de hoeveel uur<input name="every" type="number" inputmode="decimal" required min="0.5" max="72" step="0.5" value="${m ? m.every / 60 : ''}"></label>
+      <label class="f">Maximum per 24 uur (mag leeg)<input name="max24" type="number" inputmode="numeric" min="1" max="24" step="1" value="${m && m.max24 ? m.max24 : ''}"></label>
+    </div>
+    <label class="f">Notitie (mag leeg)<input name="text" type="text" maxlength="100" value="${esc(m ? m.text || '' : '')}" placeholder="Bijvoorbeeld: met wat eten" autocomplete="off"></label>
+    <label class="switch"><input type="checkbox" name="remind" ${m && m.remind === false ? '' : 'checked'}> Herinneren als het weer tijd is</label>
+    <label class="switch"><input type="checkbox" name="sein" ${localStorage.getItem('bp:medsein') === '0' ? '' : 'checked'}> Seintje op dit toestel</label>
+    <p class="hint">De volgende keer telt vanaf de laatste genoteerde inname. De app neemt je schema over en controleert het niet.</p>
+    <div class="actions">
+      ${m ? '<button type="button" class="btn danger left" data-act="meddel">Verwijderen</button>' : ''}
+      <button type="button" class="btn" data-act="closedlg">Annuleren</button>
+      <button class="btn pow" type="submit">Opslaan</button>
+    </div></form>`;
+  showDlg();
+}
+function setMedSein(on) {
+  localStorage.setItem('bp:medsein', on ? '1' : '0');
+  if (on && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} }
+}
+function saveMed(f, d) {
+  const name = (d.get('name') || '').trim(), every = Math.round(parseFloat(String(d.get('every')).replace(',', '.')) * 60);
+  if (!name || !(every >= 30)) { toast('Vul een naam in en om de hoeveel uur'); return false; }
+  const id = f.dataset.id || uid(), old = state.notes[id] || { addedAt: now(), ...stamp() };
+  const mx = Math.round(+d.get('max24'));
+  state.notes[id] = { ...old, id, sit: MED, kind: 'med', name, dose: (d.get('dose') || '').trim(), every, max24: mx >= 1 ? mx : 0, text: (d.get('text') || '').trim(), remind: !!d.get('remind'), upd: newer(state.notes[id]) };
+  setMedSein(!!d.get('sein'));
+  return true;
+}
+/* Inname noteren. Bij iets wat afwijkt van je eigen schema vraagt de app eerst of het klopt. */
+function takeMed(mid, at) {
+  const m = state.notes[mid]; if (!m) return;
+  const t = at || now(), logs = medLogs(mid), prev = logs.filter(x => x.at <= t)[0];
+  const c24 = logs.filter(x => x.at > t - 864e5 && x.at <= t).length;
+  if (prev && m.every && t - prev.at < m.every * 6e4 &&
+    !confirm(`De vorige inname van ${m.name} was ${durTxt(t - prev.at)} eerder (${whenTxt(prev.at)}). Je schema is om de ${hoursTxt(m.every)}. Toch noteren?`)) return;
+  if (m.max24 && c24 >= m.max24 &&
+    !confirm(`Er ${c24 === 1 ? 'staat' : 'staan'} al ${c24} ${c24 === 1 ? 'inname' : 'innames'} van ${m.name} in de 24 uur daarvoor. Jouw maximum is ${m.max24}. Toch noteren?`)) return;
+  const id = uid();
+  state.notes[id] = { id, sit: MEDLOG, kind: 'log', med: mid, name: m.name, dose: m.dose || '', at: t, upd: now(), ...stamp() };
+  commit();
+  toast(`✓ ${m.name} genoteerd om ${hhmm(t)}`, () => { state.notes[id] = { ...state.notes[id], del: true, upd: newer(state.notes[id]) }; commit(); });
+}
+function openMedLog(id, mid) {
+  const x = id ? state.notes[id] : null, t = x ? x.at : now(), loc = new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  const ms = meds(), cur = x ? x.med : mid;
+  $('#dlg').innerHTML = `<form id="medLogForm" data-id="${esc(id || '')}">
+    <h3>💊 ${x ? 'Inname aanpassen' : 'Inname noteren'}</h3>
+    <label class="f">Wat<select name="med">${ms.map(m => `<option value="${esc(m.id)}" ${m.id === cur ? 'selected' : ''}>${esc(m.name)}${m.dose ? ' · ' + esc(m.dose) : ''}</option>`).join('')}
+      ${x && !ms.some(m => m.id === x.med) ? `<option value="${esc(x.med)}" selected>${esc(x.name || 'Medicijn')}</option>` : ''}</select></label>
+    <label class="f">Wanneer<input name="at" type="datetime-local" required value="${loc}"></label>
+    <label class="f">Notitie (mag leeg)<input name="text" type="text" maxlength="120" value="${esc(x ? x.text || '' : '')}" autocomplete="off"></label>
+    <div class="actions">
+      ${x ? '<button type="button" class="btn danger left" data-act="medlogdel">Verwijderen</button>' : ''}
+      <button type="button" class="btn" data-act="closedlg">Annuleren</button>
+      <button class="btn pow" type="submit">Opslaan</button>
+    </div></form>`;
+  showDlg();
+}
+function saveMedLog(f, d) {
+  const at = new Date(d.get('at')).getTime(), mid = d.get('med'), m = state.notes[mid];
+  if (!at || !mid) return false;
+  if (f.dataset.id) { const o = state.notes[f.dataset.id]; state.notes[o.id] = { ...o, med: mid, name: m ? m.name : o.name, dose: m ? m.dose || '' : o.dose, at, text: (d.get('text') || '').trim(), upd: newer(o) }; commit(); return true; }
+  $('#dlg').close(); takeMed(mid, at);
+  const txt = (d.get('text') || '').trim(), nw = medLogs(mid).find(x => x.at === at);
+  if (txt && nw) { state.notes[nw.id] = { ...nw, text: txt, upd: newer(nw) }; commit(); }
+  return 'taken';
+}
+function medICS(mid) {
+  const m = state.notes[mid], i = m && medInfo(m); if (!i || i.next == null) return '';
+  const d = new Date(i.next), z = p2, stampUtc = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const dt = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}T${z(d.getHours())}${z(d.getMinutes())}00`;
+  const clean = v => String(v || '').replace(/[\\;,]/g, ' ').replace(/\s+/g, ' ').trim();
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Baby Power-Up//Medicatie//NL', 'BEGIN:VEVENT', `UID:med-${mid}-${i.next}@baby-power-up`, `DTSTAMP:${stampUtc}`,
+    `DTSTART:${dt}`, 'DURATION:PT15M', `SUMMARY:${clean(m.name)}${m.dose ? ' ' + clean(m.dose) : ''}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(m.name)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n';
+}
+function downloadMedICS(mid) {
+  const ics = medICS(mid); if (!ics) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' })); a.download = 'medicijn-wekker.ics';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Open medicijn-wekker.ics en voeg de afspraak toe aan je agenda.');
+}
+async function copyMeds() {
+  const logs = medLogs().filter(x => x.at > now() - 14 * 864e5), byDay = {};
+  logs.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
+  const txt = 'Medicatie\n' + Object.keys(byDay).sort().reverse().map(k => `\n${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}\n` +
+    byDay[k].slice().reverse().map(x => `  ${hhmm(x.at)}  ${x.name || 'Medicijn'}${x.dose ? ' ' + x.dose : ''}${x.text ? ' – ' + x.text : ''}`).join('\n')).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('Overzicht gekopieerd.'); } catch { prompt('Kopieer het overzicht:', txt); }
+}
+/* Seintje als een medicijn volgens het eigen schema weer aan de beurt is (alleen terwijl de app open staat). */
+function medTick() {
+  if (localStorage.getItem('bp:medsein') !== '1') return;
+  let fired = {}; try { fired = JSON.parse(localStorage.getItem('bp:medfired') || '{}'); } catch {}
+  const n = now();
+  for (const m of meds()) {
+    if (m.remind === false) continue;
+    const i = medInfo(m), key = m.id + ':' + i.next;
+    if (i.next == null || n < i.next || n >= i.next + 30 * 6e4 || fired[key]) continue;
+    for (const k of Object.keys(fired)) if (fired[k] < n - 3 * 864e5) delete fired[k];
+    fired[key] = n; localStorage.setItem('bp:medfired', JSON.stringify(fired));
+    const msg = `${m.name}${m.dose ? ' · ' + m.dose : ''}`;
+    toast('💊 Tijd voor ' + msg);
+    try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch {}
+    try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain();
+      o.frequency.value = 660; g.gain.value = 0.08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.5); } catch {}
+    try { if ('Notification' in window && Notification.permission === 'granted') {
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('💊 Tijd voor je medicijn', { body: msg, tag: 'med-' + m.id })).catch(() => {});
+      else new Notification('💊 Tijd voor je medicijn', { body: msg, tag: 'med-' + m.id });
+    } } catch {}
+    return;
+  }
+}
+
 function downloadICS() {
   const blob = new Blob([planICS()], { type: 'text/calendar;charset=utf-8' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'kolfwekkers.ics'; document.body.append(a); a.click(); a.remove();
@@ -2071,6 +2257,7 @@ async function copyKolf() {
 function renderNu() {
   const el = $('#nuBody');
   if (ui.fase === 'kolf') { el.innerHTML = kolfHTML(); return; }
+  if (ui.fase === 'med') { el.innerHTML = medHTML(); return; }
   const sit = ui.fase && state.sits[ui.fase] && !state.sits[ui.fase].del && state.sits[ui.fase].fase ? state.sits[ui.fase] : null;
   if (sit) { el.innerHTML = detailHTML(sit); return; }
   ui.fase = null;
@@ -2092,6 +2279,9 @@ function renderNu() {
     <div class="tiles">
       ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst</b>
         <small>${k.last ? `vandaag ${k.n >= kolfPlan().goal ? k.n + '× (minimum gehaald ✓)' : k.n + ' van ' + kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${(() => { const nx = nextPump(); return nx ? '<br>volgende: ' + nextTxt(nx) : ''; })()}</small></span><span class="plus">＋</span></button>`; })() : ''}
+      ${ai ? (() => { const ms = meds().map(m => ({ m, i: medInfo(m) })), due = ms.filter(x => x.i.due && x.m.remind !== false), nx = ms.filter(x => x.i.next != null && !x.i.due).sort((a, b) => a.i.next - b.i.next)[0];
+        const line = !ms.length ? 'houd bij wat je inneemt, met een seintje' : due.length ? due.map(x => esc(x.m.name)).join(', ') + ': nu aan de beurt' : nx ? `${esc(nx.m.name)}: ${medNextTxt(nx.i)}` : `${ms.length} ${ms.length === 1 ? 'medicijn' : 'medicijnen'} ingesteld`;
+        return `<button class="tile wide${due.length ? ' duetile' : ''}" data-act="med"><span class="em">💊</span><span class="tw"><b>Medicatie</b><small>${line}</small></span><span class="plus">›</span></button>`; })() : ''}
       <button class="tile" data-act="gobuy"><span class="em">🛒</span><b>${s.todo.length} nog nodig</b>
         <small>${need.length ? `waarvan ${need.length} must-have${need.length === 1 ? '' : 's'}` : 'alle must-haves zijn binnen 🎉'}</small>
         <span class="bar"><i style="width:${s.pct}%"></i></span></button>
@@ -2485,7 +2675,7 @@ document.addEventListener('click', e => {
     case 'edit': openItem(id); break;
     case 'add':
       if (ui.tab === 'tips') openTip();
-      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase) openNote(null, ui.fase); }
+      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase) openNote(null, ui.fase); }
       else if (ui.tab === 'sits') ui.sit ? openNote(null, ui.sit) : openSit();
       else openItem();
       break;
@@ -2496,6 +2686,17 @@ document.addEventListener('click', e => {
     case 'home': go({ tab: 'nu', fase: null }); break;
     case 'born': openBorn(); break;
     case 'kolf': go({ tab: 'nu', fase: 'kolf' }); break;
+    case 'med': go({ tab: 'nu', fase: 'med' }); break;
+    case 'medadd': openMed(); break;
+    case 'mededit': openMed(id); break;
+    case 'medtake': takeMed(id); break;
+    case 'medtakeat': openMedLog(null, id); break;
+    case 'medlogedit': openMedLog(id); break;
+    case 'medics': downloadMedICS(id); break;
+    case 'medcopy': copyMeds(); break;
+    case 'medbell': { const m = state.notes[id]; if (m) { const on = m.remind === false; state.notes[id] = { ...m, remind: on, upd: newer(m) }; commit(); toast(on ? '🔔 Herinnering aan voor ' + m.name : '🔕 Herinnering uit voor ' + m.name); } break; }
+    case 'meddel': { const mid = el.closest('form').dataset.id; if (state.notes[mid] && confirm('Dit medicijn verwijderen? De genoteerde innames blijven in de lijst staan.')) { state.notes[mid] = { ...state.notes[mid], del: true, upd: newer(state.notes[mid]) }; $('#dlg').close(); commit(); } break; }
+    case 'medlogdel': { const lid = el.closest('form').dataset.id; if (state.notes[lid] && confirm('Deze inname verwijderen?')) { state.notes[lid] = { ...state.notes[lid], del: true, upd: newer(state.notes[lid]) }; $('#dlg').close(); commit(); } break; }
     case 'kolfadd': openKolf(); break;
     case 'planedit': openPlan(); break;
     case 'slot': openSlot(v); break;
@@ -2509,7 +2710,7 @@ document.addEventListener('click', e => {
     case 'kolfgoto': { const h = document.getElementById('kd-' + v); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
     case 'kolfedit': openKolf(id); break;
     case 'kolfcopy': copyKolf(); break;
-    case 'kolfdel': { const kid = el.closest('form').dataset.id; if (state.notes[kid] && confirm('Deze sessie verwijderen?')) { state.notes[kid] = { ...state.notes[kid], del: true, upd: now() }; $('#dlg').close(); commit(); } break; }
+    case 'kolfdel': { const kid = el.closest('form').dataset.id; if (state.notes[kid] && confirm('Deze sessie verwijderen?')) { state.notes[kid] = { ...state.notes[kid], del: true, upd: newer(state.notes[kid]) }; $('#dlg').close(); commit(); } break; }
     case 'unborn': if (confirm('De geboorte weer wissen? De stappen van vóór de geboorte komen dan terug.')) { state.checks.born = { id: 'born', date: '', upd: now() }; $('#dlg').close(); commit(); } break;
     case 'sit': case 'gosit': go({ tab: 'sits', sit: v }); break;
     case 'sitback': goUp({ sit: null }); break;
@@ -2527,7 +2728,7 @@ document.addEventListener('click', e => {
     case 'closedlg': $('#dlg').close(); break;
     case 'delitem': if (confirm('Dit item verwijderen?')) { const k = $('#itemForm').dataset.id; upsertItem({ ...state.items[k], del: true }); $('#dlg').close(); } break;
     case 'deltip': if (confirm('Deze tip verwijderen?')) { const k = $('#tipForm').dataset.id; state.tips[k] = { ...state.tips[k], del: true, upd: now() }; commit(); $('#dlg').close(); } break;
-    case 'delnote': if (confirm('Dit punt verwijderen?')) { const k = $('#noteDlg').dataset.id; state.notes[k] = { ...state.notes[k], del: true, upd: now() }; commit(); $('#dlg').close(); } break;
+    case 'delnote': if (confirm('Dit punt verwijderen?')) { const k = $('#noteDlg').dataset.id; state.notes[k] = { ...state.notes[k], del: true, upd: newer(state.notes[k]) }; commit(); $('#dlg').close(); } break;
     case 'delsit': if (confirm('Deze paklijst verwijderen?')) { const k = $('#sitForm').dataset.id; state.sits[k] = { ...state.sits[k], del: true, upd: now() }; ui.sit = null; commit(); $('#dlg').close(); } break;
     case 'closeCel': $('#celebrate').classList.remove('on'); break;
     case 'syncnow': API_URL ? (toast('Bezig met synchroniseren…'), sync(false)) : go({ tab: 'instellingen' }); break;
@@ -2538,7 +2739,9 @@ $('#dlg').addEventListener('cancel', e => { if (!me()) e.preventDefault(); }); /
 $('#dlg').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, d = new FormData(f);
-  if (f.id === 'slotForm') { setSkip(f.dataset.care, true, (d.get('reason') || '').trim() || d.get('quick') || ''); $('#dlg').close(); commit(); toast('⏭ Overgeslagen genoteerd'); }
+  if (f.id === 'medForm') { if (saveMed(f, d)) { $('#dlg').close(); commit(); toast('Medicijn opgeslagen'); } }
+  else if (f.id === 'medLogForm') { const r = saveMedLog(f, d); if (r === true) { $('#dlg').close(); toast('Inname aangepast'); } }
+  else if (f.id === 'slotForm') { setSkip(f.dataset.care, true, (d.get('reason') || '').trim() || d.get('quick') || ''); $('#dlg').close(); commit(); toast('⏭ Overgeslagen genoteerd'); }
   else if (f.id === 'planForm') { if (savePlan(d)) { $('#dlg').close(); commit(); toast('Ritme opgeslagen'); } }
   else if (f.id === 'kolfForm') { const ml = saveKolf(f, d); if (ml !== false) { $('#dlg').close(); commit(); toast(`✓ ${ml} ml genoteerd`); } }
   else if (f.id === 'bornForm') { if (saveBorn(d)) { $('#dlg').close(); commit(); toast('Opgeslagen. De app staat nu op na de geboorte.'); } }
@@ -2632,11 +2835,12 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { planICS, kolfTick, toast, renderNu }; // voor de geautomatiseerde tests
-setInterval(() => { if (document.visibilityState === 'visible') kolfTick(); }, 30000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kolfTick(); });
+window.BabyApp = { planICS, kolfTick, medTick, medICS, toast, renderNu }; // voor de geautomatiseerde tests
+setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } });
+document.addEventListener('change', e => { if (e.target.id === 'medSein') { setMedSein(e.target.checked); toast(e.target.checked ? 'Seintje aan op dit toestel' : 'Seintje uit op dit toestel'); } });
 // "x min geleden" op de kolflijst en het startscherm actueel houden
-setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || (!ui.fase && born()))) renderNu(); }, 60000);
+setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || ui.fase === 'med' || (!ui.fase && born()))) renderNu(); }, 60000);
 
 /* ───────── Start ───────── */
 // Installeerbaar op Android. Op iPhone bewust niet: daar zou de lijstcode uit de link verloren gaan.
