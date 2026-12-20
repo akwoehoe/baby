@@ -620,6 +620,22 @@ dialog .rp{background:#FFF8EF;border-radius:14px;padding:12px}
 .fnav.l{left:8px}.fnav.r{right:8px}
 .colimg{display:block;width:100%;border-radius:14px;border:1.5px solid var(--line)}
 
+/* ============ v0.19: pauze en per kant, concepten, achtergrond vast ============ */
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-self:stretch;margin:8px 0 2px}
+.sidebtn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 6px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font-family:inherit}
+.sidebtn b{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1}
+.sidebtn span{font-size:11.5px;font-weight:800;color:var(--muted)}
+.sidebtn.on{border-color:var(--orange);box-shadow:inset 0 0 0 1.5px var(--orange)}
+.sidebtn:disabled{opacity:.6;cursor:default}
+.timercard.paused > b{opacity:.55}
+.timercard .pausebtn{margin:6px 0 0}
+.timercard .bigadd + .bigadd{margin-top:6px}
+.draftbar{display:flex;align-items:center;gap:8px;margin:-4px 0 12px;padding:8px 10px;border-radius:12px;background:var(--orange-soft);border:1.5px solid var(--orange);font-size:13px;font-weight:800}
+.draftbar span{flex:1;min-width:0}
+.draftbar .mini2{margin-left:0;flex:none}
+dialog{overscroll-behavior:contain}
+html.dlgopen{overflow:hidden}
+
 </style>
 </head>
 <body>
@@ -1348,7 +1364,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.18.0', BUILD = '20 december 2026';
+const VERSION = '0.19.0', BUILD = '20 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2233,15 +2249,35 @@ const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.flo
 /* Oplopend of aflopend, met een seintje op een zelf gekozen aantal minuten. De keuze wordt per toestel onthouden.
    Het seintje gaat alleen af op het toestel waar de timer is gestart, en alleen zolang de app open staat. */
 const timerPref = () => ({ mode: 'up', mins: '', wake: true, ...LS.get('bp:timerpref', {}) });
-function setTimer(on, o) { state.checks.ktimer = { id: 'ktimer', on: !!on, start: on ? now() : 0, mode: on && o && o.mode === 'down' ? 'down' : 'up', mins: on && o && o.mins > 0 ? o.mins : 0, upd: newer(state.checks.ktimer), ...stamp() }; if (!on) wakeOff(); }
-const tEnd = t => (t.mins > 0 ? t.start + t.mins * 6e4 : 0);
-const tClock = t => { const n = now(), e = tEnd(t); return t.mode === 'down' && e ? (n < e ? clock(e - n + 999) : '+' + clock(n - e)) : clock(n - t.start); };
-const tSub = t => { const e = tEnd(t), n = now(), m = t.mins + ' min';
-  return t.mode === 'down' && e ? (n < e ? `telt af vanaf ${m} · seintje om ${hhmm(e)}` : `⏰ de ${m} zijn om · de tijd erna telt door`)
-    : e ? (n < e ? `telt op · seintje bij ${m} (om ${hhmm(e)})` : `⏰ de ${m} zijn voorbij · de timer telt door`) : 'telt op · zonder seintje'; };
+/* De timer telt alleen de tijd dat er echt gekolfd wordt: pauzes tellen niet mee. Links en rechts hebben elk een eigen teller,
+   zodat één kant kan stoppen terwijl de andere doorgaat. acc = al opgebouwde ms, run = sinds wanneer hij nu loopt (0 = staat stil). */
+function setTimer(on, o) { const n = now(); state.checks.ktimer = { id: 'ktimer', on: !!on, start: on ? n : 0, mode: on && o && o.mode === 'down' ? 'down' : 'up', mins: on && o && o.mins > 0 ? o.mins : 0,
+  acc: 0, run: on ? n : 0, la: 0, lr: on ? n : 0, ra: 0, rr: on ? n : 0, ls: false, rs: false, upd: newer(state.checks.ktimer), ...stamp() }; if (!on) wakeOff(); }
+const tN = t => (t.run === undefined ? { ...t, acc: 0, run: t.start, la: 0, lr: t.start, ra: 0, rr: t.start, ls: false, rs: false } : t); // timer van voor v0.19
+const tEl = t => { t = tN(t); return t.acc + (t.run ? Math.max(0, now() - t.run) : 0); };
+const tSide = (t, k) => { t = tN(t); return t[k + 'a'] + (t[k + 'r'] ? Math.max(0, now() - t[k + 'r']) : 0); };
+const tPaused = t => !tN(t).run;
+const tOver = t => t.mins > 0 && tEl(t) >= t.mins * 6e4;
+const tClock = t => { const el = tEl(t), goal = t.mins * 6e4; return t.mode === 'down' && goal ? (el < goal ? clock(goal - el + 999) : '+' + clock(el - goal)) : clock(el); };
+const tSub = t => { const el = tEl(t), goal = t.mins * 6e4, m = t.mins + ' min', e = now() + goal - el;
+  if (tPaused(t)) return '⏸ gepauzeerd · de pauze telt niet mee';
+  return t.mode === 'down' && goal ? (el < goal ? `telt af vanaf ${m} · seintje om ${hhmm(e)}` : `⏰ de ${m} zijn om · de tijd erna telt door`)
+    : goal ? (el < goal ? `telt op · seintje bij ${m} (om ${hhmm(e)})` : `⏰ de ${m} zijn voorbij · de timer telt door`) : 'telt op · zonder seintje'; };
+function timerSet(fn) { const t0 = ktimer(); if (!t0) return; const t = { ...tN(t0) }, n = now(); fn(t, n); state.checks.ktimer = { ...t, upd: newer(t0) }; commit(); }
+const tHalt = (t, n, k) => { if (t[k + 'r']) { t[k + 'a'] += Math.max(0, n - t[k + 'r']); t[k + 'r'] = 0; } };
+function timerPause() { timerSet((t, n) => { if (!t.run) return; t.acc += Math.max(0, n - t.run); t.run = 0; tHalt(t, n, 'l'); tHalt(t, n, 'r'); }); }
+function timerResume() { timerSet((t, n) => { if (t.run) return; if (t.ls && t.rs) t.ls = t.rs = false; t.run = n; if (!t.ls) t.lr = n; if (!t.rs) t.rr = n; }); }
+/* Eén kant stoppen of weer laten meelopen. Staan beide kanten stil, dan staat de hele timer op pauze. */
+function timerSide(k) { timerSet((t, n) => { if (!t.run) return;
+  if (t[k + 's']) { t[k + 's'] = false; t[k + 'r'] = n; }
+  else { tHalt(t, n, k); t[k + 's'] = true; if (t.ls && t.rs) { t.acc += Math.max(0, n - t.run); t.run = 0; } } }); }
+const sideBtn = (t, k, name) => { const on = !!tN(t)[k + 'r'], stopped = tN(t)[k + 's'];
+  return `<button class="sidebtn${on ? ' on' : ''}" data-act="timerside" data-v="${k}" ${tPaused(t) ? 'disabled' : ''}><small>${name}</small><b data-kside="${k}">${clock(tSide(t, k))}</b><span>${on ? 'loopt · tik om te stoppen' : stopped ? 'gestopt · tik om verder te gaan' : 'pauze'}</span></button>`; };
 const timerHTML = () => { const t = ktimer(); return t
-  ? `<div class="card timercard${tEnd(t) && now() >= tEnd(t) ? ' over' : ''}"><small>⏱ Bezig met kolven</small><b data-ktimer="1">${tClock(t)}</b><small data-ktsub="1">${tSub(t)}</small><small>gestart om ${hhmm(t.start)}${t.by ? ' door ' + esc(t.by) : ''}</small>
-      <button class="btn pow bigadd" data-act="timerstop">Stop en noteer</button><button class="btn" data-act="timerclear">Timer wissen</button></div>`
+  ? `<div class="card timercard${tOver(t) ? ' over' : ''}${tPaused(t) ? ' paused' : ''}"><small>⏱ ${tPaused(t) ? 'Kolven gepauzeerd' : 'Bezig met kolven'}</small><b data-ktimer="1">${tClock(t)}</b><small data-ktsub="1">${tSub(t)}</small><small>gestart om ${hhmm(t.start)}${t.by ? ' door ' + esc(t.by) : ''}</small>
+      <div class="sides">${sideBtn(t, 'l', 'Links')}${sideBtn(t, 'r', 'Rechts')}</div>
+      ${tPaused(t) ? '<button class="btn pow bigadd" data-act="timerresume">▶️ Verder</button>' : '<button class="btn bigadd pausebtn" data-act="timerpause">⏸ Pauze</button>'}
+      <button class="btn ${tPaused(t) ? '' : 'pow '}bigadd" data-act="timerstop">Stop en noteer</button><button class="btn" data-act="timerclear">Timer wissen</button></div>`
   : '<button class="btn addrow timerstart" data-act="timerstart">⏱ Timer starten (als je wilt)</button>'; };
 function openTimer() {
   const p = timerPref(), wl = 'wakeLock' in navigator;
@@ -2280,7 +2316,7 @@ function startTimer(f, d) {
 function timerTick() {
   const t = ktimer(); if (!t) return;
   if (localStorage.getItem('bp:timerwake') === '1' && localStorage.getItem('bp:timerown') === String(t.start) && !wakeLock) wakeOn();
-  const e = tEnd(t); if (!e || now() < e) return;
+  if (!tOver(t)) return;
   if (localStorage.getItem('bp:timerown') !== String(t.start) || localStorage.getItem('bp:timersig') === String(t.start)) return;
   localStorage.setItem('bp:timersig', String(t.start));
   const msg = t.mode === 'down' ? `De ${t.mins} minuten zijn om` : `Je bent ${t.mins} minuten bezig`;
@@ -2296,6 +2332,7 @@ function timerTick() {
 setInterval(() => { const t = ktimer(); if (!t) return;
   document.querySelectorAll('[data-ktimer]').forEach(el => { el.textContent = tClock(t); });
   document.querySelectorAll('[data-ktsub]').forEach(el => { el.textContent = tSub(t); });
+  document.querySelectorAll('[data-kside]').forEach(el => { el.textContent = clock(tSide(t, el.dataset.kside)); });
   timerTick(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') timerTick(); });
 
@@ -2377,7 +2414,7 @@ const locISO = t => new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOStr
 const fld = v => (v == null || v === '' ? '' : String(v).replace('.', ','));
 function openLog(id) {
   const x = id ? state.notes[id] : null, base = x ? x.at : now();
-  const draft = x ? '' : localStorage.getItem('bp:logdraft') || '';
+  const draft = '';
   const text = x ? x.text : draft, seen = parseLog(text);
   const newid = x ? '' : localStorage.getItem('bp:logdraftid') || uid(); if (!x) localStorage.setItem('bp:logdraftid', newid);
   // Een veld dat afwijkt van wat de tekst oplevert is eerder met de hand aangepast: dat blijft staan.
@@ -2414,7 +2451,6 @@ function logSync(changed) {
   const bits = [seen.w ? 'gewicht ' + fmtG(seen.w) : '', seen.len ? 'lengte ' + fmtCm(seen.len) : '', seen.head ? 'hoofdomtrek ' + fmtCm(seen.head) : '',
     !at.dataset.touched && (seen.day || seen.hm) ? 'tijdstip ' + (seen.day === -1 ? 'gisteren' : seen.day === -2 ? 'eergisteren' : '') + (seen.hm ? ' ' + p2(seen.hm[0]) + ':' + p2(seen.hm[1]) : '') : ''].filter(Boolean);
   $('#logSeen').textContent = bits.length ? 'Herkend in je tekst: ' + bits.join(' · ') : text.trim() ? 'Geen gewicht of lengte herkend. Dat hoeft ook niet; je kunt ze hieronder zelf invullen.' : '';
-  if (!f.dataset.id) localStorage.setItem('bp:logdraft', text);
 }
 function saveLog(f, d) {
   const text = (d.get('text') || '').trim(), at = new Date(d.get('at')).getTime();
@@ -2423,7 +2459,7 @@ function saveLog(f, d) {
   const id = f.dataset.id || f.dataset.newid || uid(), old = state.notes[id] || { addedAt: now(), ...stamp() };
   const m = me(), ed = f.dataset.id && m && old.by && m.ini !== old.by ? { edBy: m.ini, edByn: m.name, edAt: now() } : {};
   state.notes[id] = { ...old, ...ed, id, sit: LOG, kind: 'log', at, text, w: pos('w') != null ? Math.round(pos('w')) : null, len: pos('len'), head: pos('head'), upd: newer(state.notes[id]) };
-  if (!f.dataset.id) { localStorage.removeItem('bp:logdraft'); localStorage.removeItem('bp:logdraftid'); }
+  if (!f.dataset.id) localStorage.removeItem('bp:logdraftid');
   return true;
 }
 async function copyLog() {
@@ -2818,7 +2854,7 @@ const kolfRow = (x, gap, nr, run, n) => `<div class="item klog" data-id="${esc(x
   <button class="ktime" data-act="kolfedit" aria-label="Sessie ${nr} aanpassen"><i class="knr">${nr}</i>${hhmm(x.at)}</button>
   <div class="body" data-act="kolfedit">
     <div class="name">${kTot(x)} ml${x.r != null ? `<span class="ksplit">links ${x.l || 0} · rechts ${x.r || 0}</span>` : ''}${n > 1 ? `<span class="krun">samen ${run}</span>` : ''}</div>
-    <div class="meta">${gap != null ? `<span class="badge gap">⏱ ${durTxt(gap)} na de vorige</span>` : ''}${x.min ? `<span class="badge handig">${x.min} min gekolfd</span>` : ''}${x.day ? '<span class="badge luxe">📌 zelf bij deze dag gezet</span>' : ''}${x.by ? who(x.by, x.byn, x.at) : ''}</div>
+    <div class="meta">${gap != null ? `<span class="badge gap">⏱ ${durTxt(gap)} na de vorige</span>` : ''}${x.min ? `<span class="badge handig">${x.min} min gekolfd${x.lmin != null && x.lmin !== x.rmin ? ` · L ${x.lmin} · R ${x.rmin}` : ''}</span>` : ''}${x.day ? '<span class="badge luxe">📌 zelf bij deze dag gezet</span>' : ''}${x.by ? who(x.by, x.byn, x.at) : ''}</div>
     ${x.text ? `<div class="note">${esc(x.text)}</div>` : ''}
   </div></div>`;
 function kolfHTML() {
@@ -2907,7 +2943,9 @@ function openKolf(id, at, mins, tm) {
     <label class="f">Wanneer<input name="at" type="datetime-local" required value="${loc}"></label>
     ${tm ? `<div class="f">Noteren op het tijdstip van<div class="pick" id="tatPick" data-start="${locDT(tm.start)}" data-end="${locDT(tm.end)}">
       <label><input type="radio" name="tat" value="start" ${tm.use !== 'end' ? 'checked' : ''}><span>▶️ Begin (${hhmm(tm.start)})</span></label>
-      <label><input type="radio" name="tat" value="end" ${tm.use === 'end' ? 'checked' : ''}><span>⏹ Klaar (${hhmm(tm.end)})</span></label></div></div>` : ''}
+      <label><input type="radio" name="tat" value="end" ${tm.use === 'end' ? 'checked' : ''}><span>⏹ Klaar (${hhmm(tm.end)})</span></label></div></div>
+      ${tm.split ? `<input type="hidden" name="lmin" value="${tm.lmin}"><input type="hidden" name="rmin" value="${tm.rmin}">` : ''}
+      ${tm.split || tm.paused ? `<p class="hint" id="tmHint">${tm.split ? `Links ${tm.lmin} min, rechts ${tm.rmin} min.` : ''}${tm.paused ? ` ${tm.paused} min pauze is niet meegeteld.` : ''}</p>` : ''}` : ''}
     <label class="f">Hoort bij dag<select name="day">${(() => { const au = kAuto(t), dv = x && x.day ? x.day : '';
       const rel = !dv || dv === au ? '' : dv === addDays(au, -1) ? '-1' : dv === addDays(au, 1) ? '1' : dv;
       return `<option value="" ${rel === '' ? 'selected' : ''}>Automatisch, volgens het tijdstip</option><option value="-1" ${rel === '-1' ? 'selected' : ''}>De dag ervoor</option><option value="1" ${rel === '1' ? 'selected' : ''}>De dag erna</option>` +
@@ -2935,7 +2973,7 @@ function saveKolf(f, d) {
   const id = f.dataset.id || uid(), old = state.notes[id] || { ...stamp() };
   const amt = l != null || r != null ? { l: l || 0, r: r || 0 } : { l: tot, r: null };
   const dv = d.get('day') || '', day = dv === '-1' ? addDays(kAuto(at), -1) : dv === '1' ? addDays(kAuto(at), 1) : dv;
-  state.notes[id] = { ...old, id, sit: KOLF, kind: 'log', at, ...amt, min: num('min') || 0, text: (d.get('text') || '').trim(), day, upd: newer(state.notes[id]) };
+  state.notes[id] = { ...old, id, sit: KOLF, kind: 'log', at, ...amt, min: num('min') || 0, ...(d.has('lmin') ? { lmin: num('lmin') || 0, rmin: num('rmin') || 0 } : {}), text: (d.get('text') || '').trim(), day, upd: newer(state.notes[id]) };
   return kTot(state.notes[id]);
 }
 async function copyKolf() {
@@ -2945,7 +2983,7 @@ async function copyKolf() {
     const d = byDay[k].slice().reverse();
     const sk = Object.values(state.checks).filter(c => c.skip && c.care && kAuto(c.care) === k).sort((a, b) => a.care - b.care);
     return `\n${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.length}× · ${d.reduce((s, x) => s + kTot(x), 0)} ml${sk.length ? `\n  overgeslagen: ${sk.map(c => hhmm(c.care) + (c.reason ? ' (' + c.reason + ')' : '')).join(', ')}` : ''}\n` +
-      d.map((x, i) => `  ${i + 1}. ${hhmm(x.at)}  ${kTot(x)} ml${x.r != null ? ` (links ${x.l || 0}, rechts ${x.r || 0})` : ''}${gaps[x.id] != null ? `, ${durTxt(gaps[x.id])} na de vorige` : ''}${x.min ? `, ${x.min} min gekolfd` : ''}${x.text ? ` – ${x.text}` : ''}`).join('\n');
+      d.map((x, i) => `  ${i + 1}. ${hhmm(x.at)}  ${kTot(x)} ml${x.r != null ? ` (links ${x.l || 0}, rechts ${x.r || 0})` : ''}${gaps[x.id] != null ? `, ${durTxt(gaps[x.id])} na de vorige` : ''}${x.min ? `, ${x.min} min gekolfd${x.lmin != null && x.lmin !== x.rmin ? ` (links ${x.lmin}, rechts ${x.rmin})` : ''}` : ''}${x.text ? ` – ${x.text}` : ''}`).join('\n');
   }).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('Overzicht gekopieerd. Plak het in WhatsApp of een mail.'); }
   catch { prompt('Kopieer het overzicht:', txt); }
@@ -2976,7 +3014,7 @@ function renderNu() {
       : state.meta.due ? '' : `<label class="card duecard">📅 Wanneer zijn jullie uitgerekend?<input id="dueHome" type="date"><small>Dan zie je hier hoe ver jullie zijn en welke stap nu aan de beurt is.</small></label>`}
     ${ai ? '' : '<button class="btn addrow bornbtn" data-act="born">👶 De baby is geboren</button>'}
     <div class="tiles">
-      ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide${ktimer() ? ' duetile' : ''}" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst${ktimer() ? ` · ⏱ <span data-ktimer="1">${tClock(ktimer())}</span>` : ''}</b>
+      ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide${ktimer() ? ' duetile' : ''}" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst${ktimer() ? ` · ⏱ ${tPaused(ktimer()) ? '⏸ ' : ''}<span data-ktimer="1">${tClock(ktimer())}</span>` : ''}</b>
         <small>${k.last ? `vandaag ${k.n >= kolfPlan().goal ? k.n + '× (minimum gehaald ✓)' : k.n + ' van ' + kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${(() => { const nx = nextPump(); return nx ? '<br>volgende: ' + nextTxt(nx) : ''; })()}</small></span><span class="plus">＋</span></button>`; })() : ''}
       ${ai ? (() => { const ms = meds().map(m => ({ m, i: medInfo(m) })), due = ms.filter(x => x.i.due && x.m.remind !== false), nx = ms.filter(x => x.i.next != null && !x.i.due).sort((a, b) => a.i.next - b.i.next)[0];
         const line = !ms.length ? 'houd bij wat je inneemt, met een seintje' : due.length ? due.map(x => esc(x.m.name)).join(', ') + ': nu aan de beurt' : nx ? `${esc(nx.m.name)}: ${medNextTxt(nx.i)}` : `${ms.length} ${ms.length === 1 ? 'medicijn' : 'medicijnen'} ingesteld`;
@@ -3186,7 +3224,7 @@ function goUp(ch) {
 }
 window.addEventListener('popstate', e => {
   const d = $('#dlg');
-  if (d.open && me()) d.close();
+  if (d.open && me()) { d.close(); lockScroll(false); }
   const st = e.state; if (!st || !TABS.includes(st.tab)) return;
   scrollMem[vkey(viewOf())] = window.scrollY;
   ui.tab = st.tab; ui.fase = st.fase || null; ui.sit = st.sit || null;
@@ -3194,12 +3232,65 @@ window.addEventListener('popstate', e => {
   window.scrollTo({ top: scrollMem[vkey(viewOf())] || 0 });
 });
 /* Een venster openen telt ook als stap: "terug" sluit het venster. */
+/* ───────── Concepten ─────────
+   Wat je in een invulvenster typt, wordt op dit toestel bewaard tot je opslaat. Sluit het venster per ongeluk (terugknop, app weg, verkeerde
+   knop), dan staat het er bij het opnieuw openen weer, met een balkje erboven om het leeg te maken. Alleen velden die je zelf hebt aangeraakt. */
+const DRAFT_FORMS = new Set(['kolfForm', 'logForm', 'medForm', 'medLogForm', 'fotoForm', 'noteDlg', 'itemForm', 'tipForm']), DRAFT_MAX = 864e5;
+const draftKey = f => (f && DRAFT_FORMS.has(f.id) ? f.id + '|' + (f.dataset.id || '') + '|' + (f.dataset.sit || '') : '');
+const draftsGet = () => LS.get('bp:drafts:' + code, {});
+const draftsSet = o => LS.set('bp:drafts:' + code, o);
+const draftDel = k => { const o = draftsGet(); if (o[k]) { delete o[k]; draftsSet(o); } };
+let draftDirty = false, draftBusy = false, draftPristine = '', draftSubmit = null;
+const draftName = el => (el.type === 'checkbox' && el.form && el.form.querySelectorAll(`[name="${el.name}"]`).length > 1 ? el.name + '=' + el.value : el.name);
+function draftOpen() {
+  const f = $('#dlg form'), k = draftKey(f); if (!k || $('#draftBar')) { if (!$('#draftBar')) draftDirty = false; return; }
+  draftDirty = false; draftPristine = $('#dlg').innerHTML;
+  const d = draftsGet()[k]; if (!d || !d.v || Math.abs(now() - d.t) > DRAFT_MAX) { if (d) draftDel(k); return; }
+  let changed = false; draftBusy = true;
+  const els = [...f.elements].filter(el => el.name && el.type !== 'file' && el.type !== 'hidden' && el.type !== 'submit' && el.type !== 'button');
+  const fire = el => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  for (const el of els.filter(el => el.type === 'radio')) { if (d.v[el.name] === el.value && !el.checked) { el.checked = true; changed = true; fire(el); } }
+  for (const el of els.filter(el => el.type !== 'radio')) { const n = draftName(el); if (!(n in d.v)) continue;
+    if (el.type === 'checkbox') { if (el.checked !== !!d.v[n]) { el.checked = !!d.v[n]; changed = true; fire(el); } }
+    else if (el.value !== d.v[n]) { el.value = d.v[n]; if (el.value === d.v[n] || el.tagName !== 'SELECT') { changed = true; fire(el); } } }
+  draftBusy = false;
+  if (!changed) return;
+  draftDirty = true;
+  const bar = document.createElement('div'); bar.className = 'draftbar'; bar.id = 'draftBar';
+  bar.innerHTML = `<span>📝 Concept teruggezet (van ${whenTxt(d.t)}). Nog niet opgeslagen.</span><button type="button" class="btn mini2" data-act="draftdrop">Leegmaken</button>`;
+  const h = f.querySelector('h3'); h ? h.after(bar) : f.prepend(bar);
+}
+function draftInput(e) {
+  if (draftBusy) return; const el = e.target, f = el && el.form, k = draftKey(f); if (!k || !el.name || el.type === 'file' || el.type === 'hidden' || !f.closest('#dlg')) return;
+  const o = draftsGet(), d = o[k] && draftDirty ? o[k] : { v: {} };
+  d.v[draftName(el)] = el.type === 'checkbox' ? el.checked : el.value; d.t = now(); o[k] = d; draftDirty = true; draftsSet(o);
+}
+document.addEventListener('input', draftInput); document.addEventListener('change', draftInput);
+$('#dlg').addEventListener('submit', e => { draftSubmit = { k: draftKey(e.target), t: performance.now() }; }, true);
+/* Gesloten direct na een geslaagd opslaan: concept weg. Anders blijft het staan. */
+function draftClosed() { const k = draftKey($('#dlg form'));
+  if (k && draftSubmit && draftSubmit.k === k && performance.now() - draftSubmit.t < 500) draftDel(k);
+  draftSubmit = null; draftDirty = false; }
+function draftDrop() { const f = $('#dlg form'), k = draftKey(f); if (!k) return; draftDel(k); $('#dlg').innerHTML = draftPristine; draftDirty = false; if (f.id === 'logForm') logSync(); toast('Concept leeggemaakt'); }
+(() => { const o = draftsGet(); let ch = false; for (const k of Object.keys(o)) if (!o[k] || Math.abs(now() - o[k].t) > DRAFT_MAX) { delete o[k]; ch = true; }
+  const old = localStorage.getItem('bp:logdraft'); if (old) { o['logForm||'] = { t: now(), v: { text: old } }; ch = true; } localStorage.removeItem('bp:logdraft');
+  if (ch) draftsSet(o); })();
+let lockY = 0, locked = false;
+function lockScroll(on) {
+  if (on === locked) return; locked = on;
+  const b = document.body, h = document.documentElement;
+  if (on) { lockY = window.scrollY; b.style.position = 'fixed'; b.style.top = -lockY + 'px'; b.style.left = '0'; b.style.right = '0'; h.classList.add('dlgopen'); }
+  else { b.style.position = b.style.top = b.style.left = b.style.right = ''; h.classList.remove('dlgopen');
+    const sb = h.style.scrollBehavior; h.style.scrollBehavior = 'auto'; window.scrollTo(0, lockY); h.style.scrollBehavior = sb; }
+}
 function showDlg() {
+  draftOpen();
   if ($('#dlg').open) return; // al open: alleen de inhoud is vervangen
   $('#dlg').showModal();
   try { history.pushState({ ...viewOf(), from: history.state && history.state.from, dlg: 1 }, ''); } catch {}
+  lockScroll(true); // na pushState: de browser onthoudt dan de echte scrollpositie voor "terug"
 }
-$('#dlg').addEventListener('close', () => { if (history.state && history.state.dlg) history.back(); });
+$('#dlg').addEventListener('close', () => { lockScroll(false); draftClosed(); if (history.state && history.state.dlg) history.back(); });
 
 function upsertItem(rec) { state.items[rec.id] = { ...rec, upd: now() }; commit(); }
 function toggleItem(id) {
@@ -3410,7 +3501,11 @@ document.addEventListener('click', e => {
     case 'logdel': { const lid = el.closest('form').dataset.id; if (state.notes[lid] && confirm('Deze notitie verwijderen?')) { state.notes[lid] = { ...state.notes[lid], del: true, upd: newer(state.notes[lid]) }; $('#dlg').close(); commit(); } break; }
     case 'timerstart': openTimer(); break;
     case 'timerclear': if (confirm('De timer wissen zonder te noteren?')) { setTimer(false); commit(); } break;
-    case 'timerstop': { const t = ktimer(); if (t) { const use = timerPref().noteAt === 'end' ? 'end' : 'start', end = now(); openKolf(null, use === 'end' ? end : t.start, Math.max(1, Math.round((end - t.start) / 6e4)), { start: t.start, end, use }); } break; }
+    case 'timerstop': { const t = ktimer(); if (t) { const use = timerPref().noteAt === 'end' ? 'end' : 'start', end = now(), mn = ms => Math.max(0, Math.round(ms / 6e4)), lm = mn(tSide(t, 'l')), rm = mn(tSide(t, 'r'));
+      openKolf(null, use === 'end' ? end : t.start, Math.max(1, mn(tEl(t))), { start: t.start, end, use, lmin: lm, rmin: rm, split: lm !== rm, paused: end - t.start - tEl(t) >= 6e4 ? mn(end - t.start - tEl(t)) : 0 }); } break; }
+    case 'timerpause': timerPause(); break;
+    case 'timerresume': timerResume(); break;
+    case 'timerside': timerSide(v); break;
     case 'medadd': openMed(); break;
     case 'mededit': openMed(id); break;
     case 'medtake': takeMed(id); break;
@@ -3450,6 +3545,7 @@ document.addEventListener('click', e => {
     case 'editsit': openSit(ui.sit); break;
     case 'addsit': openSit(); break;
     case 'closedlg': $('#dlg').close(); break;
+    case 'draftdrop': draftDrop(); break;
     case 'delitem': if (confirm('Dit item verwijderen?')) { const k = $('#itemForm').dataset.id; upsertItem({ ...state.items[k], del: true }); $('#dlg').close(); } break;
     case 'deltip': if (confirm('Deze tip verwijderen?')) { const k = $('#tipForm').dataset.id; state.tips[k] = { ...state.tips[k], del: true, upd: now() }; commit(); $('#dlg').close(); } break;
     case 'delnote': if (confirm('Dit punt verwijderen?')) { const k = $('#noteDlg').dataset.id; state.notes[k] = { ...state.notes[k], del: true, upd: newer(state.notes[k]) }; commit(); $('#dlg').close(); } break;
@@ -3458,7 +3554,9 @@ document.addEventListener('click', e => {
     case 'syncnow': API_URL ? (toast('Bezig met synchroniseren…'), sync(false)) : go({ tab: 'instellingen' }); break;
   }
 });
-$('#dlg').addEventListener('click', e => { if (e.target === $('#dlg') && me()) $('#dlg').close(); });
+$('#dlg').addEventListener('click', e => { if (e.target !== $('#dlg') || !me()) return;
+  if (draftDirty) { toast('Niet gesloten: je was nog iets aan het invullen. Sluiten kan met de knop onderaan.'); return; }
+  $('#dlg').close(); });
 $('#dlg').addEventListener('cancel', e => { if (!me()) e.preventDefault(); }); // Esc mag het welkomstscherm niet sluiten
 $('#dlg').addEventListener('submit', e => {
   e.preventDefault();
