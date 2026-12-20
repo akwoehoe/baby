@@ -636,6 +636,28 @@ dialog .rp{background:#FFF8EF;border-radius:14px;padding:12px}
 dialog{overscroll-behavior:contain}
 html.dlgopen{overflow:hidden}
 
+/* ============ v0.20: indeling en inspreken ============ */
+.bottom.five{gap:0;padding-left:3px;padding-right:3px}
+.bottom.five .tabbtn{font-size:21px;min-width:0}
+.bottom.five .tabbtn span{font-size:10.5px;white-space:nowrap}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;margin:0 0 8px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font-family:inherit;cursor:pointer}
+.mrow .em{font-size:26px;flex:none;width:34px;text-align:center}
+.mrow .tw{flex:1;min-width:0;display:flex;flex-direction:column}
+.mrow b{font-size:16.5px;font-weight:900}
+.mrow small{font-size:12.5px;font-weight:700;color:var(--muted)}
+.mrow .plus{font-size:22px;font-weight:900;color:var(--muted)}
+.seg{display:flex;gap:4px;padding:4px;margin:0 0 12px;border-radius:14px;background:var(--line)}
+.seg button{flex:1;border:0;border-radius:11px;padding:9px 6px;font-family:inherit;font-size:14.5px;font-weight:900;background:none;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 4px var(--shade)}
+.microw{margin:0 0 12px}
+.btn.mic{width:100%;justify-content:center}
+.btn.mic.on{background:var(--orange-soft);border-color:var(--orange);animation:micpulse 1.4s ease-in-out infinite}
+@keyframes micpulse{50%{box-shadow:0 0 0 5px var(--orange-soft)}}
+@media (prefers-reduced-motion:reduce){.btn.mic.on{animation:none}}
+.micout{margin:6px 0 0}
+.micout.ok{font-weight:800;color:var(--text)}
+.micout.warn{font-weight:800;color:var(--text);background:var(--orange-soft);border-radius:10px;padding:6px 9px}
+
 </style>
 </head>
 <body>
@@ -1364,7 +1386,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.19.0', BUILD = '20 december 2026';
+const VERSION = '0.20.0', BUILD = '20 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1533,7 +1555,7 @@ function render() {
   const keep = ['#nuBody', '#sitBody'].map(sel => { const i = $(sel + ' #noteIn'); return i && (i.value || document.activeElement === i) ? { sel, v: i.value, f: document.activeElement === i } : null; });
   renderHero(); renderFilters(); renderList(); renderNu(); renderSits(); renderTips(); renderSettings();
   keep.forEach(k => { const i = k && $(k.sel + ' #noteIn'); if (i) { i.value = k.v; if (k.f) i.focus({ preventScroll: true }); } });
-  updFab();
+  renderNav(); updFab();
 }
 
 /* ───────── De baby is geboren ─────────
@@ -1591,7 +1613,7 @@ function saveBorn(d) {
   return true;
 }
 
-const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || (ui.tab === 'nu' && !ui.fase); };
+const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || (ui.tab === 'nu' && (!ui.fase || ui.fase === 'meer')); };
 
 /* Hele kalenderdagen tot de uitgerekende datum (vandaag = 0), los van het tijdstip op de dag. */
 function daysToDue() {
@@ -2402,6 +2424,7 @@ function logHTML() {
     <div class="body" data-act="logedit"><div class="ltext">${esc(x.text)}</div>${logFotosHTML(x.id, 'fotoopen')}<div class="meta">${x.by ? who(x.by, x.byn, x.at) + `<span class="when">${esc(firstName(x.byn || x.by))}${x.edBy && x.edBy !== x.by ? ' · aangepast door ' + esc(firstName(x.edByn || x.edBy)) : ''}</span>` : ''}${chips(x)}</div></div></div>`;
   return `<button class="btn back" data-act="faseback">← Start</button>
     <h2 class="sithead"><span>📓</span> Logboek</h2>
+    ${segHTML('log')}
     <p class="subhead">Schrijf op wat er gebeurt. De app haalt gewicht, lengte en hoofdomtrek uit je tekst en zet ze in een grafiek. Alles is achteraf aan te passen.</p>
     <button class="btn pow bigadd" data-act="logadd">✍️ Schrijven</button>
     ${trendCard('⚖️ Gewicht', series('w'), fmtG, 20)}${trendCard('📏 Lengte', series('len'), fmtCm, 0.5)}${trendCard('Hoofdomtrek', series('head'), fmtCm, 0.5)}
@@ -2423,6 +2446,7 @@ function openLog(id) {
   $('#dlg').innerHTML = `<form id="logForm" data-id="${esc(id || '')}" data-newid="${esc(newid)}" data-base="${base}">
     <h3>📓 ${x ? 'Notitie aanpassen' : 'Schrijven'}</h3>
     <label class="f">Wat wil je vastleggen?<textarea name="text" rows="6" required maxlength="2000" placeholder="Bijvoorbeeld: gewogen, 2140 gram. Lengte 45 cm. Dronk voor het eerst zelf.">${esc(text)}</textarea></label>
+    ${micHTML('log')}
     <p class="hint logseen" id="logSeen"></p>
     <label class="f">Wanneer<input name="at" type="datetime-local" required value="${locISO(base)}" ${x ? 'data-touched="1"' : ''}></label>
     <div class="grid3">
@@ -2597,6 +2621,7 @@ function fotoHTML() {
   const st = fotoStatusTxt();
   return `<button class="btn back" data-act="faseback">← Start</button>
     <h2 class="sithead"><span>📷</span> Foto's</h2>
+    ${segHTML('foto')}
     <p class="subhead">Losse foto's en foto's bij een logmoment, per dag bij elkaar. Jullie zien allebei dezelfde foto's.</p>
     <label class="btn pow bigadd fotoadd">＋ Foto's toevoegen<input id="fotoIn" type="file" accept="image/*" multiple hidden data-fotoin="1"></label>
     <p class="hint fstat" id="fotoStat" ${st ? '' : 'hidden'}>${st}</p>
@@ -2940,6 +2965,7 @@ function openKolf(id, at, mins, tm) {
   const split = x && x.r != null;
   $('#dlg').innerHTML = `<form id="kolfForm" data-id="${esc(id || '')}" ${mins != null ? 'data-timer="1"' : ''}>
     <h3>🍼 ${x ? 'Sessie aanpassen' : 'Kolfsessie noteren'}</h3>
+    ${micHTML('kolf')}
     <label class="f">Wanneer<input name="at" type="datetime-local" required value="${loc}"></label>
     ${tm ? `<div class="f">Noteren op het tijdstip van<div class="pick" id="tatPick" data-start="${locDT(tm.start)}" data-end="${locDT(tm.end)}">
       <label><input type="radio" name="tat" value="start" ${tm.use !== 'end' ? 'checked' : ''}><span>▶️ Begin (${hhmm(tm.start)})</span></label>
@@ -2995,6 +3021,7 @@ function renderNu() {
   if (ui.fase === 'med') { el.innerHTML = medHTML(); return; }
   if (ui.fase === 'log') { el.innerHTML = logHTML(); return; }
   if (ui.fase === 'foto') { el.innerHTML = fotoHTML(); return; }
+  if (ui.fase === 'meer') { el.innerHTML = meerHTML(); return; }
   const sit = ui.fase && state.sits[ui.fase] && !state.sits[ui.fase].del && state.sits[ui.fase].fase ? state.sits[ui.fase] : null;
   if (sit) { el.innerHTML = detailHTML(sit); return; }
   ui.fase = null;
@@ -3203,7 +3230,8 @@ function showTab() {
   const t = ui.tab;
   for (const id of TABS) $('#tab-' + id).hidden = id !== t;
   document.body.dataset.tab = t;
-  document.querySelectorAll('.tabbtn, .gear').forEach(b => {
+  renderNav();
+  document.querySelectorAll('.gear').forEach(b => {
     const on = b.dataset.v === t; b.classList.toggle('on', on);
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
@@ -3232,6 +3260,132 @@ window.addEventListener('popstate', e => {
   window.scrollTo({ top: scrollMem[vkey(viewOf())] || 0 });
 });
 /* Een venster openen telt ook als stap: "terug" sluit het venster. */
+/* ───────── Indeling: de balk onderaan en "Meer" ─────────
+   Voor de geboorte: de vier bekende tabs. Daarna: wat je elke dag gebruikt staat direct in de balk, de rest onder Meer. */
+const NAV_BORN = [['home', '🧭', 'Start'], ['kolf', '🍼', 'Kolven'], ['med', '💊', 'Medicijn'], ['log', '📓', 'Logboek'], ['meer', '☰', 'Meer']];
+const NAV_PRE = [['nu', '🧭', 'Wat nu?'], ['lijst', '📦', 'Kopen'], ['sits', '🎒', 'Paklijsten'], ['tips', '💡', 'Tips']];
+const navOn = () => (ui.tab !== 'nu' ? 'meer' : !ui.fase ? 'home' : ['kolf', 'med'].includes(ui.fase) ? ui.fase : ui.fase === 'log' || ui.fase === 'foto' ? 'log' : ui.fase === 'meer' ? 'meer' : 'home');
+function renderNav() {
+  const b = !!born(), on = b ? navOn() : ui.tab, el = $('nav.bottom'); if (!el) return;
+  const html = (b ? NAV_BORN : NAV_PRE).map(([v, e, l]) => `<button class="tabbtn${v === on ? ' on' : ''}" data-act="${b ? 'nav' : 'tab'}" data-v="${v}" ${v === on ? 'aria-current="page"' : ''}>${e}<span>${l}</span></button>`).join('');
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; el.classList.toggle('five', b); }
+}
+function navTo(v) {
+  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'log', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
+  const same = vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit }) === vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit, ...ch });
+  go(ch); if (same) window.scrollTo({ top: 0 }); if (v === 'foto') fotoUpload(true);
+}
+const mrow = (v, e, t, s) => `<button class="mrow" data-act="nav" data-v="${v}"><span class="em">${e}</span><span class="tw"><b>${t}</b><small>${s}</small></span><span class="plus">›</span></button>`;
+function meerHTML() {
+  return `<h2 class="sithead"><span>☰</span> Alles op een rij</h2>
+    <p class="subhead">Hier vind je elk onderdeel van de app. Wat je elke dag gebruikt staat ook in de balk onderaan.</p>
+    <h3 class="pkh">Elke dag</h3>
+    ${mrow('kolf', '🍼', 'Kolflijst', 'noteren, timer, dagritme en grafiek')}
+    ${mrow('med', '💊', 'Medicatie', 'innames afvinken en herinneringen')}
+    ${mrow('log', '📓', 'Logboek', 'notities, gewicht en lengte, exporteren')}
+    ${mrow('foto', '📷', 'Foto\'s', 'los, als collage of bij een notitie')}
+    <h3 class="pkh">Regelen en spullen</h3>
+    ${mrow('home', '🧭', 'Start: wat nu?', 'de stappen van deze periode en het overzicht')}
+    ${mrow('lijst', '📦', 'Kopen', 'wat er nog moet komen')}
+    ${mrow('sits', '🎒', 'Paklijsten', 'tassen en lijstjes per situatie')}
+    ${mrow('tips', '💡', 'Tips', 'goed om te weten')}
+    <h3 class="pkh">App</h3>
+    ${mrow('instellingen', '⚙️', 'Instellingen', 'naam, samen gebruiken, meldingen en data')}`;
+}
+const segHTML = on => `<div class="seg" role="tablist"><button role="tab" class="${on === 'log' ? 'on' : ''}" data-act="nav" data-v="log" ${on === 'log' ? 'aria-selected="true"' : ''}>📓 Notities</button><button role="tab" class="${on === 'foto' ? 'on' : ''}" data-act="nav" data-v="foto" ${on === 'foto' ? 'aria-selected="true"' : ''}>📷 Foto's</button></div>`;
+
+/* ───────── Inspreken ─────────
+   Gebruikt de spraakherkenning van de browser (Web Speech API). Die zet het geluid om in tekst, meestal via de dienst van de browser of
+   telefoon; de app zelf bewaart geen geluid. Kolven: getallen bij links, rechts, totaal en minuten. Logboek: gewoon dicteren. */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const NUMW = { nul: 0, niks: 0, niets: 0, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, elf: 11, twaalf: 12, dertien: 13, veertien: 14, vijftien: 15, zestien: 16, zeventien: 17, achttien: 18, negentien: 19,
+  twintig: 20, dertig: 30, veertig: 40, vijftig: 50, zestig: 60, zeventig: 70, tachtig: 80, negentig: 90 };
+const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function numWord(w) {
+  if (/^\d+([.,]\d+)?$/.test(w)) return Math.round(+w.replace(',', '.'));
+  let h = 0; const m = w.match(/^(.*?)honderd(.*)$/);
+  if (m) { h = m[1] ? (m[1] === 'een' ? 1 : NUMW[m[1]]) : 1; if (!(h >= 1 && h <= 9)) return null; h *= 100; w = m[2].replace(/^en(?=.)/, ''); if (!w) return h; if (w === 'een') return h + 1; }
+  if (w in NUMW) return h + NUMW[w];
+  const c = w.match(/^(een|twee|drie|vier|vijf|zes|zeven|acht|negen)en(twintig|dertig|veertig|vijftig|zestig|zeventig|tachtig|negentig)$/);
+  return c ? h + (c[1] === 'een' ? 1 : NUMW[c[1]]) + NUMW[c[2]] : null;
+}
+/* "links 40 rechts 55", "40 links en 55 rechts", "totaal negentig", "een kwartier" → { l, r, tot, min, save } */
+function parseKolfSpeech(text) {
+  const out = { l: null, r: null, tot: null, min: null, save: false, loose: [] };
+  let s = plain(text).replace(/\bsla\s+(het\s+)?op\b/g, ' opslaan ').replace(/\bkwartier\b/g, ' 15 minuten ').replace(/\bhalf\s*uur\b/g, ' 30 minuten ').replace(/\bbij elkaar\b/g, ' totaal ');
+  s = s.replace(/(\d)\s*(ml|cc|min)\b/g, '$1 $2');
+  const items = [];
+  for (const w of s.split(/[^a-z0-9.,]+/).map(x => x.replace(/^[.,]+|[.,]+$/g, '')).filter(Boolean)) {
+    if (/^(links|linker|linkse|linkerborst|linkerkant)$/.test(w)) items.push({ k: 'l' });
+    else if (/^(rechts|rechter|rechtse|rechterborst|rechterkant)$/.test(w)) items.push({ k: 'r' });
+    else if (/^(totaal|samen|alles)$/.test(w)) items.push({ k: 'tot' });
+    else if (/^(minuten|minuut|minuutjes|min)$/.test(w)) items.push({ u: 'min' });
+    else if (/^(opslaan|bewaar|bewaren)$/.test(w)) out.save = true;
+    else { const n = numWord(w); if (n == null) continue; const p = items[items.length - 1];
+      if (p && p.n != null && p.n % 100 === 0 && p.n > 0 && n < 100 && p.word && !/^\d/.test(w)) p.n += n; // "honderd twintig"
+      else items.push({ n, word: !/^\d/.test(w) }); }
+  }
+  items.forEach((it, i) => { if (it.n != null && items[i + 1] && items[i + 1].u === 'min') { out.min = it.n; it.done = true; } });
+  const nums = items.filter(it => it.n != null && !it.done);
+  for (const it of nums) { const i = items.indexOf(it); let key = null;
+    for (let j = i - 1; j >= 0 && items[j].n == null; j--) if (items[j].k && !items[j].used) { key = items[j]; break; }
+    if (!key) for (let j = i + 1; j < items.length && items[j].n == null; j++) if (items[j].k && !items[j].used) { key = items[j]; break; }
+    if (key) { key.used = true; out[key.k] = it.n; } else out.loose.push(it.n); }
+  if (out.loose.length === 1 && nums.length === 1 && !items.some(it => it.k)) { out.tot = out.loose[0]; out.loose = []; }
+  out.any = out.l != null || out.r != null || out.tot != null || out.min != null;
+  return out;
+}
+let mic = null;
+const micOut = (t, cls) => { const el = $('#micOut'); if (el) { el.textContent = t; el.className = 'hint micout' + (cls ? ' ' + cls : ''); } };
+const micBtn = on => { const b = $('#dlg [data-act=mic]'); if (b) { b.classList.toggle('on', on); b.textContent = on ? '⏹ Luistert… tik om te stoppen' : '🎤 Inspreken'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); } };
+function micStop() { if (!mic) return; mic.stopped = true; clearTimeout(mic.timer); try { mic.rec.stop(); } catch {} }
+function micToggle(kind) {
+  if (mic) { micStop(); return; }
+  if (!SR) { micOut('Inspreken werkt niet in deze browser. Gebruik de microfoon op je toetsenbord.', 'warn'); return; }
+  if (!LS.get('bp:micok', false)) {
+    if (!confirm('Inspreken gebruikt de spraakherkenning van je telefoon of browser. Het geluid gaat daarvoor meestal naar de dienst van Google of Apple; de app zelf bewaart geen geluid.\n\nDoorgaan?')) return;
+    LS.set('bp:micok', true); }
+  micRun(kind, false);
+}
+function micRun(kind, again) {
+  let rec; try { rec = new SR(); } catch { micOut('Inspreken werkt niet in deze browser. Gebruik de microfoon op je toetsenbord.', 'warn'); return; }
+  const ta = kind === 'log' ? $('#logForm [name=text]') : null;
+  rec.lang = 'nl-NL'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  const m = mic = { rec, kind, base: ta ? ta.value : '', text: '', final: false, heard: again, stopped: false, err: '' };
+  const join = t => (m.base && !/\s$/.test(m.base) ? m.base + ' ' : m.base) + t;
+  m.timer = setTimeout(() => { if (mic === m && !m.text) { m.err = 'stil'; micStop(); } }, 12000);
+  rec.onresult = e => { let t = '', fin = true; for (let i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (!e.results[i].isFinal) fin = false; }
+    m.text = t.trim(); m.final = fin; m.heard = true;
+    if (ta) { ta.value = join(m.text); if (fin) ta.dispatchEvent(new Event('input', { bubbles: true })); }
+    else micOut('… ' + m.text); };
+  rec.onerror = e => { m.err = e.error || 'fout'; };
+  rec.onend = () => { clearTimeout(m.timer); if (mic !== m) return; mic = null;
+    if (ta && m.text) { ta.value = join(m.text); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (kind === 'kolf' && m.text) { micBtn(false); micKolf(m.text); return; }
+    if (kind === 'log' && m.text && !m.stopped && !m.err && $('#logForm')) { micRun('log', true); return; } // blijf luisteren tot je stopt of stil bent
+    micBtn(false);
+    const msg = { 'not-allowed': 'Geen toestemming voor de microfoon. Sta die toe in de instellingen van je browser.', 'service-not-allowed': 'Spraakherkenning staat uit op deze telefoon (bij iPhone: Siri en dicteren aanzetten). Gebruik anders de microfoon op je toetsenbord.',
+      network: 'Spraakherkenning heeft internet nodig. Probeer het zo nog eens.', 'audio-capture': 'Geen microfoon gevonden.', stil: 'Ik krijg niets binnen. Werkt het hier niet, gebruik dan de microfoon op je toetsenbord.' }[m.err];
+    if (msg && !(kind === 'log' && m.heard && m.err === 'stil')) micOut(msg, 'warn');
+    else if (kind === 'log') micOut(m.heard ? 'Gestopt met luisteren. Lees je tekst even na.' : 'Niets gehoord. Tik op Inspreken en praat gewoon.');
+    else micOut('Niets gehoord. Zeg bijvoorbeeld: “links 40, rechts 55”.'); };
+  try { rec.start(); micBtn(true); if (!again) micOut(kind === 'log' ? 'Praat maar. Je tekst komt in het vak.' : 'Zeg bijvoorbeeld: “links 40, rechts 55”.'); }
+  catch { mic = null; clearTimeout(m.timer); micBtn(false); micOut('Inspreken lukt nu niet. Gebruik de microfoon op je toetsenbord.', 'warn'); }
+}
+function micKolf(text) {
+  const f = $('#kolfForm'); if (!f) return; const p = parseKolfSpeech(text), set = (n, v) => { const el = f.elements[n]; if (el && String(el.value) !== String(v)) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } };
+  if (p.l != null || p.r != null) { if (p.l != null) set('l', p.l); if (p.r != null) set('r', p.r); set('tot', ''); }
+  else if (p.tot != null) { set('tot', p.tot); set('l', ''); set('r', ''); }
+  if (p.min != null) set('min', p.min);
+  const got = [p.l != null ? `links ${p.l} ml` : '', p.r != null ? `rechts ${p.r} ml` : '', p.l == null && p.r == null && p.tot != null ? `totaal ${p.tot} ml` : '', p.min != null ? `${p.min} min` : ''].filter(Boolean).join(', ');
+  if (!p.any) { micOut(p.loose.length ? `Gehoord: “${text}”. Zeg erbij of het links, rechts of totaal is, bijvoorbeeld: “links ${p.loose[0]}, rechts ${p.loose[1] != null ? p.loose[1] : 55}”.` : `Gehoord: “${text}”. Daar haal ik geen ml uit. Zeg bijvoorbeeld: “links 40, rechts 55”.`, 'warn'); return; }
+  micOut(`Gehoord: “${text}” → ${got}.${p.loose.length ? ' Bij ' + p.loose.join(' en ') + ' weet ik niet of het links of rechts is.' : ''} Klopt het niet, pas het hieronder aan.`, 'ok');
+  if (p.save && (p.l != null || p.r != null || p.tot != null) && !p.loose.length) { f.requestSubmit ? f.requestSubmit() : f.querySelector('[type=submit]').click(); }
+}
+const micHTML = kind => (SR ? `<div class="microw"><button type="button" class="btn mic" data-act="mic" data-v="${kind}" aria-pressed="false">🎤 Inspreken</button>
+    <p class="hint micout" id="micOut">${kind === 'kolf' ? 'Zeg bijvoorbeeld: “links 40, rechts 55”. Met “opslaan” erachter slaat hij meteen op.' : 'Praat gewoon; je tekst komt in het vak. Tik nog een keer om te stoppen.'}</p></div>`
+  : kind === 'log' ? '<p class="hint micout" id="micOut">Inspreken kan met de microfoon op je toetsenbord.</p>' : '');
+
 /* ───────── Concepten ─────────
    Wat je in een invulvenster typt, wordt op dit toestel bewaard tot je opslaat. Sluit het venster per ongeluk (terugknop, app weg, verkeerde
    knop), dan staat het er bij het opnieuw openen weer, met een balkje erboven om het leeg te maken. Alleen velden die je zelf hebt aangeraakt. */
@@ -3290,7 +3444,7 @@ function showDlg() {
   try { history.pushState({ ...viewOf(), from: history.state && history.state.from, dlg: 1 }, ''); } catch {}
   lockScroll(true); // na pushState: de browser onthoudt dan de echte scrollpositie voor "terug"
 }
-$('#dlg').addEventListener('close', () => { lockScroll(false); draftClosed(); if (history.state && history.state.dlg) history.back(); });
+$('#dlg').addEventListener('close', () => { micStop(); lockScroll(false); draftClosed(); if (history.state && history.state.dlg) history.back(); });
 
 function upsertItem(rec) { state.items[rec.id] = { ...rec, upd: now() }; commit(); }
 function toggleItem(id) {
@@ -3457,6 +3611,8 @@ document.addEventListener('click', e => {
   const act = el.dataset.act, v = el.dataset.v;
   const id = el.closest('[data-id]')?.dataset.id;
   switch (act) {
+    case 'nav': navTo(v); break;
+    case 'mic': micToggle(v); break;
     case 'tab': v === ui.tab ? go(v === 'nu' ? { fase: null } : v === 'sits' ? { sit: null } : {}) : go({ tab: v }); break;
     case 'acc': { const g = el.closest('[data-key]'); setOpen(g.dataset.key, g.dataset.open !== '1'); render(); break; }
     case 'accall': el.dataset.ids.split(',').forEach(k => setOpen(el.dataset.pre + k, v === 'open')); render(); break;
@@ -3671,7 +3827,7 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { planICS, kolfTick, medTick, medICS, parseLog, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
+window.BabyApp = { planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
 setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } }, 30000);
 fotoGC().then(() => setTimeout(() => fotoUpload(), 2500));
 window.addEventListener('online', () => fotoUpload(true));
