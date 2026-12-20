@@ -658,6 +658,30 @@ html.dlgopen{overflow:hidden}
 .micout.ok{font-weight:800;color:var(--text)}
 .micout.warn{font-weight:800;color:var(--text);background:var(--orange-soft);border-radius:10px;padding:6px 9px}
 
+/* ============ v0.21: procenten, vandaag in de grafiek, inspreken met één tik ============ */
+.lday span,.lday.on span{width:9px;height:9px}
+.lday.on span{background:var(--text)}
+.lday.open span,.lday.open.on span{width:9px;height:9px;background:var(--card);box-shadow:0 0 0 2px var(--blue)}
+.lday.open.on span{box-shadow:0 0 0 2px var(--text)}
+.lday.today{background:var(--orange-soft)}
+.lday.today.on{background:color-mix(in srgb,var(--blue) 15%,var(--orange-soft))}
+.lday em{position:absolute;left:50%;transform:translate(-50%,-150%);font-style:normal;font-size:11.5px;font-weight:900;color:var(--text);background:var(--card);border-radius:6px;padding:0 4px;line-height:1.35;white-space:nowrap;box-shadow:0 0 0 1px var(--line);pointer-events:none;z-index:1}
+.lday.today em{left:auto;right:1px;transform:translateY(-150%)}
+.lxax .lnowlab{font-size:12.5px;font-weight:900;color:var(--text);background:var(--orange-soft);border:1.5px solid var(--orange);border-radius:999px;padding:0 8px;margin-top:-1px}
+.ltoday{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:2px 0 8px;padding:8px 12px;border-radius:12px;background:var(--orange-soft)}
+.ltoday span{font-size:13px;font-weight:800}
+.ltoday b{font-size:22px;font-weight:900}
+.ltoday small{margin-left:auto;font-size:12.5px;font-weight:800;color:var(--muted)}
+.mhead,.mrow2{display:grid;grid-template-columns:1.25fr 1fr 1fr .8fr;gap:6px;align-items:baseline;width:100%;text-align:right}
+.mhead{font-size:11px;font-weight:800;color:var(--muted);padding:0 8px 2px}
+.mhead span:first-child,.mrow2 span:first-child{text-align:left}
+.mrow2{border:0;border-top:1px solid var(--line);background:none;padding:8px;font-family:inherit;font-size:13.5px;color:var(--text);cursor:pointer;font-variant-numeric:tabular-nums}
+.mrow2 span{font-weight:700;color:var(--muted)}
+.mrow2 b{font-weight:900}
+.addmic{display:flex;gap:8px;align-items:stretch;margin:6px 0 14px}
+.addmic .bigadd{margin:0;flex:1}
+.addmic .micgo{flex:none;width:58px;font-size:24px;border-radius:16px;padding:0;justify-content:center}
+
 </style>
 </head>
 <body>
@@ -1386,7 +1410,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.20.0', BUILD = '20 december 2026';
+const VERSION = '0.22.0', BUILD = '20 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2398,20 +2422,25 @@ function parseLog(text) {
 }
 const fmtG = v => Math.round(v) + ' g', fmtCm = v => String(Math.round(v * 10) / 10).replace('.', ',') + ' cm';
 const dnum = t => new Date(t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
-function trendCard(title, pts, fmt, minPad) {
+const pctTxt = (a, b) => { if (!(b > 0)) return ''; const p = Math.round((a - b) / b * 1000) / 10; return (p > 0 ? '+' : p < 0 ? '−' : '±') + String(Math.abs(p)).replace('.', ',') + '%'; };
+function trendCard(title, pts, fmt, minPad, pct) {
   if (!pts.length) return '';
   const vs = pts.map(p => p.v), lo0 = Math.min(...vs), hi0 = Math.max(...vs), pad = Math.max((hi0 - lo0) * 0.18, minPad);
   const lo = lo0 - pad, hi = hi0 + pad, t0 = pts[0].t, span = Math.max(1, pts[pts.length - 1].t - t0);
   const X = t => (pts.length === 1 ? 50 : 4 + (t - t0) / span * 92), Y = v => 100 - (v - lo) / (hi - lo) * 100;
   const last = pts[pts.length - 1], prev = pts[pts.length - 2], first = pts[0];
-  const diff = (a, b) => { const d = a.v - b.v, r = Math.round(d * 10) / 10; return (r > 0 ? '+' : r < 0 ? '−' : '±') + fmt(Math.abs(d)); };
+  const diff = (a, b) => { const d = a.v - b.v, r = Math.round(d * 10) / 10; return (r > 0 ? '+' : r < 0 ? '−' : '±') + fmt(Math.abs(d)) + (pct ? ' (' + pctTxt(a.v, b.v) + ')' : ''); };
+  // Elke meting met het verschil ten opzichte van de meting ervoor, in gram en in procenten.
+  const rows = pct && pts.length > 1 ? pts.slice().reverse().map(p => { const q = pts[pts.indexOf(p) - 1];
+    return `<button class="mrow2" data-act="logedit" data-id="${esc(p.id)}"><span>${dnum(p.t)} ${hhmm(p.t)}</span><b>${fmt(p.v)}</b><span>${q ? diff(p, q).replace(/ \(.*$/, '') : 'eerste'}</span><b class="pct">${q ? pctTxt(p.v, q.v) : ''}</b></button>`; }).join('') : '';
   return `<div class="card trend"><div class="tr-h"><h3>${title}</h3><b>${fmt(last.v)}</b></div>
     <small>${prev ? `${diff(last, prev)} sinds ${dnum(prev.t)}${pts.length > 2 ? ` · ${diff(last, first)} sinds ${dnum(first.t)}` : ''}` : 'eerste meting'} · laatst gemeten ${dnum(last.t)} om ${hhmm(last.t)}</small>
     <div class="lwrap"><div class="lyax tyax" aria-hidden="true"><span>${fmt(hi)}</span><span>${fmt(lo)}</span></div>
       <div class="lplot tplot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(p => X(p.t).toFixed(2) + ',' + Y(p.v).toFixed(2)).join(' ')}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
         ${pts.map(p => `<button class="tdot${p === last ? ' on' : ''}" data-act="logedit" data-id="${esc(p.id)}" style="left:${X(p.t).toFixed(2)}%;top:${Y(p.v).toFixed(2)}%" aria-label="${fmt(p.v)} op ${dnum(p.t)}"></button>`).join('')}</div></div>
     <div class="lxax tx" aria-hidden="true"><span>${dnum(first.t)}</span><span>${pts.length > 1 ? dnum(last.t) : ''}</span></div>
-    <p class="hint">${pts.length} ${pts.length === 1 ? 'meting' : 'metingen'}. Tik op een punt om die notitie te openen.</p></div>`;
+    <p class="hint">${pts.length} ${pts.length === 1 ? 'meting' : 'metingen'}. Tik op een punt om die notitie te openen.</p>
+    ${rows ? acc('trendpct', true, 'Verschil per meting', `<div class="mhead"><span>wanneer</span><span>gewicht</span><span>t.o.v. vorige</span><span>in %</span></div>${rows}`) : ''}</div>`;
 }
 function logHTML() {
   const es = logEntries(), asc = es.slice().reverse(), byDay = {};
@@ -2426,8 +2455,8 @@ function logHTML() {
     <h2 class="sithead"><span>📓</span> Logboek</h2>
     ${segHTML('log')}
     <p class="subhead">Schrijf op wat er gebeurt. De app haalt gewicht, lengte en hoofdomtrek uit je tekst en zet ze in een grafiek. Alles is achteraf aan te passen.</p>
-    <button class="btn pow bigadd" data-act="logadd">✍️ Schrijven</button>
-    ${trendCard('⚖️ Gewicht', series('w'), fmtG, 20)}${trendCard('📏 Lengte', series('len'), fmtCm, 0.5)}${trendCard('Hoofdomtrek', series('head'), fmtCm, 0.5)}
+    <div class="addmic"><button class="btn pow bigadd" data-act="logadd">✍️ Schrijven</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="log" aria-label="Notitie inspreken">🎤</button>' : ''}</div>
+    ${trendCard('⚖️ Gewicht', series('w'), fmtG, 20, true)}${trendCard('📏 Lengte', series('len'), fmtCm, 0.5)}${trendCard('Hoofdomtrek', series('head'), fmtCm, 0.5)}
     ${authors.length > 1 ? `<div class="chips logwho">${[['', 'Iedereen'], ...authors].map(([v, l]) => `<button class="chip2${ui.logWho === v ? ' on' : ''}" data-act="logwho" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : ''}
     ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh dayh"><span>${dayLabel(k)}${k >= dayShift(-1) ? ' · ' + kLong(k) : ''}</span><button class="btn mini2" data-act="logexport" data-v="${k}">📤 Deel deze dag</button></h3>` + byDay[k].map(row).join('')).join('')
       || `<div class="empty">${es.length ? 'Geen notities van deze schrijver.' : 'Nog niets geschreven. Tik op Schrijven en typ wat je wilt onthouden.'}</div>`}
@@ -2783,7 +2812,7 @@ function reportHTML(o) {
   const days = [...new Set([...(o.notes ? Object.keys(byDay) : []), ...Object.keys(rf.loose)])].sort();
   const fig = (title, k, fmt, pad) => { const pts = es.filter(x => x[k]).map(x => ({ t: x.at, v: +x[k] })); if (!pts.length) return '';
     const a = pts[0], z = pts[pts.length - 1], d = z.v - a.v, r = Math.round(d * 10) / 10;
-    return `<figure><figcaption>${title}<small>${pts.length === 1 ? fmt(z.v) : `${fmt(a.v)} → ${fmt(z.v)} (${r > 0 ? '+' : r < 0 ? '−' : '±'}${fmt(Math.abs(d))})`} · ${pts.length} ${pts.length === 1 ? 'meting' : 'metingen'}</small></figcaption>${svgChart(pts, fmt, pad)}</figure>`; };
+    return `<figure><figcaption>${title}<small>${pts.length === 1 ? fmt(z.v) : `${fmt(a.v)} → ${fmt(z.v)} (${r > 0 ? '+' : r < 0 ? '−' : '±'}${fmt(Math.abs(d))}${k === 'w' ? ', ' + pctTxt(z.v, a.v) : ''})`} · ${pts.length} ${pts.length === 1 ? 'meting' : 'metingen'}</small></figcaption>${svgChart(pts, fmt, pad)}</figure>`; };
   const charts = o.charts ? fig('Gewicht', 'w', fmtG, 20) + fig('Lengte', 'len', fmtCm, 0.5) + fig('Hoofdomtrek', 'head', fmtCm, 0.5) : '';
   return `<div class="rp"><h1>${esc(rpTitle())}</h1>
     <p class="rp-sub">Periode: ${periodTxt(o)} · ${es.length} ${es.length === 1 ? 'notitie' : 'notities'}${rf.all.length ? ` · ${rf.all.length} ${rf.all.length === 1 ? 'foto' : 'foto\'s'}` : ''} · gemaakt op ${new Date(now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })} om ${hhmm(now())}</p>
@@ -2919,14 +2948,16 @@ function kolfHTML() {
   const lpts = lpt.slice(0, 13).filter(Boolean).join(' '), lptsNow = lpt[12] && lpt[13] ? lpt[12] + ' ' + lpt[13] : '';
   const dshort = k => new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
   const nSkip = Object.values(state.checks).filter(c => c.skip && c.care && kAuto(c.care) === sel).length;
+  const yk = kShift(-1), ySum = first && yk >= first ? sum(yk) : null;
   const lineCard = logs.length ? `<div class="card linecard"><h3>📈 Hoeveelheid per dag</h3>
+    <div class="ltoday"><span>Vandaag tot nu toe</span><b>${sum(tk)} ml</b>${ySum != null ? `<small>gisteren ${ySum} ml</small>` : ''}</div>
     <div class="lwrap"><div class="lyax" aria-hidden="true"><span>${ltop}</span><span>${ltop / 2}</span><span>0</span></div>
       <div class="lplot"><i class="lg" style="top:0"></i><i class="lg" style="top:50%"></i>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${lpts}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>${lptsNow ? `<polyline class="lnow" points="${lptsNow}" fill="none" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : ''}</svg>
-        ${ldays.map((k, i) => `<button class="lday${k === sel ? ' on' : ''}${i === 13 ? ' open' : ''}" data-act="kolfday" data-v="${k}" style="left:${(i / 14 * 100).toFixed(3)}%" ${lvals[i] == null ? 'disabled' : ''} aria-label="${kLabel(k)}: ${lvals[i] == null ? 'geen gegevens' : lvals[i] + ' ml'}">${lvals[i] == null ? '' : `<span style="top:${ly(lvals[i]).toFixed(2)}%"></span>`}</button>`).join('')}
+        ${ldays.map((k, i) => `<button class="lday${k === sel ? ' on' : ''}${i === 13 ? ' open today' : ''}" data-act="kolfday" data-v="${k}" style="left:${(i / 14 * 100).toFixed(3)}%" ${lvals[i] == null ? 'disabled' : ''} aria-label="${kLabel(k)}: ${lvals[i] == null ? 'geen gegevens' : lvals[i] + ' ml'}">${lvals[i] == null ? '' : `<span style="top:${ly(lvals[i]).toFixed(2)}%"></span>${i === 13 || k === sel ? `<em style="top:${ly(lvals[i]).toFixed(2)}%">${lvals[i]}</em>` : ''}`}</button>`).join('')}
       </div></div>
-    <div class="lxax" aria-hidden="true"><span>${dshort(ldays[0])}</span><span>${dshort(ldays[7])}</span><span>vandaag</span></div>
-    <p class="hint">In ml per dag, de laatste 14 dagen. Tik op een dag om hem te bekijken. Vandaag loopt nog: open bolletje, gestreepte lijn.</p>
+    <div class="lxax" aria-hidden="true"><span>${dshort(ldays[0])}</span><span>${dshort(ldays[7])}</span><span class="lnowlab">Vandaag</span></div>
+    <p class="hint">In ml per dag, de laatste 14 dagen. Tik op een dag om hem te bekijken. Vandaag loopt nog: open bolletje, gestreepte lijn en een gekleurde baan.</p>
     <div class="dayd"><div class="dd-h"><b>${kLabel(sel)}</b><b>${sum(sel)} ml</b></div>
       <small>${dl.length}× gekolfd${dg.length ? ' · gemiddeld ' + durTxt(avg(dg)) + ' ertussen' : ''}${nSkip ? ' · ' + nSkip + ' overgeslagen' : ''}</small>
       ${dl.map(x => `<button class="dsess" data-id="${esc(x.id)}" data-act="kolfedit"><b>${hhmm(x.at)}</b><b>${kTot(x)} ml</b><span>${gaps[x.id] != null ? durTxt(gaps[x.id]) + ' na de vorige' : ''}</span><i>›</i></button>`).join('')}
@@ -2942,7 +2973,7 @@ function kolfHTML() {
         ? `<button class="tile nexttile" data-act="slot" data-v="${nx.care}"><em class="nextchip">Volgende</em><b>${slotState(nx) === 'later' ? hhmm(nx.ws) + '–' + hhmm(nx.we) : 'Nu'}</b><small>kolven · ${slotState(nx) === 'later' ? 'over ' + durTxt(nx.ws - now()) : nextTxt(nx)}</small></button>`
         : '<div class="tile static"><b>–</b><small>geen kolfmoment gepland</small></div>'; })()}
     </div>
-    <button class="btn pow bigadd" data-act="kolfadd">＋ Kolfsessie noteren</button>
+    <div class="addmic"><button class="btn pow bigadd" data-act="kolfadd">＋ Kolfsessie noteren</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="kolf" aria-label="Kolfsessie inspreken">🎤</button>' : ''}</div>
     ${timerHTML()}
     ${planHTML()}
     ${lineCard}${gapCard}
@@ -3316,8 +3347,8 @@ function parseKolfSpeech(text) {
   s = s.replace(/(\d)\s*(ml|cc|min)\b/g, '$1 $2');
   const items = [];
   for (const w of s.split(/[^a-z0-9.,]+/).map(x => x.replace(/^[.,]+|[.,]+$/g, '')).filter(Boolean)) {
-    if (/^(links|linker|linkse|linkerborst|linkerkant)$/.test(w)) items.push({ k: 'l' });
-    else if (/^(rechts|rechter|rechtse|rechterborst|rechterkant)$/.test(w)) items.push({ k: 'r' });
+    if (/^(links?|linx|lynx|lings|linkse|linker\w*)$/.test(w)) items.push({ k: 'l' });
+    else if (/^(rechts?|regts|rechtse|rechter\w*)$/.test(w)) items.push({ k: 'r' });
     else if (/^(totaal|samen|alles)$/.test(w)) items.push({ k: 'tot' });
     else if (/^(minuten|minuut|minuutjes|min)$/.test(w)) items.push({ u: 'min' });
     else if (/^(opslaan|bewaar|bewaren)$/.test(w)) out.save = true;
@@ -3335,6 +3366,22 @@ function parseKolfSpeech(text) {
   out.any = out.l != null || out.r != null || out.tot != null || out.min != null;
   return out;
 }
+/* Dicteren: de spraakherkenning geeft losse woorden zonder leestekens. "punt", "komma", "vraagteken", "uitroepteken", "dubbele punt",
+   "puntkomma" en "nieuwe regel" worden hier leestekens; zinnen krijgen een hoofdletter. "het punt", "een punt" enz. blijven woorden. */
+function spokenPunct(t, capFirst) {
+  let s = ' ' + t.replace(/\s+/g, ' ') + ' ';
+  s = s.replace(/(\d) komma (\d)/gi, '$1,$2').replace(/(\d) punt (\d)/gi, '$1.$2');
+  s = s.replace(/ nieuwe (regel|alinea|lijn)\b[.,]?/gi, '\n').replace(/ puntkomma\b/gi, ';').replace(/ dubbele ?punt\b/gi, ':').replace(/ vraagteken\b/gi, '?').replace(/ uitroepteken\b/gi, '!').replace(/ komma\b/gi, ',');
+  s = s.replace(/ punt\b/gi, (m0, off, str) => (/(^|[\s(])(het|een|dat|dit|elk|ieder|geen|op|welk|hetzelfde|ander|laatste|eerste)$/i.test(str.slice(0, off)) ? m0 : '.'));
+  s = s.replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/ ([.,;:?!])/g, '$1').replace(/([.,;:?!])(?=[^\s\d.,;:?!])/g, '$1 ').replace(/([.,;:?!])\1+/g, '$1').trim();
+  s = s.replace(/([.?!]\s+|\n)(\p{Ll})/gu, (m0, a, b) => a + b.toUpperCase());
+  return capFirst ? s.replace(/^(\p{Ll})/u, c => c.toUpperCase()) : s;
+}
+/* Voegt de stukjes van de herkenning samen. Android geeft elk volgend stuk soms inclusief alles ervoor; dat mag niet dubbel komen. */
+function mergeSpeech(parts) { let a = '';
+  for (const p of parts) { const t = (p || '').trim(); if (!t) continue; const la = a.toLowerCase(), lt = t.toLowerCase();
+    a = !a || lt.startsWith(la) ? t : la.endsWith(lt) ? a : a + ' ' + t; }
+  return a; }
 let mic = null;
 const micOut = (t, cls) => { const el = $('#micOut'); if (el) { el.textContent = t; el.className = 'hint micout' + (cls ? ' ' + cls : ''); } };
 const micBtn = on => { const b = $('#dlg [data-act=mic]'); if (b) { b.classList.toggle('on', on); b.textContent = on ? '⏹ Luistert… tik om te stoppen' : '🎤 Inspreken'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); } };
@@ -3350,18 +3397,22 @@ function micToggle(kind) {
 function micRun(kind, again) {
   let rec; try { rec = new SR(); } catch { micOut('Inspreken werkt niet in deze browser. Gebruik de microfoon op je toetsenbord.', 'warn'); return; }
   const ta = kind === 'log' ? $('#logForm [name=text]') : null;
-  rec.lang = 'nl-NL'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  rec.lang = 'nl-NL'; rec.interimResults = true; rec.continuous = kind === 'log'; rec.maxAlternatives = kind === 'kolf' ? 4 : 1; // logboek: aan één stuk luisteren, minder haperen
   const m = mic = { rec, kind, base: ta ? ta.value : '', text: '', final: false, heard: again, stopped: false, err: '' };
-  const join = t => (m.base && !/\s$/.test(m.base) ? m.base + ' ' : m.base) + t;
+  const join = t => { let d = spokenPunct(t, !m.base.trim() || /[.!?\n]\s*$/.test(m.base)); if (!d) return m.base;
+    if (/^[.,;:?!]/.test(d) && (!m.base.trim() || /[.,;:?!]\s*$/.test(m.base))) d = d.replace(/^[.,;:?!\s]+/, ''); // geen dubbel leesteken
+    if (!d) return m.base;
+    return /^[.,;:?!]/.test(d) ? m.base.replace(/[ \t]+$/, '') + d : (m.base && !/\s$/.test(m.base) ? m.base + ' ' : m.base) + d; };
   m.timer = setTimeout(() => { if (mic === m && !m.text) { m.err = 'stil'; micStop(); } }, 12000);
-  rec.onresult = e => { let t = '', fin = true; for (let i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (!e.results[i].isFinal) fin = false; }
-    m.text = t.trim(); m.final = fin; m.heard = true;
+  rec.onresult = e => { const parts = []; let fin = true; for (let i = 0; i < e.results.length; i++) { parts.push(e.results[i][0].transcript); if (!e.results[i].isFinal) fin = false; }
+    m.text = mergeSpeech(parts); m.final = fin; m.heard = true;
+    const lastR = e.results[e.results.length - 1]; m.alts = []; for (let i = 0; lastR && i < lastR.length; i++) m.alts.push(lastR[i].transcript.trim());
     if (ta) { ta.value = join(m.text); if (fin) ta.dispatchEvent(new Event('input', { bubbles: true })); }
     else micOut('… ' + m.text); };
   rec.onerror = e => { m.err = e.error || 'fout'; };
   rec.onend = () => { clearTimeout(m.timer); if (mic !== m) return; mic = null;
     if (ta && m.text) { ta.value = join(m.text); ta.dispatchEvent(new Event('input', { bubbles: true })); }
-    if (kind === 'kolf' && m.text) { micBtn(false); micKolf(m.text); return; }
+    if (kind === 'kolf' && m.text) { micBtn(false); micKolf(m.text, m.alts); return; }
     if (kind === 'log' && m.text && !m.stopped && !m.err && $('#logForm')) { micRun('log', true); return; } // blijf luisteren tot je stopt of stil bent
     micBtn(false);
     const msg = { 'not-allowed': 'Geen toestemming voor de microfoon. Sta die toe in de instellingen van je browser.', 'service-not-allowed': 'Spraakherkenning staat uit op deze telefoon (bij iPhone: Siri en dicteren aanzetten). Gebruik anders de microfoon op je toetsenbord.',
@@ -3369,10 +3420,13 @@ function micRun(kind, again) {
     if (msg && !(kind === 'log' && m.heard && m.err === 'stil')) micOut(msg, 'warn');
     else if (kind === 'log') micOut(m.heard ? 'Gestopt met luisteren. Lees je tekst even na.' : 'Niets gehoord. Tik op Inspreken en praat gewoon.');
     else micOut('Niets gehoord. Zeg bijvoorbeeld: “links 40, rechts 55”.'); };
-  try { rec.start(); micBtn(true); if (!again) micOut(kind === 'log' ? 'Praat maar. Je tekst komt in het vak.' : 'Zeg bijvoorbeeld: “links 40, rechts 55”.'); }
+  try { rec.start(); micBtn(true); if (!again) micOut(kind === 'log' ? 'Praat maar. Zeg “punt”, “komma” of “nieuwe regel” voor leestekens.' : 'Zeg bijvoorbeeld: “links 40, rechts 55”.'); }
   catch { mic = null; clearTimeout(m.timer); micBtn(false); micOut('Inspreken lukt nu niet. Gebruik de microfoon op je toetsenbord.', 'warn'); }
 }
-function micKolf(text) {
+function micKolf(text0, alts) {
+  // De herkenning geeft soms meerdere lezingen van dezelfde zin: neem de lezing waar het meeste uit te halen valt.
+  const score = q => (q.l != null) + (q.r != null) + (q.tot != null) + (q.min != null ? 0.5 : 0) - q.loose.length;
+  const cands = [text0, ...(alts || [])].filter((t, i, a) => t && a.indexOf(t) === i), text = cands.reduce((b, t) => (score(parseKolfSpeech(t)) > score(parseKolfSpeech(b)) ? t : b), cands[0]);
   const f = $('#kolfForm'); if (!f) return; const p = parseKolfSpeech(text), set = (n, v) => { const el = f.elements[n]; if (el && String(el.value) !== String(v)) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } };
   if (p.l != null || p.r != null) { if (p.l != null) set('l', p.l); if (p.r != null) set('r', p.r); set('tot', ''); }
   else if (p.tot != null) { set('tot', p.tot); set('l', ''); set('r', ''); }
@@ -3383,7 +3437,7 @@ function micKolf(text) {
   if (p.save && (p.l != null || p.r != null || p.tot != null) && !p.loose.length) { f.requestSubmit ? f.requestSubmit() : f.querySelector('[type=submit]').click(); }
 }
 const micHTML = kind => (SR ? `<div class="microw"><button type="button" class="btn mic" data-act="mic" data-v="${kind}" aria-pressed="false">🎤 Inspreken</button>
-    <p class="hint micout" id="micOut">${kind === 'kolf' ? 'Zeg bijvoorbeeld: “links 40, rechts 55”. Met “opslaan” erachter slaat hij meteen op.' : 'Praat gewoon; je tekst komt in het vak. Tik nog een keer om te stoppen.'}</p></div>`
+    <p class="hint micout" id="micOut">${kind === 'kolf' ? 'Zeg bijvoorbeeld: “links 40, rechts 55”. Met “opslaan” erachter slaat hij meteen op.' : 'Praat gewoon; je tekst komt in het vak. Zeg “punt”, “komma”, “vraagteken” of “nieuwe regel” voor leestekens. Tik nog een keer om te stoppen.'}</p></div>`
   : kind === 'log' ? '<p class="hint micout" id="micOut">Inspreken kan met de microfoon op je toetsenbord.</p>' : '');
 
 /* ───────── Concepten ─────────
@@ -3613,6 +3667,7 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'nav': navTo(v); break;
     case 'mic': micToggle(v); break;
+    case 'micgo': v === 'log' ? openLog() : openKolf(); if (!mic) micToggle(v); break;
     case 'tab': v === ui.tab ? go(v === 'nu' ? { fase: null } : v === 'sits' ? { sit: null } : {}) : go({ tab: v }); break;
     case 'acc': { const g = el.closest('[data-key]'); setOpen(g.dataset.key, g.dataset.open !== '1'); render(); break; }
     case 'accall': el.dataset.ids.split(',').forEach(k => setOpen(el.dataset.pre + k, v === 'open')); render(); break;
@@ -3827,7 +3882,7 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
+window.BabyApp = { planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
 setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } }, 30000);
 fotoGC().then(() => setTimeout(() => fotoUpload(), 2500));
 window.addEventListener('online', () => fotoUpload(true));
