@@ -547,6 +547,47 @@ button.weeks{border:0;text-align:left;line-height:1.3;border-radius:14px;padding
 .knr{font-style:normal;min-width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--text);color:var(--card);font-size:12px;font-weight:900}
 .krun{margin-left:10px;font-size:12.5px;font-weight:800;color:var(--muted);background:var(--line);border-radius:999px;padding:1px 9px;white-space:nowrap}
 
+/* ============ v0.16: timer en logboek ============ */
+.timerstart{margin:-6px 0 14px}
+.timercard{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;background:var(--orange-soft);border-color:var(--orange)}
+.timercard > b{font-size:54px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+.timercard small{font-size:13.5px;font-weight:800}
+.timercard .bigadd{margin:8px 0 4px}
+.timercard .btn:not(.bigadd){align-self:stretch}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.grid3 .f{font-size:12.5px}
+dialog textarea[name=text]{min-height:150px;font-size:16px;line-height:1.45}
+.logseen{min-height:18px;color:var(--text);font-weight:800;margin:-4px 0 10px}
+.trend .tr-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.trend .tr-h h3{margin:0}
+.trend .tr-h b{font-size:24px;font-weight:900}
+.trend > small{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:2px 0 6px}
+.tyax{width:56px}
+.tplot{height:150px}
+.tdot{position:absolute;width:30px;height:30px;transform:translate(-50%,-50%);border:0;padding:0;background:transparent;border-radius:50%;cursor:pointer}
+.tdot::before{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:var(--blue);box-shadow:0 0 0 2px var(--card)}
+.tdot.on::before{width:14px;height:14px;background:var(--text)}
+.lxax.tx{padding-left:62px}
+.item.lent .ktime{background:var(--mint);color:#23304F}
+.ltext{font-size:15px;font-weight:700;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* ============ v0.16: logboek delen ============ */
+.dayh{display:flex;align-items:center;gap:8px}
+.dayh span{flex:1;min-width:0}
+.dayh .mini2{margin-left:0;flex:none}
+.logwho{padding-bottom:2px}
+.rpwrap{padding:14px}
+.rpbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;position:sticky;top:0;background:var(--paper);padding:6px 0;z-index:2}
+.rpbar .btn{padding:8px 10px;font-size:13.5px}
+dialog .rp{background:#FFF8EF;border-radius:14px;padding:12px}
+#printRoot{display:none}
+@media print{
+  html.printing body > *:not(#printRoot){display:none!important}
+  html.printing dialog{display:none!important}
+  html.printing #printRoot{display:block;padding:0}
+  html.printing body{background:#fff;padding:0}
+}
+
 </style>
 </head>
 <body>
@@ -1275,7 +1316,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.15.1', BUILD = '19 december 2026';
+const VERSION = '0.16.0', BUILD = '20 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2152,6 +2193,259 @@ function medTick() {
   }
 }
 
+/* ───────── Timer bij het kolven (alleen als je wilt) ─────────
+   De lopende timer staat in de gedeelde lijst (checks.ktimer): hij loopt door als de app dicht gaat en de ander ziet hem ook.
+   Stoppen opent het gewone formulier, met het begintijdstip en de duur al ingevuld. */
+const ktimer = () => { const t = state.checks.ktimer; return t && t.on && t.start ? t : null; };
+const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return (h ? h + ':' + p2(Math.floor(s % 3600 / 60)) : Math.floor(s / 60)) + ':' + p2(s % 60); };
+function setTimer(on) { state.checks.ktimer = { id: 'ktimer', on: !!on, start: on ? now() : 0, upd: newer(state.checks.ktimer), ...stamp() }; }
+const timerHTML = () => { const t = ktimer(); return t
+  ? `<div class="card timercard"><small>⏱ Bezig met kolven</small><b data-ktimer="${t.start}">${clock(now() - t.start)}</b><small>gestart om ${hhmm(t.start)}${t.by ? ' door ' + esc(t.by) : ''}</small>
+      <button class="btn pow bigadd" data-act="timerstop">Stop en noteer</button><button class="btn" data-act="timerclear">Timer wissen</button></div>`
+  : '<button class="btn addrow timerstart" data-act="timerstart">⏱ Timer starten (als je wilt)</button>'; };
+setInterval(() => { document.querySelectorAll('[data-ktimer]').forEach(el => { el.textContent = clock(now() - (+el.dataset.ktimer)); }); }, 1000);
+
+/* ───────── Logboek ─────────
+   Vrij typen, met tijdstip. De app herkent gewicht, lengte en hoofdomtrek in de tekst (met vaste patronen, op het toestel zelf)
+   en bewaart die als losse getallen bij de notitie, zodat ze in een grafiek kunnen en achteraf aan te passen zijn. */
+const LOG = '_log';
+const logEntries = () => live('notes').filter(n => n.sit === LOG && n.at).sort((a, b) => b.at - a.at);
+const numNL = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+function parseLog(text) {
+  let s = ' ' + String(text || '').toLowerCase().replace(/\s+/g, ' ') + ' ';
+  const out = { w: null, len: null, head: null, day: 0, hm: null };
+  // hoofdomtrek eerst, zodat "31 cm" daarna niet als lengte telt
+  let m = /(?:hoofd\s?omtrek|schedelomtrek)\D{0,14}(\d{2}(?:[.,]\d)?)(?:\s*cm)?/.exec(s);
+  if (m) { const v = numNL(m[1]); if (v >= 15 && v <= 60) { out.head = v; s = s.replace(m[0], ' '); } }
+  m = /\blengte\b\D{0,14}(\d{2}(?:[.,]\d)?)(?![\d.,])/.exec(s) || /(?:^|[^\d.,])(\d{2}(?:[.,]\d)?)\s*(?:cm|centimeter)\b/.exec(s);
+  if (m) { const v = numNL(m[1]); if (v >= 20 && v <= 110) out.len = v; }
+  // gewicht: "2140 gram", "2.140 g", "2,14 kg", of een getal vlak na gewicht/weegt/woog. Niet: "35 gram aangekomen", "+120 gram".
+  const cands = [];
+  for (const g of s.matchAll(/(?:^|[^\d.,])(\d[.]\d{3}|\d{3,4})\s*(?:g|gr|gram|grammen)\b(?=(.{0,16}))/g)) {
+    if (/[+\-−]/.test(s[g.index]) || /aangekomen|afgevallen|erbij|eraf|gegroeid|meer|minder|zwaarder|lichter/.test(g[2])) continue;
+    cands.push({ v: +g[1].replace('.', ''), i: g.index });
+  }
+  for (const g of s.matchAll(/(?:^|[^\d.,])(\d{1,2}[.,]\d{1,3}|\d{1,2})\s*(?:kg|kilo)\b/g)) cands.push({ v: Math.round(numNL(g[1]) * 1000), i: g.index });
+  for (const g of s.matchAll(/(?:gewicht|weegt|woog|gewogen|weegt nu)\D{0,14}(\d[.]\d{3}|\d{3,4}|\d[.,]\d{1,3})(?![\d.,]|\s*(?:cm|ml|g|gr|gram|grammen|kg|kilo)\b)/g)) {
+    const raw = g[1], v = /^\d[.]\d{3}$/.test(raw) ? +raw.replace('.', '') : /[.,]/.test(raw) ? Math.round(numNL(raw) * 1000) : +raw;
+    cands.push({ v, i: g.index, kw: 1 });
+  }
+  const ok = cands.filter(c => c.v >= 300 && c.v <= 15000);
+  if (ok.length) {
+    // Een getal dat over vroeger gaat ("geboortegewicht was …", "woog …") telt pas als er niets anders is.
+    for (const c of ok) c.past = /(?:geboortegewicht|\bwas\b|\bwoog\b)\D{0,10}$/.test(s.slice(0, c.i + 1)) ? 1 : 0;
+    const key = s.search(/weegt|gewogen|gewicht/);
+    ok.sort((a, b) => a.past - b.past || (key < 0 ? a.i - b.i : Math.abs(a.i - key) - Math.abs(b.i - key)));
+    out.w = ok[0].v;
+  }
+  out.day = /\beergisteren\b/.test(s) ? -2 : /\bgisteren\b/.test(s) ? -1 : 0;
+  m = /\bom\s+([01]?\d|2[0-3])[:.u]([0-5]\d)\b/.exec(s) || /\b([01]?\d|2[0-3]):([0-5]\d)\b/.exec(s) || /\b([01]?\d|2[0-3])[.u]([0-5]\d)\s*uur\b/.exec(s);
+  if (m) out.hm = [+m[1], +m[2]];
+  return out;
+}
+const fmtG = v => Math.round(v) + ' g', fmtCm = v => String(Math.round(v * 10) / 10).replace('.', ',') + ' cm';
+const dnum = t => new Date(t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+function trendCard(title, pts, fmt, minPad) {
+  if (!pts.length) return '';
+  const vs = pts.map(p => p.v), lo0 = Math.min(...vs), hi0 = Math.max(...vs), pad = Math.max((hi0 - lo0) * 0.18, minPad);
+  const lo = lo0 - pad, hi = hi0 + pad, t0 = pts[0].t, span = Math.max(1, pts[pts.length - 1].t - t0);
+  const X = t => (pts.length === 1 ? 50 : 4 + (t - t0) / span * 92), Y = v => 100 - (v - lo) / (hi - lo) * 100;
+  const last = pts[pts.length - 1], prev = pts[pts.length - 2], first = pts[0];
+  const diff = (a, b) => { const d = a.v - b.v, r = Math.round(d * 10) / 10; return (r > 0 ? '+' : r < 0 ? '−' : '±') + fmt(Math.abs(d)); };
+  return `<div class="card trend"><div class="tr-h"><h3>${title}</h3><b>${fmt(last.v)}</b></div>
+    <small>${prev ? `${diff(last, prev)} sinds ${dnum(prev.t)}${pts.length > 2 ? ` · ${diff(last, first)} sinds ${dnum(first.t)}` : ''}` : 'eerste meting'} · laatst gemeten ${dnum(last.t)} om ${hhmm(last.t)}</small>
+    <div class="lwrap"><div class="lyax tyax" aria-hidden="true"><span>${fmt(hi)}</span><span>${fmt(lo)}</span></div>
+      <div class="lplot tplot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(p => X(p.t).toFixed(2) + ',' + Y(p.v).toFixed(2)).join(' ')}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+        ${pts.map(p => `<button class="tdot${p === last ? ' on' : ''}" data-act="logedit" data-id="${esc(p.id)}" style="left:${X(p.t).toFixed(2)}%;top:${Y(p.v).toFixed(2)}%" aria-label="${fmt(p.v)} op ${dnum(p.t)}"></button>`).join('')}</div></div>
+    <div class="lxax tx" aria-hidden="true"><span>${dnum(first.t)}</span><span>${pts.length > 1 ? dnum(last.t) : ''}</span></div>
+    <p class="hint">${pts.length} ${pts.length === 1 ? 'meting' : 'metingen'}. Tik op een punt om die notitie te openen.</p></div>`;
+}
+function logHTML() {
+  const es = logEntries(), asc = es.slice().reverse(), byDay = {};
+  const authors = [...new Map(es.filter(x => x.by).map(x => [x.by, firstName(x.byn || x.by)])).entries()];
+  if (ui.logWho && !authors.some(a => a[0] === ui.logWho)) ui.logWho = '';
+  es.filter(x => !ui.logWho || x.by === ui.logWho).forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
+  const series = k => asc.filter(x => x[k] != null && x[k] !== '').map(x => ({ t: x.at, v: +x[k], id: x.id }));
+  const chips = x => [x.w ? `<span class="badge must">⚖️ ${fmtG(x.w)}</span>` : '', x.len ? `<span class="badge handig">📏 ${fmtCm(x.len)}</span>` : '', x.head ? `<span class="badge luxe">hoofdomtrek ${fmtCm(x.head)}</span>` : ''].join('');
+  const row = x => `<div class="item klog lent" data-id="${esc(x.id)}"><button class="ktime" data-act="logedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
+    <div class="body" data-act="logedit"><div class="ltext">${esc(x.text)}</div><div class="meta">${x.by ? who(x.by, x.byn, x.at) + `<span class="when">${esc(firstName(x.byn || x.by))}${x.edBy && x.edBy !== x.by ? ' · aangepast door ' + esc(firstName(x.edByn || x.edBy)) : ''}</span>` : ''}${chips(x)}</div></div></div>`;
+  return `<button class="btn back" data-act="faseback">← Start</button>
+    <h2 class="sithead"><span>📓</span> Logboek</h2>
+    <p class="subhead">Schrijf op wat er gebeurt. De app haalt gewicht, lengte en hoofdomtrek uit je tekst en zet ze in een grafiek. Alles is achteraf aan te passen.</p>
+    <button class="btn pow bigadd" data-act="logadd">✍️ Schrijven</button>
+    ${trendCard('⚖️ Gewicht', series('w'), fmtG, 20)}${trendCard('📏 Lengte', series('len'), fmtCm, 0.5)}${trendCard('Hoofdomtrek', series('head'), fmtCm, 0.5)}
+    ${authors.length > 1 ? `<div class="chips logwho">${[['', 'Iedereen'], ...authors].map(([v, l]) => `<button class="chip2${ui.logWho === v ? ' on' : ''}" data-act="logwho" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : ''}
+    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh dayh"><span>${dayLabel(k)}${k >= dayShift(-1) ? ' · ' + kLong(k) : ''}</span><button class="btn mini2" data-act="logexport" data-v="${k}">📤 Deel deze dag</button></h3>` + byDay[k].map(row).join('')).join('')
+      || `<div class="empty">${es.length ? 'Geen notities van deze schrijver.' : 'Nog niets geschreven. Tik op Schrijven en typ wat je wilt onthouden.'}</div>`}
+    ${es.length ? '<button class="btn addrow" data-act="logexport" data-v="">📤 Exporteren of delen (tekst en grafieken)</button>' : ''}`;
+}
+const locISO = t => new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+const fld = v => (v == null || v === '' ? '' : String(v).replace('.', ','));
+function openLog(id) {
+  const x = id ? state.notes[id] : null, base = x ? x.at : now();
+  const draft = x ? '' : localStorage.getItem('bp:logdraft') || '';
+  const text = x ? x.text : draft, seen = parseLog(text);
+  // Een veld dat afwijkt van wat de tekst oplevert is eerder met de hand aangepast: dat blijft staan.
+  const man = k => (x && (x[k] ?? null) !== seen[k] ? 'data-touched="1"' : '');
+  const val = k => (x ? fld(x[k]) : fld(seen[k]));
+  $('#dlg').innerHTML = `<form id="logForm" data-id="${esc(id || '')}" data-base="${base}">
+    <h3>📓 ${x ? 'Notitie aanpassen' : 'Schrijven'}</h3>
+    <label class="f">Wat wil je vastleggen?<textarea name="text" rows="6" required maxlength="2000" placeholder="Bijvoorbeeld: gewogen, 2140 gram. Lengte 45 cm. Dronk voor het eerst zelf.">${esc(text)}</textarea></label>
+    <p class="hint logseen" id="logSeen"></p>
+    <label class="f">Wanneer<input name="at" type="datetime-local" required value="${locISO(base)}" ${x ? 'data-touched="1"' : ''}></label>
+    <div class="grid3">
+      <label class="f">Gewicht (gram)<input name="w" type="text" inputmode="numeric" value="${val('w')}" ${man('w')} autocomplete="off"></label>
+      <label class="f">Lengte (cm)<input name="len" type="text" inputmode="decimal" value="${val('len')}" ${man('len')} autocomplete="off"></label>
+      <label class="f">Hoofdomtrek (cm)<input name="head" type="text" inputmode="decimal" value="${val('head')}" ${man('head')} autocomplete="off"></label>
+    </div>
+    <p class="hint">De app vult deze velden in uit je tekst. Klopt iets niet, pas het hier aan: wat je zelf invult blijft staan.</p>
+    <div class="actions">
+      ${x ? '<button type="button" class="btn danger left" data-act="logdel">Verwijderen</button>' : ''}
+      <button type="button" class="btn" data-act="closedlg">Annuleren</button>
+      <button class="btn pow" type="submit">Opslaan</button>
+    </div></form>`;
+  showDlg(); logSync();
+}
+/* Tijdens het typen: velden die je niet zelf hebt aangeraakt volgen de tekst. */
+function logSync(changed) {
+  const f = $('#logForm'); if (!f) return;
+  if (changed && changed.name !== 'text') { changed.dataset.touched = '1'; }
+  const text = f.elements.text.value, seen = parseLog(text);
+  for (const k of ['w', 'len', 'head']) { const el = f.elements[k]; if (!el.dataset.touched) el.value = fld(seen[k]); }
+  const at = f.elements.at;
+  if (!at.dataset.touched) { const d = new Date(+f.dataset.base); if (seen.day) d.setDate(d.getDate() + seen.day); if (seen.hm) d.setHours(seen.hm[0], seen.hm[1], 0, 0); at.value = locISO(d.getTime()); }
+  const bits = [seen.w ? 'gewicht ' + fmtG(seen.w) : '', seen.len ? 'lengte ' + fmtCm(seen.len) : '', seen.head ? 'hoofdomtrek ' + fmtCm(seen.head) : '',
+    !at.dataset.touched && (seen.day || seen.hm) ? 'tijdstip ' + (seen.day === -1 ? 'gisteren' : seen.day === -2 ? 'eergisteren' : '') + (seen.hm ? ' ' + p2(seen.hm[0]) + ':' + p2(seen.hm[1]) : '') : ''].filter(Boolean);
+  $('#logSeen').textContent = bits.length ? 'Herkend in je tekst: ' + bits.join(' · ') : text.trim() ? 'Geen gewicht of lengte herkend. Dat hoeft ook niet; je kunt ze hieronder zelf invullen.' : '';
+  if (!f.dataset.id) localStorage.setItem('bp:logdraft', text);
+}
+function saveLog(f, d) {
+  const text = (d.get('text') || '').trim(), at = new Date(d.get('at')).getTime();
+  if (!text || !at) return false;
+  const pos = k => { const v = numNL(d.get(k)); return v != null && v > 0 ? v : null; };
+  const id = f.dataset.id || uid(), old = state.notes[id] || { addedAt: now(), ...stamp() };
+  const m = me(), ed = f.dataset.id && m && old.by && m.ini !== old.by ? { edBy: m.ini, edByn: m.name, edAt: now() } : {};
+  state.notes[id] = { ...old, ...ed, id, sit: LOG, kind: 'log', at, text, w: pos('w') != null ? Math.round(pos('w')) : null, len: pos('len'), head: pos('head'), upd: newer(state.notes[id]) };
+  if (!f.dataset.id) localStorage.removeItem('bp:logdraft');
+  return true;
+}
+async function copyLog() {
+  const txt = 'Logboek\n' + logEntries().slice().reverse().map(x => `\n${new Date(x.at).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })} ${hhmm(x.at)}${x.by ? ' (' + x.by + ')' : ''}\n${x.text}` +
+    ([x.w ? 'gewicht ' + fmtG(x.w) : '', x.len ? 'lengte ' + fmtCm(x.len) : '', x.head ? 'hoofdomtrek ' + fmtCm(x.head) : ''].filter(Boolean).join(' · ').replace(/^(.+)$/, '\n[$1]'))).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('Logboek gekopieerd.'); } catch { prompt('Kopieer het logboek:', txt); }
+}
+
+/* ───────── Logboek exporteren en delen ─────────
+   Eén rapport (tekst, metingen en grafieken) voor een zelf gekozen periode. Te bekijken in de app, af te drukken of als PDF te bewaren,
+   als los bestand te delen, of als platte tekst te kopiëren. Het rapport is op zichzelf staand: eigen opmaak, grafieken als SVG. */
+const RP_CSS = `.rp{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;color:#23304F;line-height:1.45;font-size:15px}
+.rp h1{font-size:24px;margin:0 0 2px;font-weight:900}.rp .rp-sub{color:#5F6A85;font-size:13px;font-weight:700;margin:0 0 14px}
+.rp h2{font-size:16px;font-weight:900;margin:20px 0 8px;padding-bottom:4px;border-bottom:2px solid #EADFCF}
+.rp figure{margin:0 0 14px;border:1.5px solid #EADFCF;border-radius:14px;padding:10px;background:#fff;break-inside:avoid}
+.rp figcaption{font-weight:900;font-size:15px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rp figcaption small{font-weight:700;color:#5F6A85;font-size:12.5px}.rp svg{display:block;width:100%;height:auto;margin-top:6px}
+.rp .rp-e{margin:0 0 10px;padding:9px 12px;border:1.5px solid #EADFCF;border-left:5px solid #4F86D8;border-radius:12px;background:#fff;break-inside:avoid}
+.rp .rp-e.b{border-left-color:#F59E3D}.rp .rp-m{font-size:13px;font-weight:900;margin-bottom:2px}.rp .rp-m span{font-weight:700;color:#5F6A85}
+.rp .rp-t{white-space:pre-wrap;overflow-wrap:anywhere}.rp .rp-v{margin-top:4px;font-size:13px;font-weight:800;color:#23304F;background:#FFF3E3;border-radius:8px;padding:2px 8px;display:inline-block}
+.rp .rp-f{margin-top:18px;color:#5F6A85;font-size:12px;font-weight:700}.rp .rp-none{color:#5F6A85;font-weight:700}`;
+document.head.insertAdjacentHTML('beforeend', `<style id="rpcss">${RP_CSS}</style>`);
+const dlong = k => new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+function rangeOf(preset) {
+  const t = dayShift(0);
+  return preset === 'today' ? [t, t] : preset === 'yest' ? [dayShift(-1), dayShift(-1)] : preset === '7' ? [dayShift(-6), t] : preset && preset.startsWith('day:') ? [preset.slice(4), preset.slice(4)] : ['', ''];
+}
+const inRange = (x, o) => { const k = dayKey(x.at); return (!o.from || k >= o.from) && (!o.to || k <= o.to); };
+function svgChart(pts, fmt, minPad) {
+  const W = 600, H = 240, L = 74, R = 22, T = 26, B = 34, vs = pts.map(p => p.v);
+  const lo0 = Math.min(...vs), hi0 = Math.max(...vs), pad = Math.max((hi0 - lo0) * 0.18, minPad), lo = lo0 - pad, hi = hi0 + pad;
+  const t0 = pts[0].t, span = Math.max(1, pts[pts.length - 1].t - t0);
+  const X = t => (pts.length === 1 ? (L + W - R) / 2 : L + (t - t0) / span * (W - L - R)), Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const grid = [hi, (hi + lo) / 2, lo].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#E3DCCF" stroke-width="1"/><text x="${L - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="12" font-weight="700" fill="#5F6A85">${fmt(v)}</text>`).join('');
+  const lab = pts.length <= 8 ? pts : [pts[0], pts[pts.length - 1]];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="grafiek" font-family="Nunito, system-ui, sans-serif">${grid}
+    ${pts.length > 1 ? `<polyline points="${pts.map(p => X(p.t).toFixed(1) + ',' + Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="#4F86D8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+    ${pts.map(p => `<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="5" fill="#4F86D8" stroke="#fff" stroke-width="2"/>`).join('')}
+    ${lab.map(p => `<text x="${X(p.t).toFixed(1)}" y="${(Y(p.v) - 10).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="800" fill="#23304F">${fmt(p.v)}</text>`).join('')}
+    <text x="${L}" y="${H - 10}" font-size="12" font-weight="700" fill="#5F6A85">${dnum(pts[0].t)}</text>
+    ${pts.length > 1 ? `<text x="${W - R}" y="${H - 10}" text-anchor="end" font-size="12" font-weight="700" fill="#5F6A85">${dnum(pts[pts.length - 1].t)}</text>` : ''}</svg>`;
+}
+const vals = x => [x.w ? 'gewicht ' + fmtG(x.w) : '', x.len ? 'lengte ' + fmtCm(x.len) : '', x.head ? 'hoofdomtrek ' + fmtCm(x.head) : ''].filter(Boolean).join(' · ');
+const periodTxt = o => (!o.from && !o.to ? 'alles' : o.from === o.to ? dlong(o.from) : `${o.from ? dlong(o.from) : 'het begin'} t/m ${o.to ? dlong(o.to) : 'nu'}`);
+const rpTitle = () => { const b = born(); return 'Logboek' + (b && b.name ? ' van ' + b.name : ''); };
+function reportParts(o) {
+  const es = logEntries().filter(x => inRange(x, o)).reverse();
+  const authors = [...new Set(es.map(x => x.by).filter(Boolean))];
+  return { es, authors };
+}
+function reportHTML(o) {
+  const { es, authors } = reportParts(o), byDay = {};
+  es.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
+  const fig = (title, k, fmt, pad) => { const pts = es.filter(x => x[k]).map(x => ({ t: x.at, v: +x[k] })); if (!pts.length) return '';
+    const a = pts[0], z = pts[pts.length - 1], d = z.v - a.v, r = Math.round(d * 10) / 10;
+    return `<figure><figcaption>${title}<small>${pts.length === 1 ? fmt(z.v) : `${fmt(a.v)} → ${fmt(z.v)} (${r > 0 ? '+' : r < 0 ? '−' : '±'}${fmt(Math.abs(d))})`} · ${pts.length} ${pts.length === 1 ? 'meting' : 'metingen'}</small></figcaption>${svgChart(pts, fmt, pad)}</figure>`; };
+  const charts = o.charts ? fig('Gewicht', 'w', fmtG, 20) + fig('Lengte', 'len', fmtCm, 0.5) + fig('Hoofdomtrek', 'head', fmtCm, 0.5) : '';
+  return `<div class="rp"><h1>${esc(rpTitle())}</h1>
+    <p class="rp-sub">Periode: ${periodTxt(o)} · ${es.length} ${es.length === 1 ? 'notitie' : 'notities'} · gemaakt op ${new Date(now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })} om ${hhmm(now())}</p>
+    ${charts}
+    ${o.notes ? Object.keys(byDay).sort().map(k => `<h2>${dlong(k)}</h2>` + byDay[k].map(x => `<div class="rp-e${authors.indexOf(x.by) === 1 ? ' b' : ''}"><div class="rp-m">${hhmm(x.at)}${o.names && x.byn ? ` <span>· ${esc(firstName(x.byn))}</span>` : ''}</div><div class="rp-t">${esc(x.text)}</div>${vals(x) ? `<div class="rp-v">${vals(x)}</div>` : ''}</div>`).join('')).join('') : ''}
+    ${!es.length ? '<p class="rp-none">Geen notities in deze periode.</p>' : ''}
+    <p class="rp-f">Gemaakt met Baby Power-Up</p></div>`;
+}
+function reportText(o) {
+  const { es } = reportParts(o), byDay = {};
+  es.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
+  const trend = (name, k, fmt) => { const p = es.filter(x => x[k]); return p.length ? `${name}: ${p.map(x => `${dnum(x.at)} ${fmt(+x[k])}`).join(', ')}` : ''; };
+  const sums = o.charts ? [trend('Gewicht', 'w', fmtG), trend('Lengte', 'len', fmtCm), trend('Hoofdomtrek', 'head', fmtCm)].filter(Boolean).join('\n') : '';
+  return `${rpTitle()} (${periodTxt(o)})\n` + (sums ? '\n' + sums + '\n' : '') +
+    (o.notes ? Object.keys(byDay).sort().map(k => `\n${dlong(k)}\n` + byDay[k].map(x => `${hhmm(x.at)}${o.names && x.byn ? ' ' + firstName(x.byn) : ''}: ${x.text}${vals(x) ? ' [' + vals(x) + ']' : ''}`).join('\n')).join('\n') : '');
+}
+const reportFile = o => `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(rpTitle())}</title><style>body{margin:0;padding:18px;background:#FFF8EF;max-width:760px;margin:auto}${RP_CSS}</style></head><body>${reportHTML(o)}</body></html>`;
+const reportName = o => 'logboek' + (o.from && o.from === o.to ? '-' + o.from : o.from || o.to ? '-' + (o.from || 'begin') + '_' + (o.to || 'nu') : '') + '.html';
+function openExport(day) {
+  const pre = day ? 'day:' + day : 'all', [f, t] = rangeOf(pre);
+  $('#dlg').innerHTML = `<form id="exportForm">
+    <h3>📤 Exporteren of delen</h3>
+    <div class="f">Welke periode<div class="pick">${[['all', 'Alles'], ['today', 'Vandaag'], ['yest', 'Gisteren'], ['7', 'Laatste 7 dagen'], ['custom', 'Zelf kiezen']].map(([v, l]) =>
+      `<label><input type="radio" name="preset" value="${v}" ${(day ? 'custom' : 'all') === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
+    <div class="grid2"><label class="f">Van<input name="from" type="date" value="${f}"></label><label class="f">Tot en met<input name="to" type="date" value="${t}"></label></div>
+    <label class="switch"><input type="checkbox" name="notes" checked> Notities</label>
+    <label class="switch"><input type="checkbox" name="charts" checked> Grafieken en metingen</label>
+    <label class="switch"><input type="checkbox" name="names" checked> Erbij wie het schreef</label>
+    <p class="hint">Je krijgt eerst een voorbeeld te zien. Daarna kies je: afdrukken of als PDF bewaren, als bestand delen, of de tekst kopiëren.</p>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Bekijk</button></div></form>`;
+  showDlg();
+}
+let rpOpts = null;
+function openReport(o) {
+  rpOpts = o;
+  $('#dlg').innerHTML = `<div class="rpwrap"><div class="rpbar">
+      <button class="btn" data-act="rpback">← Terug</button><button class="btn pow" data-act="rpshare">📤 Deel bestand</button>
+      <button class="btn" data-act="rpprint">🖨️ Afdrukken of PDF</button><button class="btn" data-act="rpcopy">📋 Kopieer tekst</button><button class="btn" data-act="closedlg">Sluiten</button></div>
+    ${reportHTML(o)}</div>`;
+  showDlg(); $('#dlg').scrollTop = 0;
+}
+async function shareReport() {
+  const o = rpOpts, html = reportFile(o), name = reportName(o);
+  try { const file = new File([html], name, { type: 'text/html' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: rpTitle() }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Het bestand ' + name + ' is gedownload. Je kunt het doorsturen of openen.');
+}
+async function copyReport() {
+  const txt = reportText(rpOpts);
+  try { if (navigator.share && /Android|iPhone|iPad/.test(navigator.userAgent)) { await navigator.share({ text: txt }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(txt); toast('Tekst gekopieerd. Plak hem in WhatsApp of een mail.'); } catch { prompt('Kopieer de tekst:', txt); }
+}
+function printReport() {
+  let root = $('#printRoot'); if (!root) { root = document.createElement('div'); root.id = 'printRoot'; document.body.append(root); }
+  root.innerHTML = reportHTML(rpOpts);
+  document.documentElement.classList.add('printing');
+  const done = () => { document.documentElement.classList.remove('printing'); root.innerHTML = ''; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done); setTimeout(done, 60000);
+  window.print();
+}
+
 function downloadICS() {
   const blob = new Blob([planICS()], { type: 'text/calendar;charset=utf-8' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'kolfwekkers.ics'; document.body.append(a); a.click(); a.remove();
@@ -2245,6 +2539,7 @@ function kolfHTML() {
         : '<div class="tile static"><b>–</b><small>geen kolfmoment gepland</small></div>'; })()}
     </div>
     <button class="btn pow bigadd" data-act="kolfadd">＋ Kolfsessie noteren</button>
+    ${timerHTML()}
     ${planHTML()}
     ${lineCard}${gapCard}
     ${logs.length ? '<h3 class="pkh">📅 Per dag</h3>' : ''}
@@ -2259,11 +2554,11 @@ function kolfHTML() {
     }).join('') || '<div class="empty">Nog geen sessies. Tik na het kolven op de knop hierboven.</div>'}
     ${logs.length ? '<button class="btn addrow" data-act="kolfcopy">📋 Kopieer overzicht (bijvoorbeeld voor de lactatiekundige)</button>' : ''}`;
 }
-function openKolf(id, at) {
+function openKolf(id, at, mins) {
   const x = id ? state.notes[id] : null;
   const t = x ? x.at : at || now(), loc = new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   const split = x && x.r != null;
-  $('#dlg').innerHTML = `<form id="kolfForm" data-id="${esc(id || '')}">
+  $('#dlg').innerHTML = `<form id="kolfForm" data-id="${esc(id || '')}" ${mins != null ? 'data-timer="1"' : ''}>
     <h3>🍼 ${x ? 'Sessie aanpassen' : 'Kolfsessie noteren'}</h3>
     <label class="f">Wanneer<input name="at" type="datetime-local" required value="${loc}"></label>
     <label class="f">Hoort bij dag<select name="day">${(() => { const au = kAuto(t), dv = x && x.day ? x.day : '';
@@ -2276,7 +2571,7 @@ function openKolf(id, at) {
     </div>
     <label class="f">Of alleen het totaal (ml)<input name="tot" type="number" inputmode="numeric" min="0" max="1999" step="1" value="${x && !split ? x.l || 0 : ''}"></label>
     <div class="grid2">
-      <label class="f">Duur in minuten (mag leeg)<input name="min" type="number" inputmode="numeric" min="0" max="180" step="1" value="${x && x.min ? x.min : ''}"></label>
+      <label class="f">Duur in minuten (mag leeg)<input name="min" type="number" inputmode="numeric" min="0" max="180" step="1" value="${x && x.min ? x.min : mins != null ? mins : ''}"></label>
       <label class="f">Notitie (mag leeg)<input name="text" type="text" maxlength="120" value="${esc(x ? x.text || '' : '')}" autocomplete="off"></label>
     </div>
     <div class="actions">
@@ -2313,6 +2608,7 @@ function renderNu() {
   const el = $('#nuBody');
   if (ui.fase === 'kolf') { el.innerHTML = kolfHTML(); return; }
   if (ui.fase === 'med') { el.innerHTML = medHTML(); return; }
+  if (ui.fase === 'log') { el.innerHTML = logHTML(); return; }
   const sit = ui.fase && state.sits[ui.fase] && !state.sits[ui.fase].del && state.sits[ui.fase].fase ? state.sits[ui.fase] : null;
   if (sit) { el.innerHTML = detailHTML(sit); return; }
   ui.fase = null;
@@ -2332,11 +2628,13 @@ function renderNu() {
       : state.meta.due ? '' : `<label class="card duecard">📅 Wanneer zijn jullie uitgerekend?<input id="dueHome" type="date"><small>Dan zie je hier hoe ver jullie zijn en welke stap nu aan de beurt is.</small></label>`}
     ${ai ? '' : '<button class="btn addrow bornbtn" data-act="born">👶 De baby is geboren</button>'}
     <div class="tiles">
-      ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst</b>
+      ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide${ktimer() ? ' duetile' : ''}" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst${ktimer() ? ` · ⏱ <span data-ktimer="${ktimer().start}">${clock(now() - ktimer().start)}</span>` : ''}</b>
         <small>${k.last ? `vandaag ${k.n >= kolfPlan().goal ? k.n + '× (minimum gehaald ✓)' : k.n + ' van ' + kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${(() => { const nx = nextPump(); return nx ? '<br>volgende: ' + nextTxt(nx) : ''; })()}</small></span><span class="plus">＋</span></button>`; })() : ''}
       ${ai ? (() => { const ms = meds().map(m => ({ m, i: medInfo(m) })), due = ms.filter(x => x.i.due && x.m.remind !== false), nx = ms.filter(x => x.i.next != null && !x.i.due).sort((a, b) => a.i.next - b.i.next)[0];
         const line = !ms.length ? 'houd bij wat je inneemt, met een seintje' : due.length ? due.map(x => esc(x.m.name)).join(', ') + ': nu aan de beurt' : nx ? `${esc(nx.m.name)}: ${medNextTxt(nx.i)}` : `${ms.length} ${ms.length === 1 ? 'medicijn' : 'medicijnen'} ingesteld`;
         return `<button class="tile wide${due.length ? ' duetile' : ''}" data-act="med"><span class="em">💊</span><span class="tw"><b>Medicatie</b><small>${line}</small></span><span class="plus">›</span></button>`; })() : ''}
+      ${ai ? (() => { const es = logEntries(), w = es.find(x => x.w), last = es[0];
+        return `<button class="tile wide" data-act="log"><span class="em">📓</span><span class="tw"><b>Logboek</b><small>${!es.length ? 'schrijf op wat er gebeurt; gewicht en lengte komen in een grafiek' : (w ? 'laatste gewicht ' + fmtG(w.w) + ' (' + dnum(w.at) + ') · ' : '') + es.length + (es.length === 1 ? ' notitie' : ' notities') + ' · laatst ' + whenTxt(last.at)}</small></span><span class="plus">›</span></button>`; })() : ''}
       <button class="tile" data-act="gobuy"><span class="em">🛒</span><b>${s.todo.length} nog nodig</b>
         <small>${need.length ? `waarvan ${need.length} must-have${need.length === 1 ? '' : 's'}` : 'alle must-haves zijn binnen 🎉'}</small>
         <span class="bar"><i style="width:${s.pct}%"></i></span></button>
@@ -2730,7 +3028,7 @@ document.addEventListener('click', e => {
     case 'edit': openItem(id); break;
     case 'add':
       if (ui.tab === 'tips') openTip();
-      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase) openNote(null, ui.fase); }
+      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase === 'log') openLog(); else if (ui.fase) openNote(null, ui.fase); }
       else if (ui.tab === 'sits') ui.sit ? openNote(null, ui.sit) : openSit();
       else openItem();
       break;
@@ -2742,6 +3040,20 @@ document.addEventListener('click', e => {
     case 'born': openBorn(); break;
     case 'kolf': go({ tab: 'nu', fase: 'kolf' }); break;
     case 'med': go({ tab: 'nu', fase: 'med' }); break;
+    case 'log': go({ tab: 'nu', fase: 'log' }); break;
+    case 'logadd': openLog(); break;
+    case 'logedit': openLog(id); break;
+    case 'logcopy': copyLog(); break;
+    case 'logwho': ui.logWho = v; renderNu(); break;
+    case 'logexport': openExport(v); break;
+    case 'rpback': openExport(rpOpts && rpOpts.from && rpOpts.from === rpOpts.to ? rpOpts.from : ''); break;
+    case 'rpshare': shareReport(); break;
+    case 'rpcopy': copyReport(); break;
+    case 'rpprint': printReport(); break;
+    case 'logdel': { const lid = el.closest('form').dataset.id; if (state.notes[lid] && confirm('Deze notitie verwijderen?')) { state.notes[lid] = { ...state.notes[lid], del: true, upd: newer(state.notes[lid]) }; $('#dlg').close(); commit(); } break; }
+    case 'timerstart': setTimer(true); commit(); toast('⏱ Timer loopt. Hij loopt door als je de app sluit.'); break;
+    case 'timerclear': if (confirm('De timer wissen zonder te noteren?')) { setTimer(false); commit(); } break;
+    case 'timerstop': { const t = ktimer(); if (t) openKolf(null, t.start, Math.max(1, Math.round((now() - t.start) / 6e4))); break; }
     case 'medadd': openMed(); break;
     case 'mededit': openMed(id); break;
     case 'medtake': takeMed(id); break;
@@ -2794,11 +3106,13 @@ $('#dlg').addEventListener('cancel', e => { if (!me()) e.preventDefault(); }); /
 $('#dlg').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, d = new FormData(f);
-  if (f.id === 'medForm') { if (saveMed(f, d)) { $('#dlg').close(); commit(); toast('Medicijn opgeslagen'); } }
+  if (f.id === 'exportForm') { openReport({ from: d.get('from') || '', to: d.get('to') || '', notes: !!d.get('notes'), charts: !!d.get('charts'), names: !!d.get('names') }); }
+  else if (f.id === 'logForm') { if (saveLog(f, d)) { $('#dlg').close(); commit(); toast('Opgeslagen in het logboek'); } }
+  else if (f.id === 'medForm') { if (saveMed(f, d)) { $('#dlg').close(); commit(); toast('Medicijn opgeslagen'); } }
   else if (f.id === 'medLogForm') { const r = saveMedLog(f, d); if (r === true) { $('#dlg').close(); toast('Inname aangepast'); } }
   else if (f.id === 'slotForm') { setSkip(f.dataset.care, true, (d.get('reason') || '').trim() || d.get('quick') || ''); $('#dlg').close(); commit(); toast('⏭ Overgeslagen genoteerd'); }
   else if (f.id === 'planForm') { if (savePlan(d)) { $('#dlg').close(); commit(); toast('Ritme opgeslagen'); } }
-  else if (f.id === 'kolfForm') { const ml = saveKolf(f, d); if (ml !== false) { $('#dlg').close(); commit(); toast(`✓ ${ml} ml genoteerd`); } }
+  else if (f.id === 'kolfForm') { const ml = saveKolf(f, d); if (ml !== false) { if (f.dataset.timer && ktimer()) setTimer(false); $('#dlg').close(); commit(); toast(`✓ ${ml} ml genoteerd`); } }
   else if (f.id === 'bornForm') { if (saveBorn(d)) { $('#dlg').close(); commit(); toast('Opgeslagen. De app staat nu op na de geboorte.'); } }
   else if (f.id === 'welcomeForm') { if (saveMe(d.get('name'))) { $('#dlg').close(); render(); toast(`Welkom, ${me().name}! 🎉`); } }
   else if (f.id === 'itemForm') saveItem(f);
@@ -2831,6 +3145,10 @@ document.addEventListener('submit', e => {
 });
 $('#search').addEventListener('input', e => { ui.q = e.target.value; resetListOpen(); renderList(); });
 $('#tipSearch').addEventListener('input', e => { ui.tipQ = e.target.value; renderTips(); });
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#logForm')) logSync(e.target); });
+document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('#exportForm'); if (!f) return;
+  if (e.target.name === 'preset' && e.target.value !== 'custom') { const [a, b] = rangeOf(e.target.value); f.elements.from.value = a; f.elements.to.value = b; }
+  else if (e.target.name === 'from' || e.target.name === 'to') f.querySelector('[name=preset][value=custom]').checked = true; });
 document.addEventListener('change', e => { if (e.target.id === 'dueHome' && e.target.value) { state.meta = { ...state.meta, due: e.target.value, dueUpd: now() }; $('#dueDate').value = e.target.value; commit(); } });
 
 // Instellingen
@@ -2890,7 +3208,7 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { planICS, kolfTick, medTick, medICS, toast, renderNu }; // voor de geautomatiseerde tests
+window.BabyApp = { planICS, kolfTick, medTick, medICS, parseLog, reportText, reportFile, toast, renderNu }; // voor de geautomatiseerde tests
 setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } });
 document.addEventListener('change', e => { if (e.target.id === 'medSein') { setMedSein(e.target.checked); toast(e.target.checked ? 'Seintje aan op dit toestel' : 'Seintje uit op dit toestel'); } });

@@ -1,6 +1,6 @@
 // Baby Power-Up – zorgt dat de app ook zonder bereik opent.
 // Haalt altijd eerst de nieuwste versie op; lukt dat niet (snel genoeg), dan komt de bewaarde versie.
-const CACHE = "baby-v17";
+const CACHE = "baby-v18";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
