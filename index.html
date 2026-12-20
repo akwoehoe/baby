@@ -588,6 +588,38 @@ dialog .rp{background:#FFF8EF;border-radius:14px;padding:12px}
   html.printing body{background:#fff;padding:0}
 }
 
+/* ============ v0.17: timer oplopend of aflopend ============ */
+.timercard.over{box-shadow:0 0 0 4px var(--orange);animation:tpulse 1.2s ease-in-out 3}
+@keyframes tpulse{50%{transform:scale(1.02)}}
+@media (prefers-reduced-motion:reduce){.timercard.over{animation:none}}
+
+/* ============ v0.18: foto's ============ */
+.fotoadd{display:flex;align-items:center;justify-content:center;cursor:pointer}
+.fstat{margin:-4px 0 12px;font-weight:800}
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
+.fgrid.mosaic > .fcell:first-child{grid-column:span 2;grid-row:span 2}
+.fcell{position:relative;aspect-ratio:1;padding:0;border:0;border-radius:14px;overflow:hidden;background:var(--line);cursor:pointer}
+.fcell img{display:block;width:100%;height:100%;object-fit:cover}
+.fcell img:not([src]){visibility:hidden}
+.fcell.wait::after,.lfoto.wait::after{content:"⏳";position:absolute;inset:0;display:grid;place-items:center;font-size:22px}
+.fbadge{position:absolute;left:6px;bottom:6px;font-style:normal;font-size:13px;background:rgba(255,255,255,.88);border-radius:999px;padding:1px 6px;line-height:1.5}
+.fbadge.up{left:auto;right:6px}
+.fnum{position:absolute;right:6px;top:6px;min-width:26px;height:26px;border-radius:999px;display:none;place-items:center;font-style:normal;font-weight:900;font-size:14px;background:var(--orange);color:#23304F;border:2px solid #fff}
+.fcell.sel{outline:4px solid var(--orange);outline-offset:-4px}
+.fcell.sel .fnum{display:grid}
+.pickgrid{grid-template-columns:repeat(4,1fr);max-height:46vh;overflow:auto}
+.lfotos{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+.lfoto{position:relative;width:64px;height:64px;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--line);cursor:pointer;flex:none}
+.lfoto img{display:block;width:100%;height:100%;object-fit:cover}
+.lfoto img:not([src]){visibility:hidden}
+#logFotos:empty{display:none}
+#logFotos + .fotoadd{margin-top:6px}
+.fview{position:relative;margin:-18px -18px 10px;background:#111;display:grid;place-items:center;min-height:180px}
+.fview img{display:block;max-width:100%;max-height:62vh;object-fit:contain}
+.fnav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:999px;border:0;background:rgba(255,255,255,.85);font-size:26px;font-weight:900;line-height:1;color:#23304F;cursor:pointer}
+.fnav.l{left:8px}.fnav.r{right:8px}
+.colimg{display:block;width:100%;border-radius:14px;border:1.5px solid var(--line)}
+
 </style>
 </head>
 <body>
@@ -1316,7 +1348,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.16.0', BUILD = '20 december 2026';
+const VERSION = '0.18.0', BUILD = '20 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2198,12 +2230,74 @@ function medTick() {
    Stoppen opent het gewone formulier, met het begintijdstip en de duur al ingevuld. */
 const ktimer = () => { const t = state.checks.ktimer; return t && t.on && t.start ? t : null; };
 const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return (h ? h + ':' + p2(Math.floor(s % 3600 / 60)) : Math.floor(s / 60)) + ':' + p2(s % 60); };
-function setTimer(on) { state.checks.ktimer = { id: 'ktimer', on: !!on, start: on ? now() : 0, upd: newer(state.checks.ktimer), ...stamp() }; }
+/* Oplopend of aflopend, met een seintje op een zelf gekozen aantal minuten. De keuze wordt per toestel onthouden.
+   Het seintje gaat alleen af op het toestel waar de timer is gestart, en alleen zolang de app open staat. */
+const timerPref = () => ({ mode: 'up', mins: '', wake: true, ...LS.get('bp:timerpref', {}) });
+function setTimer(on, o) { state.checks.ktimer = { id: 'ktimer', on: !!on, start: on ? now() : 0, mode: on && o && o.mode === 'down' ? 'down' : 'up', mins: on && o && o.mins > 0 ? o.mins : 0, upd: newer(state.checks.ktimer), ...stamp() }; if (!on) wakeOff(); }
+const tEnd = t => (t.mins > 0 ? t.start + t.mins * 6e4 : 0);
+const tClock = t => { const n = now(), e = tEnd(t); return t.mode === 'down' && e ? (n < e ? clock(e - n + 999) : '+' + clock(n - e)) : clock(n - t.start); };
+const tSub = t => { const e = tEnd(t), n = now(), m = t.mins + ' min';
+  return t.mode === 'down' && e ? (n < e ? `telt af vanaf ${m} · seintje om ${hhmm(e)}` : `⏰ de ${m} zijn om · de tijd erna telt door`)
+    : e ? (n < e ? `telt op · seintje bij ${m} (om ${hhmm(e)})` : `⏰ de ${m} zijn voorbij · de timer telt door`) : 'telt op · zonder seintje'; };
 const timerHTML = () => { const t = ktimer(); return t
-  ? `<div class="card timercard"><small>⏱ Bezig met kolven</small><b data-ktimer="${t.start}">${clock(now() - t.start)}</b><small>gestart om ${hhmm(t.start)}${t.by ? ' door ' + esc(t.by) : ''}</small>
+  ? `<div class="card timercard${tEnd(t) && now() >= tEnd(t) ? ' over' : ''}"><small>⏱ Bezig met kolven</small><b data-ktimer="1">${tClock(t)}</b><small data-ktsub="1">${tSub(t)}</small><small>gestart om ${hhmm(t.start)}${t.by ? ' door ' + esc(t.by) : ''}</small>
       <button class="btn pow bigadd" data-act="timerstop">Stop en noteer</button><button class="btn" data-act="timerclear">Timer wissen</button></div>`
   : '<button class="btn addrow timerstart" data-act="timerstart">⏱ Timer starten (als je wilt)</button>'; };
-setInterval(() => { document.querySelectorAll('[data-ktimer]').forEach(el => { el.textContent = clock(now() - (+el.dataset.ktimer)); }); }, 1000);
+function openTimer() {
+  const p = timerPref(), wl = 'wakeLock' in navigator;
+  $('#dlg').innerHTML = `<form id="timerForm">
+    <h3>⏱ Timer starten</h3>
+    <div class="f">Hoe moet hij tellen<div class="pick">
+      <label><input type="radio" name="mode" value="up" ${p.mode !== 'down' ? 'checked' : ''}><span>⬆️ Oplopend (vanaf 0)</span></label>
+      <label><input type="radio" name="mode" value="down" ${p.mode === 'down' ? 'checked' : ''}><span>⬇️ Aflopend (naar 0)</span></label></div></div>
+    <label class="f"><span id="timerLbl"></span><input name="mins" type="number" inputmode="numeric" min="1" max="180" step="1" value="${esc(p.mins || '')}" placeholder="bijv. 15"></label>
+    <p class="hint" id="timerHint"></p>
+    ${wl ? `<label class="switch"><input type="checkbox" name="wake" ${p.wake ? 'checked' : ''}> Scherm aan houden zolang de timer loopt</label>` : ''}
+    <p class="hint">Het seintje (geluid, trillen en een melding) komt op deze telefoon en alleen zolang de app open staat. Gaat het scherm op slot, dan komt het pas als je de app weer opent.</p>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Start</button></div></form>`;
+  timerFormSync(); showDlg();
+}
+function timerFormSync() { const f = $('#timerForm'); if (!f) return; const down = f.elements.mode.value === 'down';
+  $('#timerLbl').textContent = down ? 'Aftellen vanaf hoeveel minuten' : 'Seintje bij hoeveel minuten (leeg = geen seintje)';
+  $('#timerHint').textContent = down ? 'De timer telt af naar 0 en geeft dan een seintje. Daarna telt hij door, zodat je ziet hoe lang je echt bezig was.' : 'De timer telt op vanaf 0. Vul je een getal in, dan krijg je bij die minuut een seintje en telt hij gewoon door.';
+  f.elements.mins.required = down; }
+let sigCtx = null, wakeLock = null;
+function sigPrime() { try { const C = window.AudioContext || window.webkitAudioContext; if (C) { sigCtx = sigCtx || new C(); if (sigCtx.state === 'suspended') sigCtx.resume(); } } catch {} }
+async function wakeOn() { try { if ('wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch {} }
+function wakeOff() { try { if (wakeLock) wakeLock.release(); } catch {} wakeLock = null; localStorage.removeItem('bp:timerwake'); }
+function startTimer(f, d) {
+  const mode = d.get('mode') === 'down' ? 'down' : 'up', mins = Math.round(+String(d.get('mins') || '').replace(',', '.')) || 0, wake = !!d.get('wake');
+  if (mode === 'down' && !(mins > 0)) { toast('Vul in vanaf hoeveel minuten hij moet aftellen'); return false; }
+  if (mins > 180) { toast('Maximaal 180 minuten'); return false; }
+  LS.set('bp:timerpref', { ...timerPref(), mode, mins: mins || '', wake });
+  setTimer(true, { mode, mins });
+  localStorage.setItem('bp:timerown', String(state.checks.ktimer.start)); localStorage.removeItem('bp:timersig');
+  if (mins) { sigPrime(); if ('Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} } }
+  if (wake) { localStorage.setItem('bp:timerwake', '1'); wakeOn(); }
+  return true;
+}
+/* Seintje als de ingestelde minuten bereikt zijn: één keer, op het toestel dat de timer startte. */
+function timerTick() {
+  const t = ktimer(); if (!t) return;
+  if (localStorage.getItem('bp:timerwake') === '1' && localStorage.getItem('bp:timerown') === String(t.start) && !wakeLock) wakeOn();
+  const e = tEnd(t); if (!e || now() < e) return;
+  if (localStorage.getItem('bp:timerown') !== String(t.start) || localStorage.getItem('bp:timersig') === String(t.start)) return;
+  localStorage.setItem('bp:timersig', String(t.start));
+  const msg = t.mode === 'down' ? `De ${t.mins} minuten zijn om` : `Je bent ${t.mins} minuten bezig`;
+  toast('⏰ ' + msg);
+  try { navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 400]); } catch {}
+  try { sigPrime(); const c = sigCtx; if (c) [0, 0.45, 0.9].forEach(d => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = 0.1; o.connect(g); g.connect(c.destination); o.start(c.currentTime + d); o.stop(c.currentTime + d + 0.3); }); } catch {}
+  try { if ('Notification' in window && Notification.permission === 'granted') {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('⏱ Kolftimer', { body: msg, tag: 'ktimer' })).catch(() => {});
+    else new Notification('⏱ Kolftimer', { body: msg, tag: 'ktimer' });
+  } } catch {}
+  const card = document.querySelector('.timercard'); if (card) card.classList.add('over');
+}
+setInterval(() => { const t = ktimer(); if (!t) return;
+  document.querySelectorAll('[data-ktimer]').forEach(el => { el.textContent = tClock(t); });
+  document.querySelectorAll('[data-ktsub]').forEach(el => { el.textContent = tSub(t); });
+  timerTick(); }, 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') timerTick(); });
 
 /* ───────── Logboek ─────────
    Vrij typen, met tijdstip. De app herkent gewicht, lengte en hoofdomtrek in de tekst (met vaste patronen, op het toestel zelf)
@@ -2268,7 +2362,7 @@ function logHTML() {
   const series = k => asc.filter(x => x[k] != null && x[k] !== '').map(x => ({ t: x.at, v: +x[k], id: x.id }));
   const chips = x => [x.w ? `<span class="badge must">⚖️ ${fmtG(x.w)}</span>` : '', x.len ? `<span class="badge handig">📏 ${fmtCm(x.len)}</span>` : '', x.head ? `<span class="badge luxe">hoofdomtrek ${fmtCm(x.head)}</span>` : ''].join('');
   const row = x => `<div class="item klog lent" data-id="${esc(x.id)}"><button class="ktime" data-act="logedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
-    <div class="body" data-act="logedit"><div class="ltext">${esc(x.text)}</div><div class="meta">${x.by ? who(x.by, x.byn, x.at) + `<span class="when">${esc(firstName(x.byn || x.by))}${x.edBy && x.edBy !== x.by ? ' · aangepast door ' + esc(firstName(x.edByn || x.edBy)) : ''}</span>` : ''}${chips(x)}</div></div></div>`;
+    <div class="body" data-act="logedit"><div class="ltext">${esc(x.text)}</div>${logFotosHTML(x.id, 'fotoopen')}<div class="meta">${x.by ? who(x.by, x.byn, x.at) + `<span class="when">${esc(firstName(x.byn || x.by))}${x.edBy && x.edBy !== x.by ? ' · aangepast door ' + esc(firstName(x.edByn || x.edBy)) : ''}</span>` : ''}${chips(x)}</div></div></div>`;
   return `<button class="btn back" data-act="faseback">← Start</button>
     <h2 class="sithead"><span>📓</span> Logboek</h2>
     <p class="subhead">Schrijf op wat er gebeurt. De app haalt gewicht, lengte en hoofdomtrek uit je tekst en zet ze in een grafiek. Alles is achteraf aan te passen.</p>
@@ -2277,7 +2371,7 @@ function logHTML() {
     ${authors.length > 1 ? `<div class="chips logwho">${[['', 'Iedereen'], ...authors].map(([v, l]) => `<button class="chip2${ui.logWho === v ? ' on' : ''}" data-act="logwho" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : ''}
     ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh dayh"><span>${dayLabel(k)}${k >= dayShift(-1) ? ' · ' + kLong(k) : ''}</span><button class="btn mini2" data-act="logexport" data-v="${k}">📤 Deel deze dag</button></h3>` + byDay[k].map(row).join('')).join('')
       || `<div class="empty">${es.length ? 'Geen notities van deze schrijver.' : 'Nog niets geschreven. Tik op Schrijven en typ wat je wilt onthouden.'}</div>`}
-    ${es.length ? '<button class="btn addrow" data-act="logexport" data-v="">📤 Exporteren of delen (tekst en grafieken)</button>' : ''}`;
+    ${es.length ? '<button class="btn addrow" data-act="logexport" data-v="">📤 Exporteren of delen (tekst, grafieken en foto\'s)</button>' : ''}`;
 }
 const locISO = t => new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 const fld = v => (v == null || v === '' ? '' : String(v).replace('.', ','));
@@ -2285,10 +2379,11 @@ function openLog(id) {
   const x = id ? state.notes[id] : null, base = x ? x.at : now();
   const draft = x ? '' : localStorage.getItem('bp:logdraft') || '';
   const text = x ? x.text : draft, seen = parseLog(text);
+  const newid = x ? '' : localStorage.getItem('bp:logdraftid') || uid(); if (!x) localStorage.setItem('bp:logdraftid', newid);
   // Een veld dat afwijkt van wat de tekst oplevert is eerder met de hand aangepast: dat blijft staan.
   const man = k => (x && (x[k] ?? null) !== seen[k] ? 'data-touched="1"' : '');
   const val = k => (x ? fld(x[k]) : fld(seen[k]));
-  $('#dlg').innerHTML = `<form id="logForm" data-id="${esc(id || '')}" data-base="${base}">
+  $('#dlg').innerHTML = `<form id="logForm" data-id="${esc(id || '')}" data-newid="${esc(newid)}" data-base="${base}">
     <h3>📓 ${x ? 'Notitie aanpassen' : 'Schrijven'}</h3>
     <label class="f">Wat wil je vastleggen?<textarea name="text" rows="6" required maxlength="2000" placeholder="Bijvoorbeeld: gewogen, 2140 gram. Lengte 45 cm. Dronk voor het eerst zelf.">${esc(text)}</textarea></label>
     <p class="hint logseen" id="logSeen"></p>
@@ -2299,6 +2394,8 @@ function openLog(id) {
       <label class="f">Hoofdomtrek (cm)<input name="head" type="text" inputmode="decimal" value="${val('head')}" ${man('head')} autocomplete="off"></label>
     </div>
     <p class="hint">De app vult deze velden in uit je tekst. Klopt iets niet, pas het hier aan: wat je zelf invult blijft staan.</p>
+    <div class="f">Foto's bij deze notitie<div id="logFotos">${logFotosHTML(id || newid, '')}</div>
+      <label class="btn addrow fotoadd">📷 Foto toevoegen<input type="file" accept="image/*" multiple hidden data-fotoin="1" data-log="${esc(id || newid)}"></label></div>
     <div class="actions">
       ${x ? '<button type="button" class="btn danger left" data-act="logdel">Verwijderen</button>' : ''}
       <button type="button" class="btn" data-act="closedlg">Annuleren</button>
@@ -2323,10 +2420,10 @@ function saveLog(f, d) {
   const text = (d.get('text') || '').trim(), at = new Date(d.get('at')).getTime();
   if (!text || !at) return false;
   const pos = k => { const v = numNL(d.get(k)); return v != null && v > 0 ? v : null; };
-  const id = f.dataset.id || uid(), old = state.notes[id] || { addedAt: now(), ...stamp() };
+  const id = f.dataset.id || f.dataset.newid || uid(), old = state.notes[id] || { addedAt: now(), ...stamp() };
   const m = me(), ed = f.dataset.id && m && old.by && m.ini !== old.by ? { edBy: m.ini, edByn: m.name, edAt: now() } : {};
   state.notes[id] = { ...old, ...ed, id, sit: LOG, kind: 'log', at, text, w: pos('w') != null ? Math.round(pos('w')) : null, len: pos('len'), head: pos('head'), upd: newer(state.notes[id]) };
-  if (!f.dataset.id) localStorage.removeItem('bp:logdraft');
+  if (!f.dataset.id) { localStorage.removeItem('bp:logdraft'); localStorage.removeItem('bp:logdraftid'); }
   return true;
 }
 async function copyLog() {
@@ -2334,6 +2431,247 @@ async function copyLog() {
     ([x.w ? 'gewicht ' + fmtG(x.w) : '', x.len ? 'lengte ' + fmtCm(x.len) : '', x.head ? 'hoofdomtrek ' + fmtCm(x.head) : ''].filter(Boolean).join(' · ').replace(/^(.+)$/, '\n[$1]'))).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('Logboek gekopieerd.'); } catch { prompt('Kopieer het logboek:', txt); }
 }
+
+/* ───────── Foto's ─────────
+   De foto zelf staat niet in de gedeelde lijst (die is daar te klein voor). Op het toestel staat hij in IndexedDB; gedeeld wordt hij via
+   de worker (/p/<code>/<id>/<t|f>, t = klein, f = groot). In de lijst staat alleen een regel per foto (sit '_foto'): tijdstip, bijschrift,
+   bij welk logmoment hij hoort en of hij al geüpload is. Zonder bijgewerkte worker blijven foto's op dit toestel staan tot die er is. */
+const FOTO = '_foto';
+const fotos = () => Object.values(state.notes).filter(x => x.sit === FOTO && !x.del).sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
+const logOf = x => { const l = x.log && state.notes[x.log]; return l && !l.del && l.sit === LOG ? l : null; };
+const fotosOf = logId => fotos().filter(x => x.log === logId).reverse();
+const fkey = (id, part) => code + ':' + id + ':' + part;
+const fotoUrls = new Map(), fotoFail = new Map(), fotoLocal = new Set();
+let idbP = null;
+const idb = () => idbP || (idbP = new Promise((res, rej) => { const r = indexedDB.open('bp-fotos', 1); r.onupgradeneeded = () => r.result.createObjectStore('b'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+const idbOp = (mode, fn) => idb().then(db => new Promise((res, rej) => { const tx = db.transaction('b', mode), rq = fn(tx.objectStore('b')); tx.oncomplete = () => res(rq && rq.result); tx.onerror = tx.onabort = () => rej(tx.error); }));
+const fotoApi = (id, part) => API_URL.replace(/\/+$/, '') + '/p/' + code + '/' + id + (part ? '/' + part : '');
+/* Haalt een foto op: eerst van dit toestel, anders van de worker (en bewaart hem dan hier). */
+async function fotoBlob(id, part) {
+  const k = fkey(id, part);
+  try { const buf = await idbOp('readonly', s => s.get(k)); if (buf) { fotoLocal.add(k); return new Blob([buf], { type: 'image/jpeg' }); } } catch {}
+  const x = state.notes[id]; if (!x || x.del || !x.up || !API_URL) return null;
+  const ff = fotoFail.get(k); if (ff && Math.abs(now() - ff) < 20000) return null;
+  try { const r = await fetch(fotoApi(id, part)); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const buf = await r.arrayBuffer(); try { await idbOp('readwrite', s => s.put(buf, k)); fotoLocal.add(k); } catch {}
+    return new Blob([buf], { type: 'image/jpeg' });
+  } catch { fotoFail.set(k, now()); return null; }
+}
+async function fotoURL(id, part) {
+  const k = id + ':' + part; if (fotoUrls.has(k)) return fotoUrls.get(k);
+  const b = await fotoBlob(id, part); if (!b) return null;
+  if (!fotoUrls.has(k)) fotoUrls.set(k, URL.createObjectURL(b));
+  return fotoUrls.get(k);
+}
+const fotoImg = (x, part, cls) => { const u = fotoUrls.get(x.id + ':' + part), u2 = u || (part === 'f' ? fotoUrls.get(x.id + ':t') : '');
+  return `<img class="${cls || ''}" data-foto="${esc(x.id)}" data-part="${part}" ${u2 ? `src="${u2}"` : ''} ${u ? 'data-ok="1"' : ''} alt="${esc(x.text || 'foto')}">`; };
+function hydrateFotos() {
+  document.querySelectorAll('img[data-foto]:not([data-ok])').forEach(img => { img.dataset.ok = '0';
+    fotoURL(img.dataset.foto, img.dataset.part).then(u => { if (u) { img.src = u; img.dataset.ok = '1'; const c = img.closest('.fcell,.lfoto'); if (c) c.classList.remove('wait'); } }); });
+}
+let hydT = 0;
+new MutationObserver(() => { if (!hydT) hydT = requestAnimationFrame(() => { hydT = 0; hydrateFotos(); }); }).observe(document.body, { childList: true, subtree: true });
+
+const toBitmap = async src => { try { return await createImageBitmap(src, { imageOrientation: 'from-image' }); } catch {}
+  return new Promise((res, rej) => { const i = new Image(), u = URL.createObjectURL(src); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('onleesbaar')); }; i.src = u; }); };
+const toJpeg = (c, q) => new Promise(res => c.toBlob(res, 'image/jpeg', q));
+function drawFit(bmp, max) { const w0 = bmp.width, h0 = bmp.height, k = Math.min(1, max / Math.max(w0, h0)), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(bmp, 0, 0, w, h); return c; }
+/* Verkleint een foto voor het bewaren: groot (max 1600 px) en klein (max 400 px), allebei JPEG. */
+async function shrink(file) {
+  const bmp = await toBitmap(file), c = drawFit(bmp, 1600);
+  let f = await toJpeg(c, 0.82); if (f && f.size > 900000) f = await toJpeg(c, 0.68);
+  const t = await toJpeg(drawFit(bmp, 400), 0.72);
+  if (!f || !t) throw new Error('onleesbaar');
+  return { f, t, w: c.width, h: c.height };
+}
+let fotoBusy = 0;
+async function addFotos(files, logId) {
+  const list = [...(files || [])].filter(f => !f.type || f.type.startsWith('image/')).slice(0, 20); if (!list.length) return;
+  if ((files || []).length > 20) toast('Maximaal 20 foto\'s per keer; de eerste 20 worden toegevoegd.');
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+  fotoBusy += list.length; fotoStatus();
+  let ok = 0, bad = 0;
+  for (const file of list) {
+    try { const s = await shrink(file), id = uid(), lm = file.lastModified, at = lm > 1577836800000 && lm <= now() + 6e4 ? lm : now();
+      const fb = await s.f.arrayBuffer(), tb = await s.t.arrayBuffer();
+      await idbOp('readwrite', st => { st.put(fb, fkey(id, 'f')); return st.put(tb, fkey(id, 't')); });
+      fotoLocal.add(fkey(id, 'f')); fotoLocal.add(fkey(id, 't'));
+      fotoUrls.set(id + ':t', URL.createObjectURL(s.t)); fotoUrls.set(id + ':f', URL.createObjectURL(s.f));
+      state.notes[id] = { id, sit: FOTO, kind: 'foto', at, text: '', log: logId || '', w: s.w, h: s.h, up: false, addedAt: now(), upd: now(), ...stamp() };
+      ok++;
+    } catch { bad++; }
+    fotoBusy--;
+  }
+  if (ok) commit();
+  fotoStatus(); logFotoStrip();
+  toast(bad && !ok ? 'Deze foto kon niet gelezen worden. Probeer een JPEG of PNG.' : `📷 ${ok} ${ok === 1 ? 'foto' : 'foto\'s'} toegevoegd${bad ? ` (${bad} niet gelukt)` : ''}`);
+  if (ok) setTimeout(() => fotoUpload(), 1200);
+}
+/* Uploaden naar de worker: alles wat op dit toestel staat en nog niet gedeeld is. Lukt het niet, dan later opnieuw. */
+let fotoCap = null, fotoCapAt = 0, fotoUp = false;
+async function fotoCheck(force) {
+  if (!API_URL) return (fotoCap = false);
+  if (fotoCap === true || (!force && fotoCap === false && Math.abs(now() - fotoCapAt) < 60000)) return fotoCap;
+  fotoCapAt = now();
+  try { const r = await fetch(API_URL.replace(/\/+$/, '') + '/v', { cache: 'no-store' }); const j = r.ok ? await r.json() : null; fotoCap = !!(j && j.photos); }
+  catch { fotoCap = navigator.onLine === false ? null : false; }
+  return fotoCap;
+}
+const fotoPending = () => fotos().filter(x => !x.up);
+async function fotoUpload(force) {
+  if (fotoUp) return; fotoUp = true;
+  try {
+    const dels = LS.get('bp:fotodel:' + code, []), pend = fotoPending();
+    if ((pend.length || dels.length) && await fotoCheck(force)) {
+      for (const id of dels.slice()) { try { const r = await fetch(fotoApi(id), { method: 'DELETE' }); if (r.ok) LS.set('bp:fotodel:' + code, LS.get('bp:fotodel:' + code, []).filter(d => d !== id)); } catch { break; } }
+      let done = 0;
+      for (const x of pend) {
+        const bufs = {}; try { for (const p of ['t', 'f']) bufs[p] = await idbOp('readonly', s => s.get(fkey(x.id, p))); } catch {}
+        if (!bufs.t || !bufs.f) continue; // staat op een ander toestel: dat toestel uploadt hem
+        try { for (const p of ['t', 'f']) { const r = await fetch(fotoApi(x.id, p), { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: bufs[p] }); if (!r.ok) throw new Error('HTTP ' + r.status); }
+          const cur = state.notes[x.id]; if (cur && !cur.del) { state.notes[x.id] = { ...cur, up: true, upd: newer(cur) }; done++; persist(); }
+        } catch { break; }
+      }
+      if (done) commit();
+    }
+  } catch {}
+  fotoUp = false; fotoStatus();
+}
+/* Ruimt op dit toestel de bestanden op van foto's die (op een ander toestel) verwijderd zijn. */
+async function fotoGC() { try { const keys = await idbOp('readonly', s => s.getAllKeys());
+  for (const k of keys) { const [c, id, p] = String(k).split(':'); if (c !== code) continue; const x = state.notes[id];
+    if (x && x.del) { await idbOp('readwrite', s => s.delete(k)); const u = fotoUrls.get(id + ':' + p); if (u) { URL.revokeObjectURL(u); fotoUrls.delete(id + ':' + p); } }
+    else if (x) fotoLocal.add(k); }
+  fotoStatus(); } catch {} }
+function fotoStatusTxt() {
+  const pend = fotoPending(), mine = pend.filter(x => fotoLocal.has(fkey(x.id, 'f'))), other = pend.length - mine.length;
+  if (fotoBusy > 0) return `⏳ ${fotoBusy} ${fotoBusy === 1 ? 'foto wordt' : 'foto\'s worden'} verwerkt…`;
+  if (mine.length && fotoCap === false) return `⚠️ ${mine.length} ${mine.length === 1 ? 'foto staat' : 'foto\'s staan'} nu alleen op deze telefoon. Delen kan pas als de worker in Cloudflare is bijgewerkt; daarna gaat het vanzelf.`;
+  if (mine.length) return `⏳ ${mine.length} ${mine.length === 1 ? 'foto wacht' : 'foto\'s wachten'} op uploaden. Dat gaat vanzelf zodra er verbinding is.`;
+  if (other) return `⏳ ${other} ${other === 1 ? 'foto wordt' : 'foto\'s worden'} nog geüpload vanaf de andere telefoon.`;
+  return fotos().length ? '☁️ Alle foto\'s zijn gedeeld.' : '';
+}
+function fotoStatus() { const el = $('#fotoStat'); if (el) { const t = fotoStatusTxt(); el.textContent = t; el.hidden = !t; } }
+const fcell = (x, extra) => { const have = fotoUrls.has(x.id + ':t') || x.up || fotoLocal.has(fkey(x.id, 't'));
+  return `<button type="button" class="fcell${have ? '' : ' wait'}${extra && extra.cls ? ' ' + extra.cls : ''}" data-act="${extra && extra.act || 'fotoopen'}" data-v="${esc(x.id)}" aria-label="Foto van ${hhmm(x.at)}${x.text ? ': ' + esc(x.text) : ''}">${fotoImg(x, 't')}${logOf(x) ? '<i class="fbadge">📓</i>' : ''}${!x.up ? '<i class="fbadge up">⏳</i>' : ''}${extra && extra.html || ''}</button>`; };
+function fotoHTML() {
+  const fs = fotos(), byDay = {};
+  fs.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
+  const st = fotoStatusTxt();
+  return `<button class="btn back" data-act="faseback">← Start</button>
+    <h2 class="sithead"><span>📷</span> Foto's</h2>
+    <p class="subhead">Losse foto's en foto's bij een logmoment, per dag bij elkaar. Jullie zien allebei dezelfde foto's.</p>
+    <label class="btn pow bigadd fotoadd">＋ Foto's toevoegen<input id="fotoIn" type="file" accept="image/*" multiple hidden data-fotoin="1"></label>
+    <p class="hint fstat" id="fotoStat" ${st ? '' : 'hidden'}>${st}</p>
+    ${fs.length > 1 ? '<button class="btn addrow" data-act="collage">🧩 Collage maken</button>' : ''}
+    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh dayh"><span>${dayLabel(k)}${k >= dayShift(-1) ? ' · ' + kLong(k) : ''} · ${byDay[k].length} ${byDay[k].length === 1 ? 'foto' : 'foto\'s'}</span>${byDay[k].length > 1 ? `<button class="btn mini2" data-act="collage" data-v="${k}">🧩 Collage</button>` : ''}</h3>
+      <div class="fgrid${byDay[k].length >= 3 ? ' mosaic' : ''}">${byDay[k].slice().reverse().map(x => fcell(x)).join('')}</div>`).join('')
+      || '<div class="empty">Nog geen foto\'s. Tik op Foto\'s toevoegen: je kunt er een maken of kiezen uit je galerij.</div>'}`;
+}
+function openFoto(id) {
+  const x = state.notes[id]; if (!x || x.del || x.sit !== FOTO) return;
+  const all = fotos(), i = all.findIndex(f => f.id === id), older = all[i + 1], newer_ = all[i - 1];
+  const logs = logEntries().slice(0, 40), cur = logOf(x); if (cur && !logs.includes(cur)) logs.push(cur);
+  const short = l => `${dnum(l.at)} ${hhmm(l.at)} · ${l.text.length > 42 ? l.text.slice(0, 40) + '…' : l.text}`;
+  $('#dlg').innerHTML = `<form id="fotoForm" data-id="${esc(id)}">
+    <div class="fview">${fotoImg(x, 'f')}
+      ${older ? `<button type="button" class="fnav l" data-act="fotoopen" data-v="${esc(older.id)}" aria-label="Oudere foto">‹</button>` : ''}
+      ${newer_ ? `<button type="button" class="fnav r" data-act="fotoopen" data-v="${esc(newer_.id)}" aria-label="Nieuwere foto">›</button>` : ''}</div>
+    <p class="hint">${dlong(dayKey(x.at))} om ${hhmm(x.at)}${x.byn || x.by ? ' · toegevoegd door ' + esc(firstName(x.byn || x.by)) : ''}${x.up ? '' : ' · ⏳ nog niet gedeeld'}</p>
+    <label class="f">Bijschrift (mag leeg)<input name="text" type="text" maxlength="200" value="${esc(x.text || '')}" autocomplete="off"></label>
+    <label class="f">Wanneer<input name="at" type="datetime-local" required value="${locISO(x.at)}"></label>
+    <label class="f">Hoort bij logmoment<select name="log"><option value="">Geen, losse foto</option>${logs.map(l => `<option value="${esc(l.id)}" ${cur && cur.id === l.id ? 'selected' : ''}>${esc(short(l))}</option>`).join('')}</select></label>
+    <div class="actions">
+      <button type="button" class="btn danger left" data-act="fotodel">Verwijderen</button>
+      <button type="button" class="btn" data-act="fotoshare">📤 Deel</button>
+      <button type="button" class="btn" data-act="closedlg">Sluiten</button>
+      <button class="btn pow" type="submit">Opslaan</button>
+    </div></form>`;
+  showDlg(); $('#dlg').scrollTop = 0;
+}
+function saveFoto(f, d) {
+  const id = f.dataset.id, x = state.notes[id], at = new Date(d.get('at')).getTime(); if (!x || !at) return false;
+  state.notes[id] = { ...x, text: (d.get('text') || '').trim(), at, log: d.get('log') || '', upd: newer(x) };
+  return true;
+}
+function delFoto(id) {
+  const x = state.notes[id]; if (!x) return;
+  state.notes[id] = { ...x, del: true, upd: newer(x) };
+  if (x.up) LS.set('bp:fotodel:' + code, [...LS.get('bp:fotodel:' + code, []), id]);
+  fotoGC().then(() => fotoUpload());
+}
+async function shareBlob(blob, name, title) {
+  try { const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Het bestand ' + name + ' is gedownload.');
+}
+async function shareFoto(id) { const x = state.notes[id], b = await fotoBlob(id, 'f') || await fotoBlob(id, 't');
+  if (!x || !b) { toast('Deze foto is hier nog niet binnen. Probeer het zo nog eens.'); return; }
+  shareBlob(b, `foto-${dayKey(x.at)}-${hhmm(x.at).replace(':', '')}.jpg`, x.text || 'Foto'); }
+/* Strookje foto's bij een logmoment: in de lijst en in het schrijfvenster. */
+const logFotosHTML = (logId, act) => { const fs = fotosOf(logId); return fs.length ? `<div class="lfotos">${fs.map(x => `<button type="button" class="lfoto${fotoUrls.has(x.id + ':t') || x.up || fotoLocal.has(fkey(x.id, 't')) ? '' : ' wait'}" ${act ? `data-act="${act}" data-v="${esc(x.id)}"` : 'tabindex="-1"'} aria-label="Foto bekijken">${fotoImg(x, 't')}</button>`).join('')}</div>` : ''; };
+function logFotoStrip() { const el = $('#logFotos'), f = $('#logForm'); if (el && f) el.innerHTML = logFotosHTML(f.dataset.id || f.dataset.newid, ''); }
+
+/* Collage: 2 tot 9 foto's in één afbeelding, om te delen of te bewaren. */
+let colSel = [], colBlob = null, colTitle = '';
+function openCollage(day) {
+  colSel = day ? fotos().filter(x => dayKey(x.at) === day).reverse().slice(0, 9).map(x => x.id) : [];
+  const b = born(); colTitle = day ? (b && b.name ? b.name + ' · ' : '') + new Date(day + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  collagePick(); showDlg(); $('#dlg').scrollTop = 0;
+}
+function collagePick() {
+  $('#dlg').innerHTML = `<form id="collageForm">
+    <h3>🧩 Collage maken</h3>
+    <p class="hint">Tik 2 tot 9 foto's aan, in de volgorde waarin je ze wilt hebben.</p>
+    <div class="fgrid pickgrid">${fotos().map(x => fcell(x, { act: 'colpick', html: '<i class="fnum"></i>' })).join('')}</div>
+    <label class="f">Titel onder de collage (mag leeg)<input name="title" type="text" maxlength="60" value="${esc(colTitle)}" autocomplete="off"></label>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit" id="colGo">Maak collage</button></div></form>`;
+  colSync();
+}
+function colSync() { document.querySelectorAll('#collageForm .fcell').forEach(c => { const i = colSel.indexOf(c.dataset.v); c.classList.toggle('sel', i >= 0); c.querySelector('.fnum').textContent = i >= 0 ? i + 1 : ''; });
+  const b = $('#colGo'); if (b) { b.disabled = colSel.length < 2; b.textContent = colSel.length < 2 ? 'Kies minstens 2 foto\'s' : `Maak collage (${colSel.length})`; } }
+async function makeCollage(ids, title) {
+  const bm = []; for (const id of ids) { const b = await fotoBlob(id, 'f') || await fotoBlob(id, 't'); if (!b) throw new Error('foto'); bm.push(await toBitmap(b)); }
+  const n = bm.length, S = 1600, P = 16, G = 14, TH = title ? 130 : 0, land = bm.filter(b => b.width >= b.height).length * 2 >= n;
+  const rows = { 1: [1], 2: land ? [1, 1] : [2], 4: [2, 2], 5: [2, 3], 6: land ? [2, 2, 2] : [3, 3], 7: [2, 3, 2], 8: [3, 2, 3], 9: [3, 3, 3] }[n];
+  const c = document.createElement('canvas'); c.width = S; c.height = S + TH; const g = c.getContext('2d'); g.fillStyle = '#FFF8EF'; g.fillRect(0, 0, c.width, c.height);
+  const W = S - 2 * P, H = S - 2 * P, rects = [];
+  if (n === 3) { const w = (W - G) / 2, h = (H - G) / 2; land ? rects.push([P, P, W, h], [P, P + h + G, w, h], [P + w + G, P + h + G, w, h]) : rects.push([P, P, w, H], [P + w + G, P, w, h], [P + w + G, P + h + G, w, h]); }
+  else { const rh = (H - G * (rows.length - 1)) / rows.length; rows.forEach((k, r) => { const cw = (W - G * (k - 1)) / k; for (let i = 0; i < k; i++) rects.push([P + i * (cw + G), P + r * (rh + G), cw, rh]); }); }
+  rects.forEach(([x, y, w, h], i) => { const b = bm[i], k = Math.max(w / b.width, h / b.height), sw = w / k, sh = h / k;
+    g.save(); g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, 22); else g.rect(x, y, w, h); g.clip();
+    g.drawImage(b, (b.width - sw) / 2, (b.height - sh) / 2, sw, sh, x, y, w, h); g.restore(); });
+  if (title) { g.fillStyle = '#23304F'; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 60; g.font = `900 ${fs}px Nunito, system-ui, sans-serif`;
+    while (g.measureText(title).width > S - 80 && fs > 26) { fs -= 4; g.font = `900 ${fs}px Nunito, system-ui, sans-serif`; }
+    g.fillText(title, S / 2, S + TH / 2 - 8); }
+  return toJpeg(c, 0.9);
+}
+async function buildCollage(f, d) {
+  colTitle = (d.get('title') || '').trim(); const b = $('#colGo'); b.disabled = true; b.textContent = 'Bezig…';
+  try { colBlob = await makeCollage(colSel, colTitle); } catch { toast('Een van de foto\'s is hier nog niet binnen. Probeer het zo nog eens.'); colSync(); return; }
+  const u = URL.createObjectURL(colBlob);
+  $('#dlg').innerHTML = `<div class="rpwrap"><div class="rpbar"><button class="btn" data-act="colback">← Terug</button><button class="btn pow" data-act="colshare">📤 Deel of bewaar</button><button class="btn" data-act="closedlg">Sluiten</button></div>
+    <img class="colimg" src="${u}" alt="Collage van ${colSel.length} foto's"></div>`;
+  $('#dlg').scrollTop = 0;
+}
+/* Foto's voor het rapport: verkleind en als data-adres, zodat het bestand op zichzelf staat. */
+const rpImgs = new Map();
+async function loadReportFotos(o) {
+  if (!o.fotos) return;
+  for (const x of reportFotos(o).all) { if (rpImgs.has(x.id)) continue;
+    try { const b = await fotoBlob(x.id, 'f') || await fotoBlob(x.id, 't'); if (!b) continue; rpImgs.set(x.id, drawFit(await toBitmap(b), 1000).toDataURL('image/jpeg', 0.75)); } catch {} }
+}
+function reportFotos(o) {
+  if (!o.fotos) return { all: [], of: () => [], loose: {} };
+  const es = new Set(o.notes ? logEntries().filter(x => inRange(x, o)).map(x => x.id) : []), fs = fotos().slice().reverse();
+  const linked = fs.filter(x => logOf(x) && es.has(x.log)), loose = {};
+  fs.filter(x => !(o.notes && logOf(x)) && inRange(x, o)).forEach(x => (loose[dayKey(x.at)] = loose[dayKey(x.at)] || []).push(x));
+  return { all: [...linked, ...Object.values(loose).flat()], of: id => linked.filter(x => x.log === id), loose };
+}
+const rpFotoHTML = (fs, o) => (fs.length ? `<div class="rp-ph">${fs.map(x => rpImgs.has(x.id) ? `<div class="rp-p"><img src="${rpImgs.get(x.id)}" alt="foto"><small>${hhmm(x.at)}${o.names && x.byn ? ' · ' + esc(firstName(x.byn)) : ''}${x.text ? ' · ' + esc(x.text) : ''}</small></div>` : `<div class="rp-p rp-miss"><small>Foto van ${hhmm(x.at)} is hier nog niet binnen</small></div>`).join('')}</div>` : '');
 
 /* ───────── Logboek exporteren en delen ─────────
    Eén rapport (tekst, metingen en grafieken) voor een zelf gekozen periode. Te bekijken in de app, af te drukken of als PDF te bewaren,
@@ -2347,6 +2685,7 @@ const RP_CSS = `.rp{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-s
 .rp .rp-e{margin:0 0 10px;padding:9px 12px;border:1.5px solid #EADFCF;border-left:5px solid #4F86D8;border-radius:12px;background:#fff;break-inside:avoid}
 .rp .rp-e.b{border-left-color:#F59E3D}.rp .rp-m{font-size:13px;font-weight:900;margin-bottom:2px}.rp .rp-m span{font-weight:700;color:#5F6A85}
 .rp .rp-t{white-space:pre-wrap;overflow-wrap:anywhere}.rp .rp-v{margin-top:4px;font-size:13px;font-weight:800;color:#23304F;background:#FFF3E3;border-radius:8px;padding:2px 8px;display:inline-block}
+.rp .rp-ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 10px}.rp .rp-p img{display:block;width:100%;border-radius:10px}.rp .rp-p small{display:block;font-size:12px;font-weight:700;color:#5F6A85;margin-top:2px}.rp .rp-miss{border:1.5px dashed #EADFCF;border-radius:10px;padding:14px 8px;text-align:center}
 .rp .rp-f{margin-top:18px;color:#5F6A85;font-size:12px;font-weight:700}.rp .rp-none{color:#5F6A85;font-weight:700}`;
 document.head.insertAdjacentHTML('beforeend', `<style id="rpcss">${RP_CSS}</style>`);
 const dlong = k => new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -2378,26 +2717,28 @@ function reportParts(o) {
   return { es, authors };
 }
 function reportHTML(o) {
-  const { es, authors } = reportParts(o), byDay = {};
+  const { es, authors } = reportParts(o), byDay = {}, rf = reportFotos(o);
   es.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
+  const days = [...new Set([...(o.notes ? Object.keys(byDay) : []), ...Object.keys(rf.loose)])].sort();
   const fig = (title, k, fmt, pad) => { const pts = es.filter(x => x[k]).map(x => ({ t: x.at, v: +x[k] })); if (!pts.length) return '';
     const a = pts[0], z = pts[pts.length - 1], d = z.v - a.v, r = Math.round(d * 10) / 10;
     return `<figure><figcaption>${title}<small>${pts.length === 1 ? fmt(z.v) : `${fmt(a.v)} → ${fmt(z.v)} (${r > 0 ? '+' : r < 0 ? '−' : '±'}${fmt(Math.abs(d))})`} · ${pts.length} ${pts.length === 1 ? 'meting' : 'metingen'}</small></figcaption>${svgChart(pts, fmt, pad)}</figure>`; };
   const charts = o.charts ? fig('Gewicht', 'w', fmtG, 20) + fig('Lengte', 'len', fmtCm, 0.5) + fig('Hoofdomtrek', 'head', fmtCm, 0.5) : '';
   return `<div class="rp"><h1>${esc(rpTitle())}</h1>
-    <p class="rp-sub">Periode: ${periodTxt(o)} · ${es.length} ${es.length === 1 ? 'notitie' : 'notities'} · gemaakt op ${new Date(now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })} om ${hhmm(now())}</p>
+    <p class="rp-sub">Periode: ${periodTxt(o)} · ${es.length} ${es.length === 1 ? 'notitie' : 'notities'}${rf.all.length ? ` · ${rf.all.length} ${rf.all.length === 1 ? 'foto' : 'foto\'s'}` : ''} · gemaakt op ${new Date(now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })} om ${hhmm(now())}</p>
     ${charts}
-    ${o.notes ? Object.keys(byDay).sort().map(k => `<h2>${dlong(k)}</h2>` + byDay[k].map(x => `<div class="rp-e${authors.indexOf(x.by) === 1 ? ' b' : ''}"><div class="rp-m">${hhmm(x.at)}${o.names && x.byn ? ` <span>· ${esc(firstName(x.byn))}</span>` : ''}</div><div class="rp-t">${esc(x.text)}</div>${vals(x) ? `<div class="rp-v">${vals(x)}</div>` : ''}</div>`).join('')).join('') : ''}
-    ${!es.length ? '<p class="rp-none">Geen notities in deze periode.</p>' : ''}
+    ${days.map(k => `<h2>${dlong(k)}</h2>` + (o.notes ? byDay[k] || [] : []).map(x => `<div class="rp-e${authors.indexOf(x.by) === 1 ? ' b' : ''}"><div class="rp-m">${hhmm(x.at)}${o.names && x.byn ? ` <span>· ${esc(firstName(x.byn))}</span>` : ''}</div><div class="rp-t">${esc(x.text)}</div>${vals(x) ? `<div class="rp-v">${vals(x)}</div>` : ''}${rpFotoHTML(rf.of(x.id), o)}</div>`).join('') + rpFotoHTML(rf.loose[k] || [], o)).join('')}
+    ${!es.length && !rf.all.length ? '<p class="rp-none">Geen notities in deze periode.</p>' : ''}
     <p class="rp-f">Gemaakt met Baby Power-Up</p></div>`;
 }
 function reportText(o) {
-  const { es } = reportParts(o), byDay = {};
+  const { es } = reportParts(o), byDay = {}, rf = reportFotos(o), nf = id => { const n = rf.of(id).length; return n ? ` (${n} ${n === 1 ? 'foto' : 'foto\'s'})` : ''; };
   es.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
   const trend = (name, k, fmt) => { const p = es.filter(x => x[k]); return p.length ? `${name}: ${p.map(x => `${dnum(x.at)} ${fmt(+x[k])}`).join(', ')}` : ''; };
   const sums = o.charts ? [trend('Gewicht', 'w', fmtG), trend('Lengte', 'len', fmtCm), trend('Hoofdomtrek', 'head', fmtCm)].filter(Boolean).join('\n') : '';
   return `${rpTitle()} (${periodTxt(o)})\n` + (sums ? '\n' + sums + '\n' : '') +
-    (o.notes ? Object.keys(byDay).sort().map(k => `\n${dlong(k)}\n` + byDay[k].map(x => `${hhmm(x.at)}${o.names && x.byn ? ' ' + firstName(x.byn) : ''}: ${x.text}${vals(x) ? ' [' + vals(x) + ']' : ''}`).join('\n')).join('\n') : '');
+    (o.notes ? Object.keys(byDay).sort().map(k => `\n${dlong(k)}\n` + byDay[k].map(x => `${hhmm(x.at)}${o.names && x.byn ? ' ' + firstName(x.byn) : ''}: ${x.text}${vals(x) ? ' [' + vals(x) + ']' : ''}${nf(x.id)}`).join('\n')).join('\n') : '') +
+    (rf.all.length ? `\n\nFoto's: ${rf.all.length} (te zien in het bestand of de afdruk, niet in deze tekst)` : '');
 }
 const reportFile = o => `<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(rpTitle())}</title><style>body{margin:0;padding:18px;background:#FFF8EF;max-width:760px;margin:auto}${RP_CSS}</style></head><body>${reportHTML(o)}</body></html>`;
 const reportName = o => 'logboek' + (o.from && o.from === o.to ? '-' + o.from : o.from || o.to ? '-' + (o.from || 'begin') + '_' + (o.to || 'nu') : '') + '.html';
@@ -2410,14 +2751,16 @@ function openExport(day) {
     <div class="grid2"><label class="f">Van<input name="from" type="date" value="${f}"></label><label class="f">Tot en met<input name="to" type="date" value="${t}"></label></div>
     <label class="switch"><input type="checkbox" name="notes" checked> Notities</label>
     <label class="switch"><input type="checkbox" name="charts" checked> Grafieken en metingen</label>
+    ${fotos().length ? '<label class="switch"><input type="checkbox" name="fotos" checked> Foto\'s</label>' : ''}
     <label class="switch"><input type="checkbox" name="names" checked> Erbij wie het schreef</label>
     <p class="hint">Je krijgt eerst een voorbeeld te zien. Daarna kies je: afdrukken of als PDF bewaren, als bestand delen, of de tekst kopiëren.</p>
     <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Bekijk</button></div></form>`;
   showDlg();
 }
 let rpOpts = null;
-function openReport(o) {
+async function openReport(o) {
   rpOpts = o;
+  if (o.fotos && reportFotos(o).all.some(x => !rpImgs.has(x.id))) { toast('Foto\'s laden…'); await loadReportFotos(o); }
   $('#dlg').innerHTML = `<div class="rpwrap"><div class="rpbar">
       <button class="btn" data-act="rpback">← Terug</button><button class="btn pow" data-act="rpshare">📤 Deel bestand</button>
       <button class="btn" data-act="rpprint">🖨️ Afdrukken of PDF</button><button class="btn" data-act="rpcopy">📋 Kopieer tekst</button><button class="btn" data-act="closedlg">Sluiten</button></div>
@@ -2554,13 +2897,17 @@ function kolfHTML() {
     }).join('') || '<div class="empty">Nog geen sessies. Tik na het kolven op de knop hierboven.</div>'}
     ${logs.length ? '<button class="btn addrow" data-act="kolfcopy">📋 Kopieer overzicht (bijvoorbeeld voor de lactatiekundige)</button>' : ''}`;
 }
-function openKolf(id, at, mins) {
+const locDT = t => new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+function openKolf(id, at, mins, tm) {
   const x = id ? state.notes[id] : null;
-  const t = x ? x.at : at || now(), loc = new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+  const t = x ? x.at : at || now(), loc = locDT(t);
   const split = x && x.r != null;
   $('#dlg').innerHTML = `<form id="kolfForm" data-id="${esc(id || '')}" ${mins != null ? 'data-timer="1"' : ''}>
     <h3>🍼 ${x ? 'Sessie aanpassen' : 'Kolfsessie noteren'}</h3>
     <label class="f">Wanneer<input name="at" type="datetime-local" required value="${loc}"></label>
+    ${tm ? `<div class="f">Noteren op het tijdstip van<div class="pick" id="tatPick" data-start="${locDT(tm.start)}" data-end="${locDT(tm.end)}">
+      <label><input type="radio" name="tat" value="start" ${tm.use !== 'end' ? 'checked' : ''}><span>▶️ Begin (${hhmm(tm.start)})</span></label>
+      <label><input type="radio" name="tat" value="end" ${tm.use === 'end' ? 'checked' : ''}><span>⏹ Klaar (${hhmm(tm.end)})</span></label></div></div>` : ''}
     <label class="f">Hoort bij dag<select name="day">${(() => { const au = kAuto(t), dv = x && x.day ? x.day : '';
       const rel = !dv || dv === au ? '' : dv === addDays(au, -1) ? '-1' : dv === addDays(au, 1) ? '1' : dv;
       return `<option value="" ${rel === '' ? 'selected' : ''}>Automatisch, volgens het tijdstip</option><option value="-1" ${rel === '-1' ? 'selected' : ''}>De dag ervoor</option><option value="1" ${rel === '1' ? 'selected' : ''}>De dag erna</option>` +
@@ -2609,6 +2956,7 @@ function renderNu() {
   if (ui.fase === 'kolf') { el.innerHTML = kolfHTML(); return; }
   if (ui.fase === 'med') { el.innerHTML = medHTML(); return; }
   if (ui.fase === 'log') { el.innerHTML = logHTML(); return; }
+  if (ui.fase === 'foto') { el.innerHTML = fotoHTML(); return; }
   const sit = ui.fase && state.sits[ui.fase] && !state.sits[ui.fase].del && state.sits[ui.fase].fase ? state.sits[ui.fase] : null;
   if (sit) { el.innerHTML = detailHTML(sit); return; }
   ui.fase = null;
@@ -2628,13 +2976,14 @@ function renderNu() {
       : state.meta.due ? '' : `<label class="card duecard">📅 Wanneer zijn jullie uitgerekend?<input id="dueHome" type="date"><small>Dan zie je hier hoe ver jullie zijn en welke stap nu aan de beurt is.</small></label>`}
     ${ai ? '' : '<button class="btn addrow bornbtn" data-act="born">👶 De baby is geboren</button>'}
     <div class="tiles">
-      ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide${ktimer() ? ' duetile' : ''}" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst${ktimer() ? ` · ⏱ <span data-ktimer="${ktimer().start}">${clock(now() - ktimer().start)}</span>` : ''}</b>
+      ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide${ktimer() ? ' duetile' : ''}" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst${ktimer() ? ` · ⏱ <span data-ktimer="1">${tClock(ktimer())}</span>` : ''}</b>
         <small>${k.last ? `vandaag ${k.n >= kolfPlan().goal ? k.n + '× (minimum gehaald ✓)' : k.n + ' van ' + kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${(() => { const nx = nextPump(); return nx ? '<br>volgende: ' + nextTxt(nx) : ''; })()}</small></span><span class="plus">＋</span></button>`; })() : ''}
       ${ai ? (() => { const ms = meds().map(m => ({ m, i: medInfo(m) })), due = ms.filter(x => x.i.due && x.m.remind !== false), nx = ms.filter(x => x.i.next != null && !x.i.due).sort((a, b) => a.i.next - b.i.next)[0];
         const line = !ms.length ? 'houd bij wat je inneemt, met een seintje' : due.length ? due.map(x => esc(x.m.name)).join(', ') + ': nu aan de beurt' : nx ? `${esc(nx.m.name)}: ${medNextTxt(nx.i)}` : `${ms.length} ${ms.length === 1 ? 'medicijn' : 'medicijnen'} ingesteld`;
         return `<button class="tile wide${due.length ? ' duetile' : ''}" data-act="med"><span class="em">💊</span><span class="tw"><b>Medicatie</b><small>${line}</small></span><span class="plus">›</span></button>`; })() : ''}
       ${ai ? (() => { const es = logEntries(), w = es.find(x => x.w), last = es[0];
         return `<button class="tile wide" data-act="log"><span class="em">📓</span><span class="tw"><b>Logboek</b><small>${!es.length ? 'schrijf op wat er gebeurt; gewicht en lengte komen in een grafiek' : (w ? 'laatste gewicht ' + fmtG(w.w) + ' (' + dnum(w.at) + ') · ' : '') + es.length + (es.length === 1 ? ' notitie' : ' notities') + ' · laatst ' + whenTxt(last.at)}</small></span><span class="plus">›</span></button>`; })() : ''}
+      ${ai ? (() => { const fs = fotos(); return `<button class="tile wide" data-act="foto"><span class="em">📷</span><span class="tw"><b>Foto's</b><small>${fs.length ? fs.length + (fs.length === 1 ? ' foto' : ' foto\'s') + ' · laatste ' + whenTxt(fs[0].at) + (fotoPending().length ? ' · ⏳ ' + fotoPending().length + ' nog niet gedeeld' : '') : 'los, als collage of bij een logmoment'}</small></span><span class="plus">›</span></button>`; })() : ''}
       <button class="tile" data-act="gobuy"><span class="em">🛒</span><b>${s.todo.length} nog nodig</b>
         <small>${need.length ? `waarvan ${need.length} must-have${need.length === 1 ? '' : 's'}` : 'alle must-haves zijn binnen 🎉'}</small>
         <span class="bar"><i style="width:${s.pct}%"></i></span></button>
@@ -3028,7 +3377,7 @@ document.addEventListener('click', e => {
     case 'edit': openItem(id); break;
     case 'add':
       if (ui.tab === 'tips') openTip();
-      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase === 'log') openLog(); else if (ui.fase) openNote(null, ui.fase); }
+      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase === 'log') openLog(); else if (ui.fase === 'foto') $('#fotoIn').click(); else if (ui.fase) openNote(null, ui.fase); }
       else if (ui.tab === 'sits') ui.sit ? openNote(null, ui.sit) : openSit();
       else openItem();
       break;
@@ -3041,6 +3390,14 @@ document.addEventListener('click', e => {
     case 'kolf': go({ tab: 'nu', fase: 'kolf' }); break;
     case 'med': go({ tab: 'nu', fase: 'med' }); break;
     case 'log': go({ tab: 'nu', fase: 'log' }); break;
+    case 'foto': go({ tab: 'nu', fase: 'foto' }); fotoUpload(true); break;
+    case 'fotoopen': openFoto(v); break;
+    case 'fotodel': { const fid = el.closest('form').dataset.id; if (state.notes[fid] && confirm('Deze foto verwijderen? Hij verdwijnt dan ook bij de ander.')) { delFoto(fid); $('#dlg').close(); commit(); } break; }
+    case 'fotoshare': shareFoto(el.closest('form').dataset.id); break;
+    case 'collage': openCollage(v || ''); break;
+    case 'colpick': { const i = colSel.indexOf(v); if (i >= 0) colSel.splice(i, 1); else if (colSel.length < 9) colSel.push(v); else toast('Maximaal 9 foto\'s in één collage'); colSync(); break; }
+    case 'colback': collagePick(); break;
+    case 'colshare': if (colBlob) shareBlob(colBlob, 'collage-' + dayShift(0) + '.jpg', colTitle || 'Collage'); break;
     case 'logadd': openLog(); break;
     case 'logedit': openLog(id); break;
     case 'logcopy': copyLog(); break;
@@ -3051,9 +3408,9 @@ document.addEventListener('click', e => {
     case 'rpcopy': copyReport(); break;
     case 'rpprint': printReport(); break;
     case 'logdel': { const lid = el.closest('form').dataset.id; if (state.notes[lid] && confirm('Deze notitie verwijderen?')) { state.notes[lid] = { ...state.notes[lid], del: true, upd: newer(state.notes[lid]) }; $('#dlg').close(); commit(); } break; }
-    case 'timerstart': setTimer(true); commit(); toast('⏱ Timer loopt. Hij loopt door als je de app sluit.'); break;
+    case 'timerstart': openTimer(); break;
     case 'timerclear': if (confirm('De timer wissen zonder te noteren?')) { setTimer(false); commit(); } break;
-    case 'timerstop': { const t = ktimer(); if (t) openKolf(null, t.start, Math.max(1, Math.round((now() - t.start) / 6e4))); break; }
+    case 'timerstop': { const t = ktimer(); if (t) { const use = timerPref().noteAt === 'end' ? 'end' : 'start', end = now(); openKolf(null, use === 'end' ? end : t.start, Math.max(1, Math.round((end - t.start) / 6e4)), { start: t.start, end, use }); } break; }
     case 'medadd': openMed(); break;
     case 'mededit': openMed(id); break;
     case 'medtake': takeMed(id); break;
@@ -3106,12 +3463,15 @@ $('#dlg').addEventListener('cancel', e => { if (!me()) e.preventDefault(); }); /
 $('#dlg').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, d = new FormData(f);
-  if (f.id === 'exportForm') { openReport({ from: d.get('from') || '', to: d.get('to') || '', notes: !!d.get('notes'), charts: !!d.get('charts'), names: !!d.get('names') }); }
+  if (f.id === 'exportForm') { openReport({ from: d.get('from') || '', to: d.get('to') || '', notes: !!d.get('notes'), charts: !!d.get('charts'), names: !!d.get('names'), fotos: !!d.get('fotos') }); }
   else if (f.id === 'logForm') { if (saveLog(f, d)) { $('#dlg').close(); commit(); toast('Opgeslagen in het logboek'); } }
   else if (f.id === 'medForm') { if (saveMed(f, d)) { $('#dlg').close(); commit(); toast('Medicijn opgeslagen'); } }
   else if (f.id === 'medLogForm') { const r = saveMedLog(f, d); if (r === true) { $('#dlg').close(); toast('Inname aangepast'); } }
   else if (f.id === 'slotForm') { setSkip(f.dataset.care, true, (d.get('reason') || '').trim() || d.get('quick') || ''); $('#dlg').close(); commit(); toast('⏭ Overgeslagen genoteerd'); }
   else if (f.id === 'planForm') { if (savePlan(d)) { $('#dlg').close(); commit(); toast('Ritme opgeslagen'); } }
+  else if (f.id === 'fotoForm') { if (saveFoto(f, d)) { $('#dlg').close(); commit(); toast('Foto bijgewerkt'); } }
+  else if (f.id === 'collageForm') { if (colSel.length >= 2) buildCollage(f, d); }
+  else if (f.id === 'timerForm') { if (startTimer(f, d)) { $('#dlg').close(); commit(); toast('⏱ Timer loopt. Hij loopt door als je de app sluit.'); } }
   else if (f.id === 'kolfForm') { const ml = saveKolf(f, d); if (ml !== false) { if (f.dataset.timer && ktimer()) setTimer(false); $('#dlg').close(); commit(); toast(`✓ ${ml} ml genoteerd`); } }
   else if (f.id === 'bornForm') { if (saveBorn(d)) { $('#dlg').close(); commit(); toast('Opgeslagen. De app staat nu op na de geboorte.'); } }
   else if (f.id === 'welcomeForm') { if (saveMe(d.get('name'))) { $('#dlg').close(); render(); toast(`Welkom, ${me().name}! 🎉`); } }
@@ -3146,6 +3506,11 @@ document.addEventListener('submit', e => {
 $('#search').addEventListener('input', e => { ui.q = e.target.value; resetListOpen(); renderList(); });
 $('#tipSearch').addEventListener('input', e => { ui.tipQ = e.target.value; renderTips(); });
 document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#logForm')) logSync(e.target); });
+document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.fotoin && t.files && t.files.length) { const fl = [...t.files], lg = t.dataset.log || ''; t.value = ''; addFotos(fl, lg); } });
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#timerForm') && e.target.name === 'mode') timerFormSync(); });
+/* Na de timer: noteren op het begin of op het moment dat je klaar was. De keuze wordt per toestel onthouden. */
+document.addEventListener('change', e => { if (e.target.name !== 'tat') return; const pk = $('#tatPick'), f = e.target.form; if (!pk || !f) return;
+  f.elements.at.value = e.target.value === 'end' ? pk.dataset.end : pk.dataset.start; LS.set('bp:timerpref', { ...timerPref(), noteAt: e.target.value }); });
 document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('#exportForm'); if (!f) return;
   if (e.target.name === 'preset' && e.target.value !== 'custom') { const [a, b] = rangeOf(e.target.value); f.elements.from.value = a; f.elements.to.value = b; }
   else if (e.target.name === 'from' || e.target.name === 'to') f.querySelector('[name=preset][value=custom]').checked = true; });
@@ -3208,8 +3573,11 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { planICS, kolfTick, medTick, medICS, parseLog, reportText, reportFile, toast, renderNu }; // voor de geautomatiseerde tests
+window.BabyApp = { planICS, kolfTick, medTick, medICS, parseLog, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
 setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } }, 30000);
+fotoGC().then(() => setTimeout(() => fotoUpload(), 2500));
+window.addEventListener('online', () => fotoUpload(true));
+setInterval(() => { if (document.visibilityState !== 'visible') return; if (fotoLocal.size) fotoGC(); if (fotoPending().length || LS.get('bp:fotodel:' + code, []).length) fotoUpload(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } });
 document.addEventListener('change', e => { if (e.target.id === 'medSein') { setMedSein(e.target.checked); toast(e.target.checked ? 'Seintje aan op dit toestel' : 'Seintje uit op dit toestel'); } });
 // "x min geleden" op de kolflijst en het startscherm actueel houden
