@@ -711,6 +711,17 @@ details.more[open]{padding-bottom:2px}
 .medmode{flex-wrap:wrap}
 #medForm [hidden]{display:none!important}
 
+/* ============ v0.26: geboortegewicht in de gewichtsgrafiek ============ */
+.refline{position:absolute;left:0;right:0;height:0;border-top:2px dashed var(--orange);pointer-events:none}
+.reflab{position:absolute;left:2px;transform:translateY(-115%);font-style:normal;font-size:11px;font-weight:900;color:var(--text);background:var(--orange-soft);border-radius:6px;padding:0 5px;line-height:1.4;pointer-events:none;white-space:nowrap}
+.bwbox{margin-top:8px}
+.bwbox .mini2{margin-left:8px;flex:none}
+.bwbox small{margin-left:0;font-size:15px;font-weight:900;color:var(--text)}
+.bwadd{margin-top:8px}
+.mhead.r5b,.mrow2.r5b{grid-template-columns:1.2fr .9fr .9fr .75fr 1fr}
+.mrow2 .refc{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
+.mrow2 .refc b{font-weight:900;color:var(--text)}
+
 </style>
 </head>
 <body>
@@ -1439,7 +1450,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.25.0', BUILD = '20 december 2026';
+const VERSION = '0.26.0', BUILD = '20 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1616,6 +1627,7 @@ function render() {
    de stappen van vóór de geboorte gaan naar "Eerder", en bij een vroeggeboorte of ziekenhuisopname
    komen er eigen stappen (eerste dagen, weken in het ziekenhuis, naar huis toewerken, eerste weken thuis). */
 const born = () => { const b = state.checks.born; return b && b.date ? b : null; };
+const bornBW = () => { const b = born(); return b && b.bw > 0 ? b.bw : null; };
 const TRACK = Object.fromEntries(window.BABY_SEED_PHASES.map(f => [f.id, f.track || 'all']));
 const NEO_IDS = window.BABY_SEED_PHASES.filter(f => f.track === 'neo').map(f => f.id);
 function phaseVisible(s) {
@@ -1644,6 +1656,7 @@ function openBorn() {
       <label class="f">Geboortedatum<input name="date" type="date" required max="${today}" value="${esc(b.date || today)}"></label>
       <label class="f">Uitgerekende datum<input name="due" type="date" value="${esc(due)}"></label>
     </div>
+    <label class="f">Geboortegewicht in gram (mag leeg)<input name="bw" type="number" inputmode="numeric" min="300" max="7000" step="1" value="${b.bw > 0 ? b.bw : ''}"></label>
     <label class="switch"><input type="checkbox" name="neo" ${b.neo ? 'checked' : ''}> Te vroeg geboren of opgenomen in het ziekenhuis</label>
     <p class="hint">Met dit vinkje krijg je de stappen voor een ziekenhuisopname: de eerste dagen, de weken in het ziekenhuis, naar huis toewerken en de eerste weken thuis. Bij een geboorte vóór 37 weken zet de app het vinkje zelf aan.</p>
     <div class="actions">
@@ -1659,7 +1672,8 @@ function saveBorn(d) {
   if (due !== (state.meta.due || '')) { state.meta = { ...state.meta, due, dueUpd: now() }; $('#dueDate').value = due; }
   const early = due ? Math.round((new Date(due + 'T12:00:00') - new Date(date + 'T12:00:00')) / 864e5) >= 21 : false;
   const neo = !!d.get('neo') || (first && early);
-  state.checks.born = { id: 'born', date, name: (d.get('name') || '').trim(), neo, upd: now(), ...stamp() };
+  const bw0 = Math.round(+d.get('bw')), bw = bw0 >= 300 && bw0 <= 7000 ? bw0 : 0;
+  state.checks.born = { id: 'born', date, name: (d.get('name') || '').trim(), neo, bw, upd: newer(state.checks.born), ...stamp() };
   const target = neo ? NEO_IDS[0] : 'fzkh', cur0 = pinned();
   if (first || !cur0 || !phaseVisible(state.sits[cur0])) state.checks['pin:fase'] = { id: 'pin:fase', phase: state.sits[target] ? target : '', upd: now(), ...stamp() };
   ui.fase = null;
@@ -2488,24 +2502,42 @@ function parseLog(text) {
 const fmtG = v => Math.round(v) + ' g', fmtCm = v => String(Math.round(v * 10) / 10).replace('.', ',') + ' cm';
 const dnum = t => new Date(t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
 const pctTxt = (a, b) => { if (!(b > 0)) return ''; const p = Math.round((a - b) / b * 1000) / 10; return (p > 0 ? '+' : p < 0 ? '−' : '±') + String(Math.abs(p)).replace('.', ',') + '%'; };
-function trendCard(title, pts, fmt, minPad, pct) {
+/* Geboortegewicht: staat bij de geboortegegevens. Dit venster vult alleen dat ene getal in, zodat je in het logboek blijft. */
+function openBW() {
+  const cur = bornBW(); let sug = '';
+  if (!cur) for (const x of logEntries()) { const m = plain(x.text || '').match(/geboortegewicht\D{0,14}(\d[\d.,]*)\s*(kg|kilo)?/); if (m) { let v = numNL(m[1].replace(/^(\d)\.(\d{3})$/, '$1$2')); if (v != null && (m[2] || v < 20)) v *= 1000; if (v >= 300 && v <= 7000) { sug = Math.round(v); break; } } }
+  $('#dlg').innerHTML = `<form id="bwForm">
+    <h3>⚖️ Geboortegewicht</h3>
+    <label class="f">Gewicht bij de geboorte (gram)<input name="bw" type="number" inputmode="numeric" min="300" max="7000" step="1" value="${cur || sug}" placeholder="bijvoorbeeld 2250"></label>
+    <p class="hint">${sug ? 'Dit getal komt uit een notitie in het logboek. Klopt het niet, pas het dan aan. ' : ''}De gewichtskaart laat daarna bij elke meting het verschil met het geboortegewicht zien. Leeg opslaan haalt het weer weg.</p>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  showDlg();
+}
+function saveBW(d) { const b = born(); if (!b) return false; const raw = String(d.get('bw') || '').trim(), v = Math.round(+raw);
+  if (raw && !(v >= 300 && v <= 7000)) { toast('Vul het gewicht in gram in, bijvoorbeeld 2250'); return false; }
+  state.checks.born = { ...b, bw: raw ? v : 0, upd: newer(b) }; return true; }
+function trendCard(title, pts, fmt, minPad, pct, ref) {
   if (!pts.length) return '';
-  const vs = pts.map(p => p.v), lo0 = Math.min(...vs), hi0 = Math.max(...vs), pad = Math.max((hi0 - lo0) * 0.18, minPad);
+  const vs = pts.map(p => p.v).concat(ref ? [ref] : []), lo0 = Math.min(...vs), hi0 = Math.max(...vs), pad = Math.max((hi0 - lo0) * 0.18, minPad);
+  const dRef = v => { const d = v - ref; return (d > 0 ? '+' : d < 0 ? '−' : '±') + fmt(Math.abs(d)); };
   const lo = lo0 - pad, hi = hi0 + pad, t0 = pts[0].t, span = Math.max(1, pts[pts.length - 1].t - t0);
   const X = t => (pts.length === 1 ? 50 : 4 + (t - t0) / span * 92), Y = v => 100 - (v - lo) / (hi - lo) * 100;
   const last = pts[pts.length - 1], prev = pts[pts.length - 2], first = pts[0];
   const diff = (a, b) => { const d = a.v - b.v, r = Math.round(d * 10) / 10; return (r > 0 ? '+' : r < 0 ? '−' : '±') + fmt(Math.abs(d)) + (pct ? ' (' + pctTxt(a.v, b.v) + ')' : ''); };
   // Elke meting met het verschil ten opzichte van de meting ervoor, in gram en in procenten.
   const rows = pct && pts.length > 1 ? pts.slice().reverse().map(p => { const q = pts[pts.indexOf(p) - 1];
-    return `<button class="mrow2" data-act="logedit" data-id="${esc(p.id)}"><span>${dnum(p.t)} ${hhmm(p.t)}</span><b>${fmt(p.v)}</b><span>${q ? diff(p, q).replace(/ \(.*$/, '') : 'eerste'}</span><b class="pct">${q ? pctTxt(p.v, q.v) : ''}</b></button>`; }).join('') : '';
+    return `<button class="mrow2${ref ? ' r5b' : ''}" data-act="logedit" data-id="${esc(p.id)}"><span>${dnum(p.t)} ${hhmm(p.t)}</span><b>${fmt(p.v)}</b><span>${q ? diff(p, q).replace(/ \(.*$/, '') : 'eerste'}</span><b class="pct">${q ? pctTxt(p.v, q.v) : ''}</b>${ref ? `<span class="refc">${dRef(p.v)}<b>${pctTxt(p.v, ref)}</b></span>` : ''}</button>`; }).join('') : '';
+  const refBox = !pct ? '' : ref ? `<div class="ltoday bwbox"><span>T.o.v. geboortegewicht (${fmt(ref)})</span><b>${dRef(last.v)}</b><small>${pctTxt(last.v, ref)}</small><button class="btn mini2" data-act="bwedit" aria-label="Geboortegewicht aanpassen">✏️</button></div>`
+    : born() ? '<button class="btn addrow bwadd" data-act="bwedit">＋ Geboortegewicht invullen, voor het verschil daarmee</button>' : '';
   return `<div class="card trend"><div class="tr-h"><h3>${title}</h3><b>${fmt(last.v)}</b></div>
     <small>${prev ? `${diff(last, prev)} sinds ${dnum(prev.t)}${pts.length > 2 ? ` · ${diff(last, first)} sinds ${dnum(first.t)}` : ''}` : 'eerste meting'} · laatst gemeten ${dnum(last.t)} om ${hhmm(last.t)}</small>
+    ${refBox}
     <div class="lwrap"><div class="lyax tyax" aria-hidden="true"><span>${fmt(hi)}</span><span>${fmt(lo)}</span></div>
-      <div class="lplot tplot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(p => X(p.t).toFixed(2) + ',' + Y(p.v).toFixed(2)).join(' ')}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+      <div class="lplot tplot">${ref ? `<i class="refline" style="top:${Y(ref).toFixed(2)}%"></i><em class="reflab" style="top:${Y(ref).toFixed(2)}%">geboorte ${fmt(ref)}</em>` : ''}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(p => X(p.t).toFixed(2) + ',' + Y(p.v).toFixed(2)).join(' ')}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
         ${pts.map(p => `<button class="tdot${p === last ? ' on' : ''}" data-act="logedit" data-id="${esc(p.id)}" style="left:${X(p.t).toFixed(2)}%;top:${Y(p.v).toFixed(2)}%" aria-label="${fmt(p.v)} op ${dnum(p.t)}"></button>`).join('')}</div></div>
     <div class="lxax tx" aria-hidden="true"><span>${dnum(first.t)}</span><span>${pts.length > 1 ? dnum(last.t) : ''}</span></div>
     <p class="hint">${pts.length} ${pts.length === 1 ? 'meting' : 'metingen'}. Tik op een punt om die notitie te openen.</p>
-    ${rows ? acc('trendpct', true, 'Verschil per meting', `<div class="mhead"><span>wanneer</span><span>gewicht</span><span>t.o.v. vorige</span><span>in %</span></div>${rows}`) : ''}</div>`;
+    ${rows ? acc('trendpct', true, 'Verschil per meting', `<div class="mhead${ref ? ' r5b' : ''}"><span>wanneer</span><span>gewicht</span><span>t.o.v. vorige</span><span>in %</span>${ref ? '<span>t.o.v. geboorte</span>' : ''}</div>${rows}`) : ''}</div>`;
 }
 function logHTML() {
   const es = logEntries(), asc = es.slice().reverse(), byDay = {};
@@ -2521,7 +2553,7 @@ function logHTML() {
     ${segHTML('log')}
     <p class="subhead">Schrijf op wat er gebeurt. De app haalt gewicht, lengte en hoofdomtrek uit je tekst en zet ze in een grafiek. Alles is achteraf aan te passen.</p>
     <div class="addmic"><button class="btn pow bigadd" data-act="logadd">✍️ Schrijven</button><button class="btn micgo weigh" data-act="logweigh" aria-label="Gewicht noteren">⚖️</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="log" aria-label="Notitie inspreken">🎤</button>' : ''}</div>
-    ${trendCard('⚖️ Gewicht', series('w'), fmtG, 20, true)}${trendCard('📏 Lengte', series('len'), fmtCm, 0.5)}${trendCard('Hoofdomtrek', series('head'), fmtCm, 0.5)}
+    ${trendCard('⚖️ Gewicht', series('w'), fmtG, 20, true, bornBW())}${trendCard('📏 Lengte', series('len'), fmtCm, 0.5)}${trendCard('Hoofdomtrek', series('head'), fmtCm, 0.5)}
     ${authors.length > 1 ? `<div class="chips logwho">${[['', 'Iedereen'], ...authors].map(([v, l]) => `<button class="chip2${ui.logWho === v ? ' on' : ''}" data-act="logwho" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : ''}
     ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh dayh"><span>${dayLabel(k)}${k >= dayShift(-1) ? ' · ' + kLong(k) : ''}</span><button class="btn mini2" data-act="logexport" data-v="${k}">📤 Deel deze dag</button></h3>` + byDay[k].map(row).join('')).join('')
       || `<div class="empty">${es.length ? 'Geen notities van deze schrijver.' : 'Nog niets geschreven. Tik op Schrijven en typ wat je wilt onthouden.'}</div>`}
@@ -2851,14 +2883,15 @@ function rangeOf(preset) {
   return preset === 'today' ? [t, t] : preset === 'yest' ? [dayShift(-1), dayShift(-1)] : preset === '7' ? [dayShift(-6), t] : preset && preset.startsWith('day:') ? [preset.slice(4), preset.slice(4)] : ['', ''];
 }
 const inRange = (x, o) => { const k = dayKey(x.at); return (!o.from || k >= o.from) && (!o.to || k <= o.to); };
-function svgChart(pts, fmt, minPad) {
-  const W = 600, H = 240, L = 74, R = 22, T = 26, B = 34, vs = pts.map(p => p.v);
+function svgChart(pts, fmt, minPad, ref) {
+  const W = 600, H = 240, L = 74, R = 22, T = 26, B = 34, vs = pts.map(p => p.v).concat(ref ? [ref] : []);
   const lo0 = Math.min(...vs), hi0 = Math.max(...vs), pad = Math.max((hi0 - lo0) * 0.18, minPad), lo = lo0 - pad, hi = hi0 + pad;
   const t0 = pts[0].t, span = Math.max(1, pts[pts.length - 1].t - t0);
   const X = t => (pts.length === 1 ? (L + W - R) / 2 : L + (t - t0) / span * (W - L - R)), Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const grid = [hi, (hi + lo) / 2, lo].map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#E3DCCF" stroke-width="1"/><text x="${L - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="12" font-weight="700" fill="#5F6A85">${fmt(v)}</text>`).join('');
   const lab = pts.length <= 8 ? pts : [pts[0], pts[pts.length - 1]];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="grafiek" font-family="Nunito, system-ui, sans-serif">${grid}
+    ${ref ? `<line x1="${L}" x2="${W - R}" y1="${Y(ref).toFixed(1)}" y2="${Y(ref).toFixed(1)}" stroke="#F59E3D" stroke-width="2" stroke-dasharray="6 5"/><text x="${W - R}" y="${(Y(ref) - 6).toFixed(1)}" text-anchor="end" font-size="12" font-weight="800" fill="#8A5A12">geboorte ${fmt(ref)}</text>` : ''}
     ${pts.length > 1 ? `<polyline points="${pts.map(p => X(p.t).toFixed(1) + ',' + Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="#4F86D8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
     ${pts.map(p => `<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="5" fill="#4F86D8" stroke="#fff" stroke-width="2"/>`).join('')}
     ${lab.map(p => `<text x="${X(p.t).toFixed(1)}" y="${(Y(p.v) - 10).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="800" fill="#23304F">${fmt(p.v)}</text>`).join('')}
@@ -2879,7 +2912,7 @@ function reportHTML(o) {
   const days = [...new Set([...(o.notes ? Object.keys(byDay) : []), ...Object.keys(rf.loose)])].sort();
   const fig = (title, k, fmt, pad) => { const pts = es.filter(x => x[k]).map(x => ({ t: x.at, v: +x[k] })); if (!pts.length) return '';
     const a = pts[0], z = pts[pts.length - 1], d = z.v - a.v, r = Math.round(d * 10) / 10;
-    return `<figure><figcaption>${title}<small>${pts.length === 1 ? fmt(z.v) : `${fmt(a.v)} → ${fmt(z.v)} (${r > 0 ? '+' : r < 0 ? '−' : '±'}${fmt(Math.abs(d))}${k === 'w' ? ', ' + pctTxt(z.v, a.v) : ''})`} · ${pts.length} ${pts.length === 1 ? 'meting' : 'metingen'}</small></figcaption>${svgChart(pts, fmt, pad)}</figure>`; };
+    return `<figure><figcaption>${title}<small>${pts.length === 1 ? fmt(z.v) : `${fmt(a.v)} → ${fmt(z.v)} (${r > 0 ? '+' : r < 0 ? '−' : '±'}${fmt(Math.abs(d))}${k === 'w' ? ', ' + pctTxt(z.v, a.v) : ''})`} · ${pts.length} ${pts.length === 1 ? 'meting' : 'metingen'}${k === 'w' && bornBW() ? ' · ' + pctTxt(z.v, bornBW()) + ' t.o.v. geboortegewicht ' + fmt(bornBW()) : ''}</small></figcaption>${svgChart(pts, fmt, pad, k === 'w' ? bornBW() : null)}</figure>`; };
   const charts = o.charts ? fig('Gewicht', 'w', fmtG, 20) + fig('Lengte', 'len', fmtCm, 0.5) + fig('Hoofdomtrek', 'head', fmtCm, 0.5) : '';
   return `<div class="rp"><h1>${esc(rpTitle())}</h1>
     <p class="rp-sub">Periode: ${periodTxt(o)} · ${es.length} ${es.length === 1 ? 'notitie' : 'notities'}${rf.all.length ? ` · ${rf.all.length} ${rf.all.length === 1 ? 'foto' : 'foto\'s'}` : ''} · gemaakt op ${new Date(now()).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })} om ${hhmm(now())}</p>
@@ -3846,6 +3879,7 @@ document.addEventListener('click', e => {
     case 'planics': downloadICS(); break;
     case 'kolfday': ui.kolfDay = v; renderNu(); break;
     case 'kview': LS.set('bp:kview', v); renderNu(); window.scrollTo({ top: 0 }); break;
+    case 'bwedit': openBW(); break;
     case 'logweigh': openLog(); { const wf = $('#logForm [name=w]'); if (wf) { wf.scrollIntoView({ block: 'center' }); wf.focus(); } } break;
     case 'kolfgoto': { if (!['lijst', 'alles'].includes(kview())) LS.set('bp:kview', 'lijst'); setOpen('kday:' + v, true); renderNu(); const h = document.getElementById('kd-' + v); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
     case 'kolfedit': openKolf(id); break;
@@ -3892,6 +3926,7 @@ $('#dlg').addEventListener('submit', e => {
   else if (f.id === 'collageForm') { if (colSel.length >= 2) buildCollage(f, d); }
   else if (f.id === 'timerForm') { if (startTimer(f, d)) { $('#dlg').close(); commit(); toast('⏱ Timer loopt. Hij loopt door als je de app sluit.'); } }
   else if (f.id === 'kolfForm') { const ml = saveKolf(f, d); if (ml !== false) { if (f.dataset.timer && ktimer()) setTimer(false); $('#dlg').close(); commit(); toast(`✓ ${ml} ml genoteerd`); } }
+  else if (f.id === 'bwForm') { if (saveBW(d)) { $('#dlg').close(); commit(); toast('Geboortegewicht opgeslagen'); } }
   else if (f.id === 'bornForm') { if (saveBorn(d)) { $('#dlg').close(); commit(); toast('Opgeslagen. De app staat nu op na de geboorte.'); } }
   else if (f.id === 'welcomeForm') { if (saveMe(d.get('name'))) { $('#dlg').close(); render(); toast(`Welkom, ${me().name}! 🎉`); } }
   else if (f.id === 'itemForm') saveItem(f);
