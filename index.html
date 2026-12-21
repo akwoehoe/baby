@@ -698,6 +698,19 @@ details.more summary small{font-weight:700;font-size:12px;color:var(--muted)}
 details.more[open]{padding-bottom:2px}
 .bottom.five .tabbtn span{font-size:10px}
 
+/* ============ v0.24: opbrengst per minuut ============ */
+.ratecmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.ratecmp span{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 10px;border-radius:12px;background:var(--orange-soft)}
+.ratecmp small{font-size:11.5px;font-weight:800;color:var(--muted)}
+.ratecmp b{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+.mhead.r5,.mrow2.r5{grid-template-columns:1.2fr 1fr .9fr .9fr .9fr}
+
+/* ============ v0.25: medicatie op vaste dagen ============ */
+.wdpick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wdpick label span{padding:9px 0;text-align:center;justify-content:center;width:100%}
+.medmode{flex-wrap:wrap}
+#medForm [hidden]{display:none!important}
+
 </style>
 </head>
 <body>
@@ -1426,7 +1439,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.23.0', BUILD = '20 december 2026';
+const VERSION = '0.25.0', BUILD = '20 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2149,10 +2162,26 @@ const meds = () => live('notes').filter(n => n.sit === MED).sort((a, b) => (a.ad
 const medLogs = id => live('notes').filter(n => n.sit === MEDLOG && n.at && (!id || n.med === id)).sort((a, b) => b.at - a.at);
 const whenTxt = t => (dayKey(t) === dayShift(0) ? '' : dayLabel(dayKey(t)).toLowerCase() + ' ') + hhmm(t);
 const hoursTxt = min => { const h = min / 60; return (Number.isInteger(h) ? h : String(Math.round(h * 100) / 100).replace('.', ',')) + ' uur'; };
+/* Drie soorten schema, zelf te kiezen: 'every' = om de zoveel uur (telt vanaf de laatste inname), 'days' = op vaste weekdagen op een
+   vast tijdstip (bijvoorbeeld ma, wo, vr om 08:00), 'free' = zo nodig, zonder schema. Oude medicijnen zonder mode zijn 'every'. */
+const WD = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'], WD_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const medMode = m => (m.mode === 'days' || m.mode === 'free' ? m.mode : 'every');
+const medDays = m => WD_ORDER.filter(d => (m.days || []).includes(d));
+const medSched = m => (medMode(m) === 'days' ? `${medDays(m).map(d => WD[d]).join(', ')} om ${m.time || '08:00'}` : medMode(m) === 'free' ? 'zo nodig, zonder vast schema' : `om de ${hoursTxt(m.every)}`);
+const medAt = (m, dayOff) => { const [h, mi] = (m.time || '08:00').split(':').map(Number), d = new Date(now()); d.setDate(d.getDate() + dayOff); d.setHours(h || 0, mi || 0, 0, 0); return d.getTime(); };
 function medInfo(m) {
-  const logs = medLogs(m.id), last = logs[0] || null, n = now();
-  const next = last && m.every ? last.at + m.every * 6e4 : null;
-  return { last, next, due: next != null && n >= next, c24: logs.filter(x => x.at > n - 864e5 && x.at <= n).length };
+  const logs = medLogs(m.id), last = logs[0] || null, n = now(), mode = medMode(m);
+  const c24 = logs.filter(x => x.at > n - 864e5 && x.at <= n).length;
+  if (mode === 'days') {
+    const days = medDays(m), today = dayShift(0), took = logs.some(x => dayKey(x.at) === today);
+    const mon = new Date(n); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7)); mon.setHours(0, 0, 0, 0);
+    const week = logs.filter(x => x.at >= mon.getTime() && x.at < mon.getTime() + 7 * 864e5).length;
+    let next = null;
+    for (let o = 0; o < 8 && next == null && days.length; o++) { const t = medAt(m, o); if (days.includes(new Date(t).getDay()) && !(o === 0 && took)) next = t; }
+    return { last, next, due: next != null && n >= next, c24, week, per: days.length, took };
+  }
+  const next = mode === 'every' && last && m.every ? last.at + m.every * 6e4 : null;
+  return { last, next, due: next != null && n >= next, c24 };
 }
 const medNextTxt = i => (i.next == null ? '' : i.due ? `nu aan de beurt (sinds ${whenTxt(i.next)})` : `volgende om ${whenTxt(i.next)} · over ${durTxt(i.next - now())}`);
 function medHTML() {
@@ -2160,17 +2189,17 @@ function medHTML() {
   logs.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
   const card = m => { const i = medInfo(m), over = m.max24 && i.c24 >= m.max24;
     return `<div class="card medcard${i.due ? ' due' : ''}" data-id="${esc(m.id)}">
-      <div class="mc-h"><div class="grow"><b>${esc(m.name)}</b>${m.dose ? `<small>${esc(m.dose)}</small>` : ''}<small>om de ${hoursTxt(m.every)}${m.text ? ' · ' + esc(m.text) : ''}</small></div>
+      <div class="mc-h"><div class="grow"><b>${esc(m.name)}</b>${m.dose ? `<small>${esc(m.dose)}</small>` : ''}<small>${medSched(m)}${m.text ? ' · ' + esc(m.text) : ''}</small></div>
         <button class="btn mini2" data-act="mededit" aria-label="${esc(m.name)} instellen">⚙️</button></div>
       <div class="mc-s">
         <div><small>Laatst ingenomen</small><b>${i.last ? whenTxt(i.last.at) : '–'}</b><small>${i.last ? ago(i.last.at) : 'nog niet genoteerd'}</small></div>
-        <div class="${i.due ? 'now' : ''}"><small>Volgende</small><b>${i.next == null ? '–' : i.due ? 'Nu' : whenTxt(i.next)}</b><small>${i.next == null ? 'start bij de eerste inname' : i.due ? 'sinds ' + whenTxt(i.next) : 'over ' + durTxt(i.next - now())}</small></div>
+        <div class="${i.due ? 'now' : ''}"><small>Volgende</small><b>${i.next == null ? '–' : i.due ? 'Nu' : whenTxt(i.next)}</b><small>${i.next == null ? (medMode(m) === 'free' ? 'geen vast schema' : medMode(m) === 'days' ? 'kies eerst de dagen' : 'start bij de eerste inname') : i.due ? 'sinds ' + whenTxt(i.next) : 'over ' + durTxt(i.next - now())}</small></div>
       </div>
-      <p class="mc-c${over ? ' warn' : ''}">${i.c24}× genoteerd in de laatste 24 uur${m.max24 ? ` · jouw maximum is ${m.max24}` : ''}</p>
+      <p class="mc-c${over ? ' warn' : ''}">${medMode(m) === 'days' ? `${i.week} van ${i.per} deze week genoteerd${i.took ? ' · vandaag al ingenomen' : ''}` : `${i.c24}× genoteerd in de laatste 24 uur${m.max24 ? ` · jouw maximum is ${m.max24}` : ''}`}</p>
       <button class="btn pow bigadd" data-act="medtake">✓ Ingenomen, nu</button>
       <div class="row medbtns"><button class="btn" data-act="medtakeat">Ander tijdstip</button>
         <button class="btn${m.remind === false ? '' : ' on'}" data-act="medbell" aria-pressed="${m.remind === false ? 'false' : 'true'}">${m.remind === false ? '🔕 Herinnering uit' : '🔔 Herinnering aan'}</button>
-        ${i.next != null && !i.due ? '<button class="btn" data-act="medics">⏰ Wekker</button>' : ''}</div>
+        ${i.next != null && (!i.due || medMode(m) === 'days') ? `<button class="btn" data-act="medics">⏰ Wekker${medMode(m) === 'days' ? ' (elke week)' : ''}</button>` : ''}</div>
     </div>`; };
   const row = x => `<div class="item klog mlog" data-id="${esc(x.id)}"><button class="ktime" data-act="medlogedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
     <div class="body" data-act="medlogedit"><div class="name">${esc(x.name || 'Medicijn')}${x.dose ? `<span class="ksplit">${esc(x.dose)}</span>` : ''}</div>
@@ -2191,31 +2220,49 @@ function openMed(id) {
     <h3>💊 ${m ? 'Medicijn aanpassen' : 'Medicijn toevoegen'}</h3>
     <label class="f">Naam<input name="name" type="text" required maxlength="60" value="${esc(m ? m.name : '')}" placeholder="Bijvoorbeeld: Paracetamol" autocomplete="off"></label>
     <label class="f">Dosering per keer (eigen tekst, zoals op het etiket of afgesproken)<input name="dose" type="text" maxlength="80" value="${esc(m ? m.dose || '' : '')}" autocomplete="off"></label>
-    <div class="grid2">
-      <label class="f">Om de hoeveel uur<input name="every" type="number" inputmode="decimal" required min="0.5" max="72" step="0.5" value="${m ? m.every / 60 : ''}"></label>
+    <div class="f">Wanneer neem je het<div class="pick medmode">
+      <label><input type="radio" name="mode" value="every" ${!m || medMode(m) === 'every' ? 'checked' : ''}><span>⏱ Om de zoveel uur</span></label>
+      <label><input type="radio" name="mode" value="days" ${m && medMode(m) === 'days' ? 'checked' : ''}><span>📅 Op vaste dagen</span></label>
+      <label><input type="radio" name="mode" value="free" ${m && medMode(m) === 'free' ? 'checked' : ''}><span>Zo nodig</span></label></div></div>
+    <div class="grid2" data-mode="every">
+      <label class="f">Om de hoeveel uur<input name="every" type="number" inputmode="decimal" min="0.5" max="72" step="0.5" value="${m && m.every ? m.every / 60 : ''}"></label>
       <label class="f">Maximum per 24 uur (mag leeg)<input name="max24" type="number" inputmode="numeric" min="1" max="24" step="1" value="${m && m.max24 ? m.max24 : ''}"></label>
+    </div>
+    <div data-mode="days">
+      <div class="f">Op welke dagen<div class="pick wdpick">${WD_ORDER.map(d => `<label><input type="checkbox" name="wd" value="${d}" ${m && (m.days || []).includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div></div>
+      <label class="f">Hoe laat<input name="time" type="time" value="${esc(m && m.time ? m.time : '08:00')}"></label>
     </div>
     <label class="f">Notitie (mag leeg)<input name="text" type="text" maxlength="100" value="${esc(m ? m.text || '' : '')}" placeholder="Bijvoorbeeld: met wat eten" autocomplete="off"></label>
     <label class="switch"><input type="checkbox" name="remind" ${m && m.remind === false ? '' : 'checked'}> Herinneren als het weer tijd is</label>
     <label class="switch"><input type="checkbox" name="sein" ${localStorage.getItem('bp:medsein') === '0' ? '' : 'checked'}> Seintje op dit toestel</label>
-    <p class="hint">De volgende keer telt vanaf de laatste genoteerde inname. De app neemt je schema over en controleert het niet.</p>
+    <p class="hint" id="medHint"></p>
     <div class="actions">
       ${m ? '<button type="button" class="btn danger left" data-act="meddel">Verwijderen</button>' : ''}
       <button type="button" class="btn" data-act="closedlg">Annuleren</button>
       <button class="btn pow" type="submit">Opslaan</button>
     </div></form>`;
-  showDlg();
+  medFormSync(); showDlg(); medFormSync();
 }
+function medFormSync() { const f = $('#medForm'); if (!f) return; const mode = f.elements.mode.value || 'every';
+  f.querySelectorAll('[data-mode]').forEach(el => { el.hidden = el.dataset.mode !== mode; });
+  f.elements.every.required = mode === 'every';
+  $('#medHint').textContent = (mode === 'days' ? 'Op de gekozen dagen staat het medicijn vanaf dat tijdstip op “Nu” tot je de inname hebt genoteerd, en krijg je één seintje. Een overgeslagen dag schuift niet door.'
+    : mode === 'free' ? 'Zonder schema: je noteert alleen wanneer je het neemt. Er komt geen herinnering.' : 'De volgende keer telt vanaf de laatste genoteerde inname.') + ' De app neemt je schema over en controleert het niet.'; }
+document.addEventListener('change', e => { if (e.target.name === 'mode' && e.target.closest && e.target.closest('#medForm')) medFormSync(); });
 function setMedSein(on) {
   localStorage.setItem('bp:medsein', on ? '1' : '0');
   if (on && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} }
 }
 function saveMed(f, d) {
-  const name = (d.get('name') || '').trim(), every = Math.round(parseFloat(String(d.get('every')).replace(',', '.')) * 60);
-  if (!name || !(every >= 30)) { toast('Vul een naam in en om de hoeveel uur'); return false; }
+  const name = (d.get('name') || '').trim(), mode = ['days', 'free'].includes(d.get('mode')) ? d.get('mode') : 'every';
+  let every = Math.round(parseFloat(String(d.get('every')).replace(',', '.')) * 60); if (!(every >= 30)) every = 0;
+  const days = d.getAll('wd').map(Number).filter(n => n >= 0 && n <= 6), time = /^\d\d:\d\d$/.test(d.get('time') || '') ? d.get('time') : '08:00';
+  if (!name) { toast('Vul een naam in'); return false; }
+  if (mode === 'every' && !every) { toast('Vul in om de hoeveel uur, of kies vaste dagen of zo nodig'); return false; }
+  if (mode === 'days' && !days.length) { toast('Kies op welke dagen'); return false; }
   const id = f.dataset.id || uid(), old = state.notes[id] || { addedAt: now(), ...stamp() };
-  const mx = Math.round(+d.get('max24'));
-  state.notes[id] = { ...old, id, sit: MED, kind: 'med', name, dose: (d.get('dose') || '').trim(), every, max24: mx >= 1 ? mx : 0, text: (d.get('text') || '').trim(), remind: !!d.get('remind'), upd: newer(state.notes[id]) };
+  const mx = mode === 'every' ? Math.round(+d.get('max24')) : 0;
+  state.notes[id] = { ...old, id, sit: MED, kind: 'med', name, dose: (d.get('dose') || '').trim(), mode, every: mode === 'every' ? every : old.every || 0, days: mode === 'days' ? days : old.days || [], time: mode === 'days' ? time : old.time || '', max24: mx >= 1 ? mx : 0, text: (d.get('text') || '').trim(), remind: !!d.get('remind'), upd: newer(state.notes[id]) };
   setMedSein(!!d.get('sein'));
   return true;
 }
@@ -2224,9 +2271,11 @@ function takeMed(mid, at) {
   const m = state.notes[mid]; if (!m) return;
   const t = at || now(), logs = medLogs(mid), prev = logs.filter(x => x.at <= t)[0];
   const c24 = logs.filter(x => x.at > t - 864e5 && x.at <= t).length;
-  if (prev && m.every && t - prev.at < m.every * 6e4 &&
+  if (medMode(m) === 'days' && logs.some(x => dayKey(x.at) === dayKey(t)) &&
+    !confirm(`Er staat op ${dayLabel(dayKey(t)).toLowerCase()} al een inname van ${m.name}. Toch nog een noteren?`)) return;
+  if (medMode(m) === 'every' && prev && m.every && t - prev.at < m.every * 6e4 &&
     !confirm(`De vorige inname van ${m.name} was ${durTxt(t - prev.at)} eerder (${whenTxt(prev.at)}). Je schema is om de ${hoursTxt(m.every)}. Toch noteren?`)) return;
-  if (m.max24 && c24 >= m.max24 &&
+  if (medMode(m) === 'every' && m.max24 && c24 >= m.max24 &&
     !confirm(`Er ${c24 === 1 ? 'staat' : 'staan'} al ${c24} ${c24 === 1 ? 'inname' : 'innames'} van ${m.name} in de 24 uur daarvoor. Jouw maximum is ${m.max24}. Toch noteren?`)) return;
   const id = uid();
   state.notes[id] = { id, sit: MEDLOG, kind: 'log', med: mid, name: m.name, dose: m.dose || '', at: t, upd: now(), ...stamp() };
@@ -2264,7 +2313,7 @@ function medICS(mid) {
   const dt = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}T${z(d.getHours())}${z(d.getMinutes())}00`;
   const clean = v => String(v || '').replace(/[\\;,]/g, ' ').replace(/\s+/g, ' ').trim();
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Baby Power-Up//Medicatie//NL', 'BEGIN:VEVENT', `UID:med-${mid}-${i.next}@baby-power-up`, `DTSTAMP:${stampUtc}`,
-    `DTSTART:${dt}`, 'DURATION:PT15M', `SUMMARY:${clean(m.name)}${m.dose ? ' ' + clean(m.dose) : ''}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(m.name)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n';
+    `DTSTART:${dt}`, 'DURATION:PT15M', ...(medMode(m) === 'days' ? ['RRULE:FREQ=WEEKLY;BYDAY=' + medDays(m).map(x => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][x]).join(',')] : []), `SUMMARY:${clean(m.name)}${m.dose ? ' ' + clean(m.dose) : ''}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(m.name)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n';
 }
 function downloadMedICS(mid) {
   const ics = medICS(mid); if (!ics) return;
@@ -2926,9 +2975,38 @@ const kolfRow = (x, gap, nr, run, n) => `<div class="item klog" data-id="${esc(x
   <button class="ktime" data-act="kolfedit" aria-label="Sessie ${nr} aanpassen"><i class="knr">${nr}</i>${hhmm(x.at)}</button>
   <div class="body" data-act="kolfedit">
     <div class="name">${kTot(x)} ml${x.r != null ? `<span class="ksplit">links ${x.l || 0} · rechts ${x.r || 0}</span>` : ''}${n > 1 ? `<span class="krun">samen ${run}</span>` : ''}</div>
-    <div class="meta">${gap != null ? `<span class="badge gap">⏱ ${durTxt(gap)} na de vorige</span>` : ''}${x.min ? `<span class="badge handig">${x.min} min gekolfd${x.lmin != null && x.lmin !== x.rmin ? ` · L ${x.lmin} · R ${x.rmin}` : ''}</span>` : ''}${x.day ? '<span class="badge luxe">📌 zelf bij deze dag gezet</span>' : ''}${x.by ? who(x.by, x.byn, x.at) : ''}</div>
+    <div class="meta">${gap != null ? `<span class="badge gap">⏱ ${durTxt(gap)} na de vorige</span>` : ''}${x.min ? `<span class="badge handig">${x.min} min gekolfd${x.lmin != null && x.lmin !== x.rmin ? ` · L ${x.lmin} · R ${x.rmin}` : ''}${sessRate(x) != null ? ` · ${fmtR(sessRate(x))} ml/min` : ''}</span>` : ''}${x.day ? '<span class="badge luxe">📌 zelf bij deze dag gezet</span>' : ''}${x.by ? who(x.by, x.byn, x.at) : ''}</div>
     ${x.text ? `<div class="note">${esc(x.text)}</div>` : ''}
   </div></div>`;
+/* Opbrengst per minuut: ml gedeeld door de gekolfde minuten, per dag. Alleen sessies waar een duur bij staat tellen mee,
+   anders klopt de verhouding niet. De app rekent alleen; hij geeft geen oordeel. */
+const fmtR = v => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
+const sessRate = x => (x.min > 0 && kTot(x) > 0 ? kTot(x) / x.min : null);
+function rateCard(byDay, tk) {
+  const days = Object.keys(byDay).sort(), pts = [], dshort = k => new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+  let nMin = 0, nAll = 0;
+  for (const k of days) { const d = byDay[k].filter(x => x.min > 0), ml = d.reduce((t, x) => t + kTot(x), 0), mn = d.reduce((t, x) => t + x.min, 0);
+    nMin += d.length; nAll += byDay[k].length; if (mn > 0) pts.push({ k, ml, mn, v: ml / mn, n: d.length, t: new Date(k + 'T12:00:00').getTime() }); }
+  if (!nAll) return '';
+  if (!pts.length) return `<div class="card trend ratecard"><div class="tr-h"><h3>⚡ Opbrengst per minuut</h3></div>
+    <p class="hint">Vul bij een sessie de duur in, of gebruik de timer. Dan zie je hier hoeveel ml je per minuut kolft en hoe dat per dag verandert.</p></div>`;
+  const vs = pts.map(p => p.v), lo0 = Math.min(...vs), hi0 = Math.max(...vs), pad = Math.max((hi0 - lo0) * 0.18, 0.3), lo = Math.max(0, lo0 - pad), hi = hi0 + pad;
+  const t0 = pts[0].t, span = Math.max(1, pts[pts.length - 1].t - t0), X = t => (pts.length === 1 ? 50 : 4 + (t - t0) / span * 92), Y = v => 100 - (v - lo) / (hi - lo) * 100;
+  const last = pts[pts.length - 1], prev = pts[pts.length - 2], first = pts[0], name = p => (p.k === tk ? 'vandaag' : p.k === kShift(-1) ? 'gisteren' : dshort(p.k));
+  const chg = (a, b, f) => { const d = f(a) - f(b); return (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(Math.round(d)); };
+  const rows = pts.slice().reverse().map(p => { const q = pts[pts.indexOf(p) - 1];
+    return `<button class="mrow2 r5" data-act="kolfgoto" data-v="${p.k}"><span>${name(p)}</span><b>${p.ml} ml</b><b>${p.mn} min</b><b>${fmtR(p.v)}</b><b class="pct">${q ? pctTxt(p.v, q.v) : ''}</b></button>`; }).join('');
+  return `<div class="card trend ratecard"><div class="tr-h"><h3>⚡ Opbrengst per minuut</h3><b>${fmtR(last.v)} ml/min</b></div>
+    <small>${name(last).charAt(0).toUpperCase() + name(last).slice(1)}: ${last.ml} ml in ${last.mn} min${prev ? ` · ${pctTxt(last.v, prev.v)} t.o.v. ${name(prev)}` : ''}${pts.length > 2 ? ` · ${pctTxt(last.v, first.v)} t.o.v. ${name(first)}` : ''}</small>
+    ${prev ? `<div class="ratecmp"><span><small>ml</small><b>${chg(last, prev, p => p.ml)}</b><small>${prev.ml} → ${last.ml}</small></span><span><small>minuten</small><b>${chg(last, prev, p => p.mn)}</b><small>${prev.mn} → ${last.mn}</small></span><span><small>ml per minuut</small><b>${pctTxt(last.v, prev.v)}</b><small>${fmtR(prev.v)} → ${fmtR(last.v)}</small></span></div>
+    <p class="hint">Verschil tussen ${name(prev)} en ${name(last)}${last.k === tk ? '. Vandaag loopt nog, dus ml en minuten lopen nog op; de ml per minuut is wel al te vergelijken' : ''}.</p>` : ''}
+    <div class="lwrap"><div class="lyax tyax" aria-hidden="true"><span>${fmtR(hi)}</span><span>${fmtR(lo)}</span></div>
+      <div class="lplot tplot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(p => X(p.t).toFixed(2) + ',' + Y(p.v).toFixed(2)).join(' ')}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+        ${pts.map(p => `<button class="tdot${p === last ? ' on' : ''}" data-act="kolfgoto" data-v="${p.k}" style="left:${X(p.t).toFixed(2)}%;top:${Y(p.v).toFixed(2)}%" aria-label="${fmtR(p.v)} ml per minuut, ${name(p)}"></button>`).join('')}</div></div>
+    <div class="lxax tx" aria-hidden="true"><span>${name(first)}</span><span>${pts.length > 1 ? name(last) : ''}</span></div>
+    <p class="hint">ml per minuut, per dag. Alleen sessies met een duur tellen mee (${nMin} van ${nAll}). Tik op een punt of regel om naar die dag te gaan.</p>
+    ${acc('ratepct', true, 'Per dag: ml, minuten en verhouding', `<div class="mhead r5"><span>dag</span><span>ml</span><span>tijd</span><span>ml/min</span><span>verschil</span></div>${rows}`)}</div>`;
+}
 /* De kolfpagina in delen: Vandaag (noteren en dagritme), Verloop (grafieken), Lijst (alle dagen) of Alles onder elkaar. Per toestel onthouden. */
 const kview = () => { const v = LS.get('bp:kview', 'nu'); return ['nu', 'verloop', 'lijst', 'alles'].includes(v) ? v : 'nu'; };
 function kolfHTML() {
@@ -2998,7 +3076,7 @@ function kolfHTML() {
     <div class="addmic"><button class="btn pow bigadd" data-act="kolfadd">＋ Kolfsessie noteren</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="kolf" aria-label="Kolfsessie inspreken">🎤</button>' : ''}</div>
     ${timerHTML()}
     ${planHTML()}` : ''}
-    ${kv === 'verloop' || kv === 'alles' ? lineCard + gapCard + (logs.length ? '' : '<div class="empty">Nog geen sessies. Zodra er iets genoteerd is, zie je hier het verloop.</div>') : ''}
+    ${kv === 'verloop' || kv === 'alles' ? lineCard + rateCard(byDay, tk) + gapCard + (logs.length ? '' : '<div class="empty">Nog geen sessies. Zodra er iets genoteerd is, zie je hier het verloop.</div>') : ''}
     ${kv !== 'verloop' && logs.length ? `<h3 class="pkh">${kv === 'nu' ? '📅 Vandaag genoteerd' : '📅 Per dag'}</h3>` : ''}
     ${kv === 'verloop' ? '' : Object.keys(byDay).sort().reverse().filter(k => kv !== 'nu' || k === tk).map(k => {
       // Eén blok per dag: totaal in de kop, sessies genummerd vanaf de eerste, met het oplopende dagtotaal erachter.
@@ -3102,7 +3180,7 @@ function renderNu() {
       ${ai ? (() => { const ms = meds().map(m => ({ m, i: medInfo(m) })), due = ms.filter(x => x.i.due && x.m.remind !== false), nx = ms.filter(x => x.i.next != null && !x.i.due).sort((a, b) => a.i.next - b.i.next)[0];
         const line = !ms.length ? 'houd bij wat je inneemt, met een seintje' : due.length ? due.map(x => esc(x.m.name)).join(', ') + ': nu aan de beurt' : nx ? `${esc(nx.m.name)}: ${medNextTxt(nx.i)}` : `${ms.length} ${ms.length === 1 ? 'medicijn' : 'medicijnen'} ingesteld`;
         return `<button class="tile wide${due.length ? ' duetile' : ''}" data-act="med"><span class="em">💊</span><span class="tw"><b>Medicatie</b><small>${line}</small></span><span class="plus">›</span></button>
-        ${(() => { const act = ms.filter(x => x.i.due || !medLogs(x.m.id).length); return act.length ? `<div class="tileact">${act.map(x => `<button class="btn pow" data-act="medtake" data-id="${esc(x.m.id)}">✓ ${esc(x.m.name)} genomen</button>`).join('')}</div>` : ''; })()}`; })() : ''}
+        ${(() => { const act = ms.filter(x => x.i.due || (medMode(x.m) === 'every' && !medLogs(x.m.id).length)); return act.length ? `<div class="tileact">${act.map(x => `<button class="btn pow" data-act="medtake" data-id="${esc(x.m.id)}">✓ ${esc(x.m.name)} genomen</button>`).join('')}</div>` : ''; })()}`; })() : ''}
       ${ai ? (() => { const es = logEntries(), w = es.find(x => x.w), last = es[0];
         return `<button class="tile wide" data-act="log"><span class="em">📓</span><span class="tw"><b>Logboek</b><small>${!es.length ? 'schrijf op wat er gebeurt; gewicht en lengte komen in een grafiek' : (w ? 'laatste gewicht ' + fmtG(w.w) + (() => { const pw = es.filter(x => x.w)[1]; return pw ? ', ' + pctTxt(w.w, pw.w) + ' sinds ' + dnum(pw.at) : ' (' + dnum(w.at) + ')'; })() + ' · ' : '') + es.length + (es.length === 1 ? ' notitie' : ' notities') + ' · laatst ' + whenTxt(last.at)}</small></span><span class="plus">›</span></button>
         <div class="tileact"><button class="btn" data-act="logadd">✍️ Schrijven</button><button class="btn" data-act="logweigh">⚖️ Gewicht</button></div>`; })() : ''}
