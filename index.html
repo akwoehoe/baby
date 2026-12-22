@@ -731,6 +731,26 @@ details.more[open]{padding-bottom:2px}
 .curvebtn{margin:2px 0 6px}
 .curveadd{margin-top:6px}
 
+/* ============ v0.28: logboek als dagboek, groei apart ============ */
+.seg.seg3 button{font-size:14px}
+.growstrip{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:0 0 12px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font-family:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.growstrip span{flex:1;min-width:0}
+.growstrip b{flex:none;font-weight:900;color:var(--muted);font-size:13px}
+.trend .trtoggle{width:100%;border:0;background:none;padding:0;font-family:inherit;color:inherit;cursor:pointer;text-align:left}
+.trend .trtoggle .chev{color:var(--muted);font-size:.8em}
+.trend.shut small{display:block;margin-top:2px}
+.gtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:8px;margin:0 0 12px}
+.gtile{display:flex;flex-direction:column;gap:1px;padding:10px 12px;border-radius:14px;background:var(--orange-soft)}
+.gtile small{font-size:11.5px;font-weight:800;color:var(--muted)}
+.gtile b{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+.logday{margin-bottom:6px}
+.logday .dayh{margin-bottom:0}
+.dayt{flex:1;min-width:0;text-align:left;border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
+.dayt .chev{color:var(--muted);font-size:.85em}
+.daysum{margin:0 0 8px;font-size:12.5px;font-weight:800;color:var(--muted)}
+.ltext.clip{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.lmore{border:0;background:none;padding:2px 0 0;font-family:inherit;font-size:13px;font-weight:900;color:var(--blue);cursor:pointer}
+
 </style>
 </head>
 <body>
@@ -828,6 +848,8 @@ details.more[open]{padding-bottom:2px}
       <input id="dueDate" type="date">
       <button type="button" class="btn addrow" data-act="born">👶 Geboorte invullen of aanpassen</button>
     </div>
+
+    <div class="card" id="pushCard"></div>
 
     <div class="card">
       <h3>☁️ Samen gebruiken</h3>
@@ -1465,7 +1487,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.27.0', BUILD = '20 december 2026';
+const VERSION = '0.29.1', BUILD = '22 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1550,7 +1572,7 @@ function applySeedUpdates() {
 const persist = () => LS.set('bp:state:' + code, state);
 let pushTimer;
 function commit() {
-  persist(); render();
+  persist(); render(); pushPlanSync();
   clearTimeout(pushTimer); pushTimer = setTimeout(() => sync(true), 350);
 }
 
@@ -2165,7 +2187,7 @@ function savePlan(d) {
   // Een nieuw toegevoegd moment doet standaard mee; een bestaand moment volgt het vinkje.
   const skip = times.filter(t => old.times.includes(t) && !on.includes(t));
   state.checks.kolfplan = { id: 'kolfplan', times, feed: n('feed', 0, 120, 30), off: n('off', 0, 170, 60), len: n('len', 10, 170, 60), skip, goal: n('goal', 1, 12, 7), dayStart: (() => { const m = /^(\d{1,2}):(\d{2})/.exec(d.get('daystart') || ''); return m ? Math.min(1439, (+m[1]) * 60 + (+m[2])) : 0; })(), note: (d.get('note') || '').trim(), upd: now(), ...stamp() };
-  const sein = !!d.get('sein'); localStorage.setItem('bp:kolfsein', sein ? '1' : '0');
+  const sein = !!d.get('sein'); localStorage.setItem('bp:kolfsein', sein ? '1' : '0'); pushPrefSync();
   if (sein && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} }
   return true;
 }
@@ -2279,7 +2301,7 @@ function medFormSync() { const f = $('#medForm'); if (!f) return; const mode = f
     : mode === 'free' ? 'Zonder schema: je noteert alleen wanneer je het neemt. Er komt geen herinnering.' : 'De volgende keer telt vanaf de laatste genoteerde inname.') + ' De app neemt je schema over en controleert het niet.'; }
 document.addEventListener('change', e => { if (e.target.name === 'mode' && e.target.closest && e.target.closest('#medForm')) medFormSync(); });
 function setMedSein(on) {
-  localStorage.setItem('bp:medsein', on ? '1' : '0');
+  localStorage.setItem('bp:medsein', on ? '1' : '0'); pushPrefSync();
   if (on && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} }
 }
 function saveMed(f, d) {
@@ -2392,7 +2414,7 @@ const timerPref = () => ({ mode: 'up', mins: '', wake: true, ...LS.get('bp:timer
 /* De timer telt alleen de tijd dat er echt gekolfd wordt: pauzes tellen niet mee. Links en rechts hebben elk een eigen teller,
    zodat één kant kan stoppen terwijl de andere doorgaat. acc = al opgebouwde ms, run = sinds wanneer hij nu loopt (0 = staat stil). */
 function setTimer(on, o) { const n = now(); state.checks.ktimer = { id: 'ktimer', on: !!on, start: on ? n : 0, mode: on && o && o.mode === 'down' ? 'down' : 'up', mins: on && o && o.mins > 0 ? o.mins : 0,
-  acc: 0, run: on ? n : 0, la: 0, lr: on ? n : 0, ra: 0, rr: on ? n : 0, ls: false, rs: false, upd: newer(state.checks.ktimer), ...stamp() }; if (!on) wakeOff(); }
+  acc: 0, run: on ? n : 0, la: 0, lr: on ? n : 0, ra: 0, rr: on ? n : 0, ls: false, rs: false, dev: on ? DEV : '', upd: newer(state.checks.ktimer), ...stamp() }; if (!on) wakeOff(); }
 const tN = t => (t.run === undefined ? { ...t, acc: 0, run: t.start, la: 0, lr: t.start, ra: 0, rr: t.start, ls: false, rs: false } : t); // timer van voor v0.19
 const tEl = t => { t = tN(t); return t.acc + (t.run ? Math.max(0, now() - t.run) : 0); };
 const tSide = (t, k) => { t = tN(t); return t[k + 'a'] + (t[k + 'r'] ? Math.max(0, now() - t[k + 'r']) : 0); };
@@ -2429,7 +2451,7 @@ function openTimer() {
     <label class="f"><span id="timerLbl"></span><input name="mins" type="number" inputmode="numeric" min="1" max="180" step="1" value="${esc(p.mins || '')}" placeholder="bijv. 15"></label>
     <p class="hint" id="timerHint"></p>
     ${wl ? `<label class="switch"><input type="checkbox" name="wake" ${p.wake ? 'checked' : ''}> Scherm aan houden zolang de timer loopt</label>` : ''}
-    <p class="hint">Het seintje (geluid, trillen en een melding) komt op deze telefoon en alleen zolang de app open staat. Gaat het scherm op slot, dan komt het pas als je de app weer opent.</p>
+    <p class="hint">${pushMine() ? 'Meldingen staan aan: het seintje komt ook als je in een andere app zit of het scherm op slot is, op de telefoon waar je de timer start.' : 'Het seintje (geluid, trillen en een melding) komt op deze telefoon en alleen zolang de app open staat. Wil je het ook met de app dicht, zet dan bij Instellingen de meldingen aan.'}</p>
     <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Start</button></div></form>`;
   timerFormSync(); showDlg();
 }
@@ -2563,6 +2585,7 @@ function saveBW(d) { const b = born(); if (!b) return false; const raw = String(
   state.checks.born = { ...b, bw: raw ? v : 0, sex, gaw: g >= 22 && g <= 44 ? g : 0, upd: newer(b) }; return true; }
 function trendCard(title, pts, fmt, minPad, pct, ref, kind) {
   if (!pts.length) return '';
+  const ckey = 'grow:' + (kind || title), copen = logAll() || isOpen(ckey, kind === 'w');
   const cv = kind ? growthCurve(kind, pts[pts.length - 1].t) : null, ci = curveInfo();
   const vs = pts.map(p => p.v).concat(ref ? [ref] : []).concat(cv ? cv.lines.flatMap(l => l.pts.map(q => q[1])) : []), lo0 = Math.min(...vs), hi0 = Math.max(...vs), pad = Math.max((hi0 - lo0) * (cv ? 0.05 : 0.18), cv ? 0 : minPad);
   const dRef = v => { const d = v - ref; return (d > 0 ? '+' : d < 0 ? '−' : '±') + fmt(Math.abs(d)); };
@@ -2579,7 +2602,9 @@ function trendCard(title, pts, fmt, minPad, pct, ref, kind) {
     return `<button class="mrow2${ref ? ' r5b' : ''}" data-act="logedit" data-id="${esc(p.id)}"><span>${dnum(p.t)} ${hhmm(p.t)}</span><b>${fmt(p.v)}</b><span>${q ? diff(p, q).replace(/ \(.*$/, '') : 'eerste'}</span><b class="pct">${q ? pctTxt(p.v, q.v) : ''}</b>${ref ? `<span class="refc">${dRef(p.v)}<b>${pctTxt(p.v, ref)}</b></span>` : ''}</button>`; }).join('') : '';
   const refBox = !pct ? '' : ref ? `<div class="ltoday bwbox"><span>T.o.v. geboortegewicht (${fmt(ref)})</span><b>${dRef(last.v)}</b><small>${pctTxt(last.v, ref)}</small><button class="btn mini2" data-act="bwedit" aria-label="Geboortegewicht aanpassen">✏️</button></div>`
     : born() ? '<button class="btn addrow bwadd" data-act="bwedit">＋ Geboortegewicht invullen, voor het verschil daarmee</button>' : '';
-  return `<div class="card trend"><div class="tr-h"><h3>${title}</h3><b>${fmt(last.v)}</b></div>
+  const headBtn = `<button class="tr-h trtoggle" type="button" data-act="acc" aria-expanded="${copen}"><h3><span class="chev">${copen ? '▾' : '▸'}</span> ${title}</h3><b>${fmt(last.v)}</b></button>`;
+  if (!copen) return `<div class="card trend shut" data-key="${ckey}" data-open="0">${headBtn}<small>${prev ? `${diff(last, prev)} sinds ${dnum(prev.t)} · ` : ''}${pts.length} ${pts.length === 1 ? 'meting' : 'metingen'}</small></div>`;
+  return `<div class="card trend" data-key="${ckey}" data-open="1">${headBtn}
     <small>${prev ? `${diff(last, prev)} sinds ${dnum(prev.t)}${pts.length > 2 ? ` · ${diff(last, first)} sinds ${dnum(first.t)}` : ''}` : 'eerste meting'} · laatst gemeten ${dnum(last.t)} om ${hhmm(last.t)}</small>
     ${refBox}
     <div class="lwrap"><div class="lyax tyax" aria-hidden="true"><span>${fmt(hi)}</span><span>${fmt(lo)}</span></div>
@@ -2590,25 +2615,54 @@ function trendCard(title, pts, fmt, minPad, pct, ref, kind) {
     ${curveCtl}
     ${rows ? acc('trendpct', true, 'Verschil per meting', `<div class="mhead${ref ? ' r5b' : ''}"><span>wanneer</span><span>gewicht</span><span>t.o.v. vorige</span><span>in %</span>${ref ? '<span>t.o.v. geboorte</span>' : ''}</div>${rows}`) : ''}</div>`;
 }
+/* Het logboek is een dagboek: het verhaal staat voorop. De metingen horen erbij als één regel bovenaan en als vakje bij de notitie
+   waar ze in staan; de grafieken staan op het tabblad Groei. logAll() is de oude opzet (alles onder elkaar), alleen voor de tests. */
+const logAll = () => LS.get('bp:logall', false);
+const logSeries = k => logEntries().slice().reverse().filter(x => x[k] != null && x[k] !== '').map(x => ({ t: x.at, v: +x[k], id: x.id }));
+const growCards = () => trendCard('⚖️ Gewicht', logSeries('w'), fmtG, 20, true, bornBW(), 'w') + trendCard('📏 Lengte', logSeries('len'), fmtCm, 0.5, false, null, 'l') + trendCard('Hoofdomtrek', logSeries('head'), fmtCm, 0.5, false, null, 'h');
+const dayNo = k => { const b = born(); if (!b) return ''; const n = Math.round((new Date(k + 'T12:00:00') - new Date(b.date + 'T12:00:00')) / 864e5) + 1; return n >= 1 ? 'dag ' + n : ''; };
 function logHTML() {
-  const es = logEntries(), asc = es.slice().reverse(), byDay = {};
+  const es = logEntries(), asc = es.slice().reverse(), byDay = {}, legacy = logAll();
   const authors = [...new Map(es.filter(x => x.by).map(x => [x.by, firstName(x.byn || x.by)])).entries()];
   if (ui.logWho && !authors.some(a => a[0] === ui.logWho)) ui.logWho = '';
   es.filter(x => !ui.logWho || x.by === ui.logWho).forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
-  const series = k => asc.filter(x => x[k] != null && x[k] !== '').map(x => ({ t: x.at, v: +x[k], id: x.id }));
-  const chips = x => [x.w ? `<span class="badge must">⚖️ ${fmtG(x.w)}</span>` : '', x.len ? `<span class="badge handig">📏 ${fmtCm(x.len)}</span>` : '', x.head ? `<span class="badge luxe">hoofdomtrek ${fmtCm(x.head)}</span>` : ''].join('');
+  const ws = asc.filter(x => x.w), prevW = x => ws[ws.indexOf(x) - 1];
+  const dW = x => { const q = prevW(x); if (!q) return ''; const d = x.w - q.w; return ' · ' + (d > 0 ? '+' : d < 0 ? '−' : '±') + fmtG(Math.abs(d)); };
+  const chips = x => [x.w ? `<span class="badge must">⚖️ ${fmtG(x.w)}${dW(x)}</span>` : '', x.len ? `<span class="badge handig">📏 ${fmtCm(x.len)}</span>` : '', x.head ? `<span class="badge luxe">hoofdomtrek ${fmtCm(x.head)}</span>` : ''].join('');
+  const long = x => !legacy && (x.text.length > 280 || x.text.split('\n').length > 6);
+  const more = ui.logMore || (ui.logMore = new Set());
   const row = x => `<div class="item klog lent" data-id="${esc(x.id)}"><button class="ktime" data-act="logedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
-    <div class="body" data-act="logedit"><div class="ltext">${esc(x.text)}</div>${logFotosHTML(x.id, 'fotoopen')}<div class="meta">${x.by ? who(x.by, x.byn, x.at) + `<span class="when">${esc(firstName(x.byn || x.by))}${x.edBy && x.edBy !== x.by ? ' · aangepast door ' + esc(firstName(x.edByn || x.edBy)) : ''}</span>` : ''}${chips(x)}</div></div></div>`;
+    <div class="body" data-act="logedit"><div class="ltext${long(x) && !more.has(x.id) ? ' clip' : ''}">${esc(x.text)}</div>${long(x) ? `<button type="button" class="lmore" data-act="logmore" data-v="${esc(x.id)}">${more.has(x.id) ? 'inklappen' : 'lees verder'}</button>` : ''}${logFotosHTML(x.id, 'fotoopen')}<div class="meta">${x.by ? who(x.by, x.byn, x.at) + `<span class="when">${esc(firstName(x.byn || x.by))}${x.edBy && x.edBy !== x.by ? ' · aangepast door ' + esc(firstName(x.edByn || x.edBy)) : ''}</span>` : ''}${chips(x)}</div></div></div>`;
+  const lastOf = k => asc.filter(x => x[k]).pop(), lw = lastOf('w'), ll = lastOf('len'), lh = lastOf('head');
+  const strip = !legacy && (lw || ll || lh) ? `<button class="growstrip" data-act="nav" data-v="groei"><span>${[lw ? `⚖️ ${fmtG(lw.w)}${prevW(lw) ? ` (${pctTxt(lw.w, prevW(lw).w)} sinds ${dnum(prevW(lw).at)})` : ''}` : '', ll ? `📏 ${fmtCm(ll.len)}` : '', lh ? `hoofd ${fmtCm(lh.head)}` : ''].filter(Boolean).join(' · ')}</span><b>Groei ›</b></button>` : '';
+  const daySum = (k, list) => { const nf = list.reduce((t, x) => t + fotosOf(x.id).length, 0), w = list.filter(x => x.w)[0];
+    return [`${list.length} ${list.length === 1 ? 'notitie' : 'notities'}`, nf ? `${nf} ${nf === 1 ? 'foto' : 'foto\'s'}` : '', w ? fmtG(w.w) : ''].filter(Boolean).join(' · '); };
+  const dayBlock = k => { const open = legacy || isOpen('lday:' + k, k >= dayShift(-1)), dn = dayNo(k);
+    return `<div class="logday" data-key="lday:${k}" data-open="${open ? 1 : 0}"><h3 class="pkh dayh"><button class="dayt" type="button" data-act="acc" aria-expanded="${open}"><span class="chev">${open ? '▾' : '▸'}</span> ${dayLabel(k)}${k >= dayShift(-1) ? ' · ' + kLong(k) : ''}${dn ? ' · ' + dn : ''}</button><button class="btn mini2" data-act="logexport" data-v="${k}">📤 Deel deze dag</button></h3>
+      <p class="daysum">${daySum(k, byDay[k])}</p>${open ? byDay[k].map(row).join('') : ''}</div>`; };
   return `<button class="btn back" data-act="faseback">← Start</button>
     <h2 class="sithead"><span>📓</span> Logboek</h2>
     ${segHTML('log')}
-    <p class="subhead">Schrijf op wat er gebeurt. De app haalt gewicht, lengte en hoofdomtrek uit je tekst en zet ze in een grafiek. Alles is achteraf aan te passen.</p>
+    ${es.length ? '' : '<p class="subhead">Schrijf op wat er gebeurt, zo kort of lang als je wilt. Noem je een gewicht of lengte, dan pikt de app die op.</p>'}
     <div class="addmic"><button class="btn pow bigadd" data-act="logadd">✍️ Schrijven</button><button class="btn micgo weigh" data-act="logweigh" aria-label="Gewicht noteren">⚖️</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="log" aria-label="Notitie inspreken">🎤</button>' : ''}</div>
-    ${trendCard('⚖️ Gewicht', series('w'), fmtG, 20, true, bornBW(), 'w')}${trendCard('📏 Lengte', series('len'), fmtCm, 0.5, false, null, 'l')}${trendCard('Hoofdomtrek', series('head'), fmtCm, 0.5, false, null, 'h')}
+    ${strip}${legacy ? growCards() : ''}
     ${authors.length > 1 ? `<div class="chips logwho">${[['', 'Iedereen'], ...authors].map(([v, l]) => `<button class="chip2${ui.logWho === v ? ' on' : ''}" data-act="logwho" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : ''}
-    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh dayh"><span>${dayLabel(k)}${k >= dayShift(-1) ? ' · ' + kLong(k) : ''}</span><button class="btn mini2" data-act="logexport" data-v="${k}">📤 Deel deze dag</button></h3>` + byDay[k].map(row).join('')).join('')
+    ${Object.keys(byDay).sort().reverse().map(dayBlock).join('')
       || `<div class="empty">${es.length ? 'Geen notities van deze schrijver.' : 'Nog niets geschreven. Tik op Schrijven en typ wat je wilt onthouden.'}</div>`}
     ${es.length ? '<button class="btn addrow" data-act="logexport" data-v="">📤 Exporteren of delen (tekst, grafieken en foto\'s)</button>' : ''}`;
+}
+function groeiHTML() {
+  const asc = logEntries().slice().reverse(), ws = asc.filter(x => x.w), ls = asc.filter(x => x.len), hs = asc.filter(x => x.head);
+  const tile = (name, arr, k, fmt, pct) => { if (!arr.length) return ''; const a = arr[arr.length - 1], q = arr[arr.length - 2], d = q ? a[k] - q[k] : 0;
+    return `<div class="gtile"><small>${name}</small><b>${fmt(a[k])}</b><small>${q ? (pct ? pctTxt(a[k], q[k]) : (d > 0 ? '+' : d < 0 ? '−' : '±') + fmt(Math.abs(d))) + ' sinds ' + dnum(q.at) : dnum(a.at)}</small></div>`; };
+  const any = ws.length || ls.length || hs.length;
+  return `<button class="btn back" data-act="faseback">← Start</button>
+    <h2 class="sithead"><span>📓</span> Logboek</h2>
+    ${segHTML('groei')}
+    ${any ? `<div class="gtiles">${tile('Gewicht', ws, 'w', fmtG, true)}${tile('Lengte', ls, 'len', fmtCm)}${tile('Hoofdomtrek', hs, 'head', fmtCm)}</div>` : ''}
+    <div class="addmic"><button class="btn pow bigadd" data-act="logweigh">⚖️ Meting noteren</button></div>
+    ${any ? growCards() : '<div class="empty">Nog geen metingen. Tik op Meting noteren, of schrijf in een notitie bijvoorbeeld “gewogen, 2140 gram”: de app pikt het getal op.</div>'}
+    ${any ? '<p class="hint">Elke meting hoort bij een notitie in het verhaal. Tik op een punt in de grafiek om die notitie te openen.</p>' : ''}`;
 }
 const locISO = t => new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 const fld = v => (v == null || v === '' ? '' : String(v).replace('.', ','));
@@ -3239,6 +3293,7 @@ function renderNu() {
   if (ui.fase === 'kolf') { el.innerHTML = kolfHTML(); return; }
   if (ui.fase === 'med') { el.innerHTML = medHTML(); return; }
   if (ui.fase === 'log') { el.innerHTML = logHTML(); return; }
+  if (ui.fase === 'groei') { el.innerHTML = groeiHTML(); return; }
   if (ui.fase === 'foto') { el.innerHTML = fotoHTML(); return; }
   if (ui.fase === 'meer') { el.innerHTML = meerHTML(); return; }
   const sit = ui.fase && state.sits[ui.fase] && !state.sits[ui.fase].del && state.sits[ui.fase].fase ? state.sits[ui.fase] : null;
@@ -3370,6 +3425,7 @@ function renderSettings() {
     ['Laatst gesynct', lastSync ? lastSync.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '-'],
   ];
   $('#about').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  renderPush();
 }
 
 /* Thema: licht / donker / automatisch (volgt je telefoon). Alleen per toestel. */
@@ -3483,18 +3539,113 @@ window.addEventListener('popstate', e => {
   window.scrollTo({ top: scrollMem[vkey(viewOf())] || 0 });
 });
 /* Een venster openen telt ook als stap: "terug" sluit het venster. */
+/* ───────── Meldingen als de app dicht is (Web Push) ─────────
+   De worker stuurt de melding, zodat hij ook komt als je in een andere app zit of het scherm op slot is. Per telefoon aan te zetten.
+   De app geeft aan de worker door wat er de komende anderhalve dag af moet gaan (kolftimer, dagritme, medicatie) en werkt dat plan bij
+   zodra er iets verandert. Staat het op minstens één telefoon aan, dan houdt elke telefoon met de app open het plan bij. */
+const DEV = (() => { let d = localStorage.getItem('bp:dev'); if (!/^[a-z0-9]{8,40}$/.test(d || '')) { d = 'd' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('bp:dev', d); } return d; })();
+const pushOK = () => !!(navigator.serviceWorker && window.PushManager && window.Notification);
+const pushApi = p => API_URL.replace(/\/+$/, '') + '/push/' + p;
+const pushMine = () => !!LS.get('bp:push:' + code, false);
+const pushAny = () => { const r = state.checks.push; return !!(r && !r.del && r.devs && Object.values(r.devs).some(Boolean)); };
+function pushMark(on) { const r = state.checks.push || { id: 'push', devs: {} }; state.checks.push = { ...r, id: 'push', del: false, devs: { ...(r.devs || {}), [DEV]: !!on }, upd: newer(r) }; }
+const b64uBytes = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+/* De service worker heeft geen toegang tot de gewone opslag; daarom staat hier voor hem waar hij de tekst van een melding ophaalt. */
+async function pushCfg() { try { const c = await caches.open('bp-cfg'); await c.put('/__bp_cfg', new Response(JSON.stringify({ api: API_URL.replace(/\/+$/, ''), code, dev: DEV }), { headers: { 'Content-Type': 'application/json' } })); } catch {} }
+let pushMsg = '';
+async function pushSubSend(sub) {
+  const r = await fetch(pushApi(code + '/sub/' + DEV), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint, kolf: localStorage.getItem('bp:kolfsein') === '1', med: localStorage.getItem('bp:medsein') !== '0' }) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+async function pushEnable() {
+  pushMsg = '';
+  try {
+    if (!pushOK()) throw new Error('nosupport');
+    if (!API_URL) throw new Error('noapi');
+    const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error('denied');
+    const vr = await fetch(API_URL.replace(/\/+$/, '') + '/v', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({})); if (!(vr.v >= 4)) throw new Error('oldworker');
+    const kr = await fetch(pushApi('key'), { cache: 'no-store' }); if (!kr.ok) throw new Error('oldworker');
+    const key = (await kr.json()).key; if (!key) throw new Error('oldworker');
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('nosw')), 8000))]);
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey && b64uBytes(key).join() !== new Uint8Array(sub.options.applicationServerKey).join()) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(key) });
+    await pushSubSend(sub); await pushCfg();
+    LS.set('bp:push:' + code, true); pushMark(true); commit(); pushPlanSync(true);
+    toast('🔔 Meldingen staan aan op deze telefoon');
+  } catch (e) {
+    pushMsg = { nosupport: 'Deze browser kan geen meldingen ontvangen als de app dicht is. Op een iPhone werkt het alleen als de app op het beginscherm staat.', noapi: 'De app is niet gekoppeld aan de worker.',
+      denied: 'Meldingen zijn niet toegestaan. Zet ze aan in de instellingen van je browser of telefoon voor deze app en probeer het opnieuw.', oldworker: 'De worker in Cloudflare moet eerst bijgewerkt worden (versie 4). Zie het stappenplan.',
+      nosw: 'De app is nog niet helemaal geladen. Sluit hem, open hem opnieuw en probeer het nog eens.' }[e && e.message] || 'Aanzetten is niet gelukt (' + (e && e.message || 'onbekende fout') + '). Probeer het zo nog eens.';
+  }
+  renderPush();
+}
+async function pushDisable() {
+  pushMsg = '';
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch {}
+  try { await fetch(pushApi(code + '/sub/' + DEV), { method: 'DELETE' }); } catch {}
+  LS.set('bp:push:' + code, false); pushMark(false); commit(); renderPush(); toast('Meldingen staan uit op deze telefoon');
+}
+async function pushTest() {
+  pushMsg = 'Proefmelding wordt verstuurd…'; renderPush();
+  try { const r = await fetch(pushApi(code + '/test/' + DEV), { method: 'POST' }), j = await r.json().catch(() => ({}));
+    pushMsg = r.ok && j.ok ? 'Proefmelding verstuurd. Hij hoort binnen een paar seconden binnen te komen, ook als je de app nu sluit.' : r.status === 404 ? 'Deze telefoon is niet meer aangemeld. Zet de meldingen uit en weer aan.' : 'De pushdienst nam de melding niet aan (code ' + (j.status || r.status) + '). Zet de meldingen uit en weer aan.';
+  } catch { pushMsg = 'Geen verbinding met de worker. Probeer het zo nog eens.'; }
+  renderPush();
+}
+/* Aan/uit van de seintjes voor kolven en medicatie op dit toestel doorgeven, zodat de worker weet welke meldingen hierheen moeten. */
+async function pushPrefSync() { if (!pushMine() || !pushOK()) return; try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await pushSubSend(sub); } catch {} }
+/* Wat er de komende anderhalve dag af moet gaan. */
+function pushItems() {
+  const n = now(), out = [], t = ktimer();
+  if (t && t.mins > 0 && t.dev && !tPaused(t) && !tOver(t)) { const tt = tN(t);
+    out.push({ id: 'timer' + t.start, at: tt.run + (t.mins * 6e4 - tt.acc), title: '⏱ Kolftimer', body: t.mode === 'down' ? `De ${t.mins} minuten zijn om` : `Je bent ${t.mins} minuten bezig`, tag: 'ktimer', to: [t.dev] }); }
+  if (born()) {
+    for (const s of [...planSlots(0), ...planSlots(1)]) if (s.on && !s.hit && !s.skipped && s.ws > n && s.ws < n + 36 * 36e5)
+      out.push({ id: 'kolf' + s.ws, at: s.ws, title: '🍼 Kolven', body: `Tijd om te kolven (${hhmm(s.ws)}–${hhmm(s.we)})`, tag: 'kolf', to: 'kolf' });
+    for (const m of meds()) { if (m.remind === false) continue; const i = medInfo(m); if (i.next != null && i.next > n && i.next < n + 36 * 36e5)
+      out.push({ id: 'med' + m.id + i.next, at: i.next, title: '💊 Medicatie', body: `Tijd voor ${m.name}${m.dose ? ' (' + m.dose + ')' : ''}`, tag: 'med' + m.id.slice(-6), to: 'med' }); }
+  }
+  return out.sort((a, b) => a.at - b.at).slice(0, 60);
+}
+let pushPlanT = 0, pushPlanBusy = false;
+function pushPlanSync(force) {
+  clearTimeout(pushPlanT);
+  pushPlanT = setTimeout(async () => {
+    if (pushPlanBusy || !API_URL || !pushAny()) return;
+    const items = pushItems(), cur = JSON.stringify(items), last = LS.get('bp:pushplan:' + code, []);
+    // Ongewijzigd plan: niet opnieuw sturen, behalve af en toe (zes uur) voor de zekerheid.
+    if (!force && cur === JSON.stringify(last.filter(i => i.at > now())) && now() - LS.get('bp:pushplant:' + code, 0) < 6 * 36e5) return;
+    pushPlanBusy = true;
+    try { const r = await fetch(pushApi(code + '/plan'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
+      if (r.ok) { LS.set('bp:pushplan:' + code, items); LS.set('bp:pushplant:' + code, now()); } } catch {}
+    pushPlanBusy = false;
+  }, force ? 50 : 1200);
+}
+function renderPush() {
+  const el = $('#pushCard'); if (!el) return;
+  const on = pushMine(), sup = pushOK();
+  el.innerHTML = `<h3>🔔 Meldingen als de app dicht is</h3>
+    <p class="hint">${on ? 'Staat aan op deze telefoon. Je krijgt een melding voor de kolftimer, het dagritme en de medicatie, ook als je in een andere app zit of het scherm op slot is.' : 'Krijg een melding voor de kolftimer, het dagritme en de medicatie, ook als je in een andere app zit of het scherm op slot is. Je zet dit per telefoon aan.'}</p>
+    ${!sup && !on ? '<p class="hint">Deze browser kan dat niet. Op een iPhone werkt het alleen als de app op het beginscherm staat (deelknop → Zet op beginscherm) en je hem van daaruit opent.</p>' : ''}
+    <div class="row">${on ? '<button class="btn pow" data-act="pushtest" type="button">Stuur proefmelding</button><button class="btn" data-act="pushoff" type="button">Uitzetten</button>' : `<button class="btn pow" data-act="pushon" type="button" ${sup ? '' : 'disabled'}>Meldingen aanzetten</button>`}</div>
+    ${pushMsg ? `<p class="hint pushmsg" aria-live="polite">${esc(pushMsg)}</p>` : ''}
+    <p class="hint">Welke meldingen je krijgt, volgt de schakelaars bij het dagritme en bij de medicatie. De melding van de kolftimer gaat naar de telefoon die de timer startte. De tekst van een melding loopt niet via Google of Apple; de app haalt hem zelf op.</p>`;
+}
+
 /* ───────── Indeling: de balk onderaan en "Meer" ─────────
    Voor de geboorte: de vier bekende tabs. Daarna: wat je elke dag gebruikt staat direct in de balk, de rest onder Meer. */
 const NAV_BORN = [['home', '🧭', 'Start'], ['kolf', '🍼', 'Kolven'], ['med', '💊', 'Medicatie'], ['log', '📓', 'Logboek'], ['meer', '☰', 'Meer']];
 const NAV_PRE = [['nu', '🧭', 'Wat nu?'], ['lijst', '📦', 'Kopen'], ['sits', '🎒', 'Paklijsten'], ['tips', '💡', 'Tips']];
-const navOn = () => (ui.tab !== 'nu' ? 'meer' : !ui.fase ? 'home' : ['kolf', 'med'].includes(ui.fase) ? ui.fase : ui.fase === 'log' || ui.fase === 'foto' ? 'log' : ui.fase === 'meer' ? 'meer' : 'home');
+const navOn = () => (ui.tab !== 'nu' ? 'meer' : !ui.fase ? 'home' : ['kolf', 'med'].includes(ui.fase) ? ui.fase : ['log', 'groei', 'foto'].includes(ui.fase) ? 'log' : ui.fase === 'meer' ? 'meer' : 'home');
 function renderNav() {
   const b = !!born(), on = b ? navOn() : ui.tab, el = $('nav.bottom'); if (!el) return;
   const html = (b ? NAV_BORN : NAV_PRE).map(([v, e, l]) => `<button class="tabbtn${v === on ? ' on' : ''}" data-act="${b ? 'nav' : 'tab'}" data-v="${v}" ${v === on ? 'aria-current="page"' : ''}>${e}<span>${l}</span></button>`).join('');
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; el.classList.toggle('five', b); }
 }
 function navTo(v) {
-  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'log', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
+  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'log', 'groei', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
   const same = vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit }) === vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit, ...ch });
   go(ch); if (same) window.scrollTo({ top: 0 }); if (v === 'foto') fotoUpload(true);
 }
@@ -3515,7 +3666,7 @@ function meerHTML() {
     <h3 class="pkh">App</h3>
     ${mrow('instellingen', '⚙️', 'Instellingen', 'naam, samen gebruiken, meldingen en data')}`;
 }
-const segHTML = on => `<div class="seg" role="tablist"><button role="tab" class="${on === 'log' ? 'on' : ''}" data-act="nav" data-v="log" ${on === 'log' ? 'aria-selected="true"' : ''}>📓 Notities</button><button role="tab" class="${on === 'foto' ? 'on' : ''}" data-act="nav" data-v="foto" ${on === 'foto' ? 'aria-selected="true"' : ''}>📷 Foto's</button></div>`;
+const segHTML = on => `<div class="seg seg3" role="tablist">${[['log', '📖 Verhaal'], ['groei', '📈 Groei'], ['foto', '📷 Foto\'s']].map(([v, l]) => `<button role="tab" class="${on === v ? 'on' : ''}" data-act="nav" data-v="${v}" ${on === v ? 'aria-selected="true"' : ''}>${l}</button>`).join('')}</div>`;
 
 /* ───────── Inspreken ─────────
    Gebruikt de spraakherkenning van de browser (Web Speech API). Die zet het geluid om in tekst, meestal via de dienst van de browser of
@@ -3874,7 +4025,7 @@ document.addEventListener('click', e => {
     case 'edit': openItem(id); break;
     case 'add':
       if (ui.tab === 'tips') openTip();
-      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase === 'log') openLog(); else if (ui.fase === 'foto') $('#fotoIn').click(); else if (ui.fase) openNote(null, ui.fase); }
+      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase === 'log') openLog(); else if (ui.fase === 'groei') { openLog(); const wf = $('#logForm [name=w]'); if (wf) { wf.scrollIntoView({ block: 'center' }); wf.focus(); } } else if (ui.fase === 'foto') $('#fotoIn').click(); else if (ui.fase) openNote(null, ui.fase); }
       else if (ui.tab === 'sits') ui.sit ? openNote(null, ui.sit) : openSit();
       else openItem();
       break;
@@ -3899,6 +4050,7 @@ document.addEventListener('click', e => {
     case 'logedit': openLog(id); break;
     case 'logcopy': copyLog(); break;
     case 'logwho': ui.logWho = v; renderNu(); break;
+    case 'logmore': { const m = ui.logMore || (ui.logMore = new Set()); m.has(v) ? m.delete(v) : m.add(v); renderNu(); break; }
     case 'logexport': openExport(v); break;
     case 'rpback': openExport(rpOpts && rpOpts.from && rpOpts.from === rpOpts.to ? rpOpts.from : ''); break;
     case 'rpshare': shareReport(); break;
@@ -3934,6 +4086,9 @@ document.addEventListener('click', e => {
     case 'kolfday': ui.kolfDay = v; renderNu(); break;
     case 'kview': LS.set('bp:kview', v); renderNu(); window.scrollTo({ top: 0 }); break;
     case 'bwedit': openBW(); break;
+    case 'pushon': pushEnable(); break;
+    case 'pushoff': pushDisable(); break;
+    case 'pushtest': pushTest(); break;
     case 'curvetoggle': LS.set('bp:curve', !curveOn()); renderNu(); break;
     case 'logweigh': openLog(); { const wf = $('#logForm [name=w]'); if (wf) { wf.scrollIntoView({ block: 'center' }); wf.focus(); } } break;
     case 'kolfgoto': { if (!['lijst', 'alles'].includes(kview())) LS.set('bp:kview', 'lijst'); setOpen('kday:' + v, true); renderNu(); const h = document.getElementById('kd-' + v); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
@@ -4082,9 +4237,12 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
+window.BabyApp = { planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
 setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } }, 30000);
 fotoGC().then(() => setTimeout(() => fotoUpload(), 2500));
+if (pushMine()) pushCfg();
+setTimeout(() => pushPlanSync(), 4000);
+setInterval(() => { if (document.visibilityState === 'visible') pushPlanSync(); }, 60000);
 window.addEventListener('online', () => fotoUpload(true));
 setInterval(() => { if (document.visibilityState !== 'visible') return; if (fotoLocal.size) fotoGC(); if (fotoPending().length || LS.get('bp:fotodel:' + code, []).length) fotoUpload(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } });
