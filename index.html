@@ -751,6 +751,22 @@ details.more[open]{padding-bottom:2px}
 .ltext.clip{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
 .lmore{border:0;background:none;padding:2px 0 0;font-family:inherit;font-size:13px;font-weight:900;color:var(--blue);cursor:pointer}
 
+/* ============ v0.30: dagen in Verhaal als inklapbalk ============ */
+.logday.bar{margin-bottom:10px}
+.logday.bar .daybar{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:8px 10px;margin-bottom:8px}
+.logday.bar[data-open="0"] .daybar{margin-bottom:0}
+.logday.bar .dayh{display:flex;align-items:center;gap:8px;margin:0}
+.logday.bar .dayt{display:flex;align-items:center;gap:10px;min-height:44px}
+.logday.bar .dayt .chev{flex:none;width:30px;height:30px;border-radius:50%;background:var(--orange-soft);display:grid;place-items:center;font-size:15px;color:var(--text)}
+.dtx{min-width:0;display:flex;flex-direction:column;gap:1px}
+.dtitle{font-size:16px;font-weight:900;color:var(--text)}
+.logday.bar .daysum{display:block;margin:0}
+.dayprev{display:block;width:100%;text-align:left;border:0;background:none;padding:4px 2px 4px 40px;font-family:inherit;font-size:14px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.daytools{display:flex;justify-content:space-between;align-items:center;margin:0 2px 8px;font-size:13px;font-weight:800;color:var(--muted)}
+.logday.bar .dtx{flex:1}
+.logday.bar .dtx span{flex:none}
+.dayfold{border:0;background:none;padding:6px 0;font-family:inherit;font-size:13px;font-weight:900;color:var(--blue);cursor:pointer}
+
 </style>
 </head>
 <body>
@@ -1487,7 +1503,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.29.1', BUILD = '22 december 2026';
+const VERSION = '0.30.0', BUILD = '22 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2637,9 +2653,14 @@ function logHTML() {
   const strip = !legacy && (lw || ll || lh) ? `<button class="growstrip" data-act="nav" data-v="groei"><span>${[lw ? `⚖️ ${fmtG(lw.w)}${prevW(lw) ? ` (${pctTxt(lw.w, prevW(lw).w)} sinds ${dnum(prevW(lw).at)})` : ''}` : '', ll ? `📏 ${fmtCm(ll.len)}` : '', lh ? `hoofd ${fmtCm(lh.head)}` : ''].filter(Boolean).join(' · ')}</span><b>Groei ›</b></button>` : '';
   const daySum = (k, list) => { const nf = list.reduce((t, x) => t + fotosOf(x.id).length, 0), w = list.filter(x => x.w)[0];
     return [`${list.length} ${list.length === 1 ? 'notitie' : 'notities'}`, nf ? `${nf} ${nf === 1 ? 'foto' : 'foto\'s'}` : '', w ? fmtG(w.w) : ''].filter(Boolean).join(' · '); };
-  const dayBlock = k => { const open = legacy || isOpen('lday:' + k, k >= dayShift(-1)), dn = dayNo(k);
-    return `<div class="logday" data-key="lday:${k}" data-open="${open ? 1 : 0}"><h3 class="pkh dayh"><button class="dayt" type="button" data-act="acc" aria-expanded="${open}"><span class="chev">${open ? '▾' : '▸'}</span> ${dayLabel(k)}${k >= dayShift(-1) ? ' · ' + kLong(k) : ''}${dn ? ' · ' + dn : ''}</button><button class="btn mini2" data-act="logexport" data-v="${k}">📤 Deel deze dag</button></h3>
-      <p class="daysum">${daySum(k, byDay[k])}</p>${open ? byDay[k].map(row).join('') : ''}</div>`; };
+  /* Elke dag is een balk die open of dicht kan. Dicht toont hij de samenvatting en het begin van het verhaal (liefst een notitie zonder meting). */
+  const dayPrev = list => { const tx = n => (n.text || '').trim(), x = list.find(n => tx(n) && !n.w && !n.len && !n.head) || list.find(n => tx(n).length > 30); if (!x) return ''; const t = x.text.trim().split('\n')[0].trim(); return t.length > 140 ? t.slice(0, 140) + '…' : t; };
+  const dayOpen = k => legacy || isOpen('lday:' + k, k >= dayShift(-1));
+  const dayBlock = k => { const open = dayOpen(k), dn = dayNo(k), near = k >= dayShift(-1), pv = !legacy && !open ? dayPrev(byDay[k]) : '';
+    return `<div class="logday${legacy ? '' : ' bar'}" data-key="lday:${k}" data-open="${open ? 1 : 0}"><div class="daybar"><h3 class="pkh dayh"><button class="dayt" type="button" data-act="acc" aria-expanded="${open}"><span class="chev" aria-hidden="true">${open ? '▾' : '▸'}</span><span class="dtx"><span class="dtitle">${dayLabel(k)}${dn ? ' · ' + dn : ''}</span><span class="daysum">${near ? kLong(k) + ' · ' : ''}${daySum(k, byDay[k])}</span></span></button><button class="btn mini2" data-act="logexport" data-v="${k}">📤 Deel deze dag</button></h3>
+      ${pv ? `<button class="dayprev" type="button" data-act="acc" tabindex="-1" aria-hidden="true">${esc(pv)}</button>` : ''}</div>${open ? byDay[k].map(row).join('') : ''}</div>`; };
+  const dayKeys = Object.keys(byDay).sort().reverse(), anyOpen = dayKeys.some(dayOpen);
+  const dayTools = !legacy && dayKeys.length > 1 ? `<div class="daytools"><span>${dayKeys.length} dagen</span><button type="button" class="dayfold" data-act="logfold" data-v="${anyOpen ? 0 : 1}">${anyOpen ? 'Alles inklappen' : 'Alles uitklappen'}</button></div>` : '';
   return `<button class="btn back" data-act="faseback">← Start</button>
     <h2 class="sithead"><span>📓</span> Logboek</h2>
     ${segHTML('log')}
@@ -2647,7 +2668,7 @@ function logHTML() {
     <div class="addmic"><button class="btn pow bigadd" data-act="logadd">✍️ Schrijven</button><button class="btn micgo weigh" data-act="logweigh" aria-label="Gewicht noteren">⚖️</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="log" aria-label="Notitie inspreken">🎤</button>' : ''}</div>
     ${strip}${legacy ? growCards() : ''}
     ${authors.length > 1 ? `<div class="chips logwho">${[['', 'Iedereen'], ...authors].map(([v, l]) => `<button class="chip2${ui.logWho === v ? ' on' : ''}" data-act="logwho" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : ''}
-    ${Object.keys(byDay).sort().reverse().map(dayBlock).join('')
+    ${dayTools}${dayKeys.map(dayBlock).join('')
       || `<div class="empty">${es.length ? 'Geen notities van deze schrijver.' : 'Nog niets geschreven. Tik op Schrijven en typ wat je wilt onthouden.'}</div>`}
     ${es.length ? '<button class="btn addrow" data-act="logexport" data-v="">📤 Exporteren of delen (tekst, grafieken en foto\'s)</button>' : ''}`;
 }
@@ -4050,6 +4071,7 @@ document.addEventListener('click', e => {
     case 'logedit': openLog(id); break;
     case 'logcopy': copyLog(); break;
     case 'logwho': ui.logWho = v; renderNu(); break;
+    case 'logfold': { for (const k of new Set(logEntries().map(x => dayKey(x.at)))) openMap['lday:' + k] = v === '1'; LS.set('bp:open', openMap); renderNu(); break; }
     case 'logmore': { const m = ui.logMore || (ui.logMore = new Set()); m.has(v) ? m.delete(v) : m.add(v); renderNu(); break; }
     case 'logexport': openExport(v); break;
     case 'rpback': openExport(rpOpts && rpOpts.from && rpOpts.from === rpOpts.to ? rpOpts.from : ''); break;
