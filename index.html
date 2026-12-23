@@ -767,6 +767,23 @@ details.more[open]{padding-bottom:2px}
 .logday.bar .dtx span{flex:none}
 .dayfold{border:0;background:none;padding:6px 0;font-family:inherit;font-size:13px;font-weight:900;color:var(--blue);cursor:pointer}
 
+/* ============ v0.31: lopende timer bijstellen ============ */
+.tprog{align-self:stretch;height:8px;border-radius:999px;background:var(--card);border:1.5px solid var(--line);overflow:hidden;margin:4px 0 2px}
+.tprog i{display:block;height:100%;background:var(--orange);border-radius:999px;transition:width .9s linear}
+.tadj{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0 0}
+.tadj small{color:var(--muted)}
+.tadjrow{display:flex;align-items:center;justify-content:center;gap:6px;align-self:stretch}
+.tadjb{flex:1;min-width:0;min-height:44px;border-radius:12px;border:1.5px solid var(--line2);background:var(--card);color:var(--text);font-family:inherit;font-size:15px;font-weight:900;cursor:pointer}
+.tadjb:active{transform:scale(.97)}
+.tgoal{flex:none;min-width:72px;font-size:17px;font-weight:900;font-variant-numeric:tabular-nums}
+.tlink{border:0;background:none;padding:6px 4px;font-family:inherit;font-size:13px;font-weight:900;color:var(--blue);cursor:pointer;text-decoration:underline}
+.timercard .twake{align-self:stretch;justify-content:center;margin:10px 0 0}
+.timercard .tnote{color:var(--muted);font-weight:700;font-size:12.5px}
+.tfoot{align-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding-top:6px;border-top:1.5px solid var(--line)}
+.tfoot small{color:var(--muted)}
+.tmins{padding-bottom:4px}
+@media (prefers-reduced-motion:reduce){.tprog i{transition:none}}
+
 </style>
 </head>
 <body>
@@ -1503,7 +1520,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.30.0', BUILD = '22 december 2026';
+const VERSION = '0.31.0', BUILD = '23 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2451,12 +2468,46 @@ function timerSide(k) { timerSet((t, n) => { if (!t.run) return;
   else { tHalt(t, n, k); t[k + 's'] = true; if (t.ls && t.rs) { t.acc += Math.max(0, n - t.run); t.run = 0; } } }); }
 const sideBtn = (t, k, name) => { const on = !!tN(t)[k + 'r'], stopped = tN(t)[k + 's'];
   return `<button class="sidebtn${on ? ' on' : ''}" data-act="timerside" data-v="${k}" ${tPaused(t) ? 'disabled' : ''}><small>${name}</small><b data-kside="${k}">${clock(tSide(t, k))}</b><span>${on ? 'loopt · tik om te stoppen' : stopped ? 'gestopt · tik om verder te gaan' : 'pauze'}</span></button>`; };
+/* Scherm aan houden is een keuze per telefoon en per timer: bp:timerwake bevat de starttijd van de timer waarvoor het aan staat. */
+const wakeCan = () => 'wakeLock' in navigator;
+const wakeWant = t => { const w = localStorage.getItem('bp:timerwake'); return !!t && (w === String(t.start) || (w === '1' && localStorage.getItem('bp:timerown') === String(t.start))); };
+const tProg = t => (t.mins > 0 ? Math.min(100, tEl(t) / (t.mins * 6e4) * 100) : 0);
+/* De tijd aanpassen terwijl de timer loopt. Met een doel: minuten erbij of eraf. Zonder doel, of als de tijd al om is: vanaf nu. */
+const tAdjHTML = t => { const b = (d, l) => `<button type="button" class="tadjb" data-act="timeradj" data-v="${d}">${l}</button>`;
+  if (!(t.mins > 0)) return `<div class="tadj"><small>Seintje over</small><div class="tadjrow">${b(5, '5 min')}${b(10, '10 min')}${b(15, '15 min')}</div></div>`;
+  if (tOver(t)) return `<div class="tadj"><small>Nog even door? Extra tijd vanaf nu</small><div class="tadjrow">${b(1, '+1 min')}${b(5, '+5 min')}${b(10, '+10 min')}</div></div>`;
+  return `<div class="tadj"><small>${t.mode === 'down' ? 'Tijd aanpassen' : 'Seintje verzetten'}</small><div class="tadjrow">${b(-5, '−5')}${b(-1, '−1')}<b class="tgoal">${t.mins} min</b>${b(1, '+1')}${b(5, '+5')}</div>${t.mode !== 'down' ? '<button type="button" class="tlink" data-act="timeradj" data-v="off">seintje uit</button>' : ''}</div>`; };
+const tNoteHTML = t => { if (!(t.mins > 0)) return '';
+  if (t.dev && t.dev !== DEV) return `<small class="tnote">🔔 Het seintje komt op de telefoon van ${esc(firstName(t.byn || '') || t.by || 'de ander')}.</small>`;
+  return `<small class="tnote">${pushMine() ? '🔔 Het seintje komt ook als de app dicht is of het scherm op slot zit.' : '🔔 Het seintje komt alleen zolang de app open staat. Meldingen met de app dicht zet je aan bij Instellingen.'}</small>`; };
 const timerHTML = () => { const t = ktimer(); return t
-  ? `<div class="card timercard${tOver(t) ? ' over' : ''}${tPaused(t) ? ' paused' : ''}"><small>⏱ ${tPaused(t) ? 'Kolven gepauzeerd' : 'Bezig met kolven'}</small><b data-ktimer="1">${tClock(t)}</b><small data-ktsub="1">${tSub(t)}</small><small>gestart om ${hhmm(t.start)}${t.by ? ' door ' + esc(t.by) : ''}</small>
+  ? `<div class="card timercard${tOver(t) ? ' over' : ''}${tPaused(t) ? ' paused' : ''}"><small>⏱ ${tPaused(t) ? 'Kolven gepauzeerd' : 'Bezig met kolven'}</small><b data-ktimer="1">${tClock(t)}</b>
+      ${t.mins > 0 ? `<div class="tprog" aria-hidden="true"><i data-ktprog="1" style="width:${tProg(t).toFixed(1)}%"></i></div>` : ''}<small data-ktsub="1">${tSub(t)}</small>
+      ${tAdjHTML(t)}
       <div class="sides">${sideBtn(t, 'l', 'Links')}${sideBtn(t, 'r', 'Rechts')}</div>
       ${tPaused(t) ? '<button class="btn pow bigadd" data-act="timerresume">▶️ Verder</button>' : '<button class="btn bigadd pausebtn" data-act="timerpause">⏸ Pauze</button>'}
-      <button class="btn ${tPaused(t) ? '' : 'pow '}bigadd" data-act="timerstop">Stop en noteer</button><button class="btn" data-act="timerclear">Timer wissen</button></div>`
+      <button class="btn ${tPaused(t) ? '' : 'pow '}bigadd" data-act="timerstop">Stop en noteer</button>
+      ${wakeCan() ? `<label class="switch twake"><input type="checkbox" id="timerWake" ${wakeWant(t) ? 'checked' : ''}> Scherm aan houden zolang de timer loopt</label>${wakeWant(t) && wakeErr ? '<small class="tnote">Deze telefoon staat dat nu niet toe (bijvoorbeeld door energiebesparing).</small>' : ''}` : ''}
+      ${tNoteHTML(t)}
+      <div class="tfoot"><small>gestart om ${hhmm(t.start)}${t.by ? ' door ' + esc(t.by) : ''}</small><button type="button" class="tlink" data-act="timerclear">Timer wissen</button></div></div>`
   : '<button class="btn addrow timerstart" data-act="timerstart">⏱ Timer starten (als je wilt)</button>'; };
+function timerAdjust(v) {
+  const t0 = ktimer(); if (!t0) return; const el = tEl(t0), cur = t0.mins > 0 ? t0.mins : 0; let m;
+  if (v === 'off') { if (t0.mode === 'down' || !cur) return; m = 0; }
+  else { const d = Math.round(+v) || 0; if (!d) return;
+    if (!cur || tOver(t0)) { if (d < 0) return; m = Math.round(el / 6e4) + d; }
+    else { m = cur + d; if (m * 6e4 - el < 1000) { toast(`Korter kan niet: je bent al ${clock(el)} bezig. Tik op Stop als je klaar bent.`); return; } }
+    if (m > 180) { toast('Maximaal 180 minuten'); return; } }
+  timerSet(t => { t.mins = m; });
+  const t = ktimer(), e = now() + m * 6e4 - el;
+  toast(!m ? 'Seintje uit. De timer telt gewoon door.' : `${t.mode === 'down' ? 'Timer' : 'Seintje'} nu op ${m} min${tPaused(t) ? '' : ' · om ' + hhmm(e)}`);
+  if (m && localStorage.getItem('bp:timerown') === String(t.start)) sigPrime();
+}
+function timerWakeSet(on) { const t = ktimer(); if (!t) return;
+  LS.set('bp:timerpref', { ...timerPref(), wake: !!on }); wakeErr = false;
+  if (on) { localStorage.setItem('bp:timerwake', String(t.start)); wakeOn().then(() => { if (wakeErr) renderNu(); }); toast('Scherm blijft aan zolang de timer loopt'); }
+  else { wakeOff(); toast('Scherm gaat weer vanzelf uit'); }
+  renderNu(); }
 function openTimer() {
   const p = timerPref(), wl = 'wakeLock' in navigator;
   $('#dlg').innerHTML = `<form id="timerForm">
@@ -2465,8 +2516,10 @@ function openTimer() {
       <label><input type="radio" name="mode" value="up" ${p.mode !== 'down' ? 'checked' : ''}><span>⬆️ Oplopend (vanaf 0)</span></label>
       <label><input type="radio" name="mode" value="down" ${p.mode === 'down' ? 'checked' : ''}><span>⬇️ Aflopend (naar 0)</span></label></div></div>
     <label class="f"><span id="timerLbl"></span><input name="mins" type="number" inputmode="numeric" min="1" max="180" step="1" value="${esc(p.mins || '')}" placeholder="bijv. 15"></label>
+    <div class="chips tmins">${[10, 15, 20, 25, 30].map(m => `<button type="button" class="chip2" data-act="timermins" data-v="${m}">${m} min</button>`).join('')}</div>
     <p class="hint" id="timerHint"></p>
     ${wl ? `<label class="switch"><input type="checkbox" name="wake" ${p.wake ? 'checked' : ''}> Scherm aan houden zolang de timer loopt</label>` : ''}
+    <p class="hint">Tijdens het kolven kun je de tijd nog langer of korter maken en het scherm aan of uit zetten.</p>
     <p class="hint">${pushMine() ? 'Meldingen staan aan: het seintje komt ook als je in een andere app zit of het scherm op slot is, op de telefoon waar je de timer start.' : 'Het seintje (geluid, trillen en een melding) komt op deze telefoon en alleen zolang de app open staat. Wil je het ook met de app dicht, zet dan bij Instellingen de meldingen aan.'}</p>
     <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Start</button></div></form>`;
   timerFormSync(); showDlg();
@@ -2475,9 +2528,9 @@ function timerFormSync() { const f = $('#timerForm'); if (!f) return; const down
   $('#timerLbl').textContent = down ? 'Aftellen vanaf hoeveel minuten' : 'Seintje bij hoeveel minuten (leeg = geen seintje)';
   $('#timerHint').textContent = down ? 'De timer telt af naar 0 en geeft dan een seintje. Daarna telt hij door, zodat je ziet hoe lang je echt bezig was.' : 'De timer telt op vanaf 0. Vul je een getal in, dan krijg je bij die minuut een seintje en telt hij gewoon door.';
   f.elements.mins.required = down; }
-let sigCtx = null, wakeLock = null;
+let sigCtx = null, wakeLock = null, wakeErr = false;
 function sigPrime() { try { const C = window.AudioContext || window.webkitAudioContext; if (C) { sigCtx = sigCtx || new C(); if (sigCtx.state === 'suspended') sigCtx.resume(); } } catch {} }
-async function wakeOn() { try { if ('wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch {} }
+async function wakeOn() { try { if ('wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') { wakeLock = await navigator.wakeLock.request('screen'); wakeErr = false; wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch { wakeErr = true; } }
 function wakeOff() { try { if (wakeLock) wakeLock.release(); } catch {} wakeLock = null; localStorage.removeItem('bp:timerwake'); }
 function startTimer(f, d) {
   const mode = d.get('mode') === 'down' ? 'down' : 'up', mins = Math.round(+String(d.get('mins') || '').replace(',', '.')) || 0, wake = !!d.get('wake');
@@ -2487,16 +2540,19 @@ function startTimer(f, d) {
   setTimer(true, { mode, mins });
   localStorage.setItem('bp:timerown', String(state.checks.ktimer.start)); localStorage.removeItem('bp:timersig');
   if (mins) { sigPrime(); if ('Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} } }
-  if (wake) { localStorage.setItem('bp:timerwake', '1'); wakeOn(); }
+  wakeErr = false;
+  if (wake) { localStorage.setItem('bp:timerwake', String(state.checks.ktimer.start)); wakeOn(); }
   return true;
 }
 /* Seintje als de ingestelde minuten bereikt zijn: één keer, op het toestel dat de timer startte. */
 function timerTick() {
   const t = ktimer(); if (!t) return;
-  if (localStorage.getItem('bp:timerwake') === '1' && localStorage.getItem('bp:timerown') === String(t.start) && !wakeLock) wakeOn();
+  if (wakeWant(t) && !wakeLock && !wakeErr) wakeOn();
   if (!tOver(t)) return;
-  if (localStorage.getItem('bp:timerown') !== String(t.start) || localStorage.getItem('bp:timersig') === String(t.start)) return;
-  localStorage.setItem('bp:timersig', String(t.start));
+  // Eén seintje per ingestelde tijd: wie de tijd verlengt, krijgt bij de nieuwe tijd opnieuw een seintje.
+  const sig = t.start + ':' + t.mins;
+  if (localStorage.getItem('bp:timerown') !== String(t.start) || localStorage.getItem('bp:timersig') === sig) return;
+  localStorage.setItem('bp:timersig', sig);
   const msg = t.mode === 'down' ? `De ${t.mins} minuten zijn om` : `Je bent ${t.mins} minuten bezig`;
   toast('⏰ ' + msg);
   try { navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 400]); } catch {}
@@ -2507,12 +2563,16 @@ function timerTick() {
   } } catch {}
   const card = document.querySelector('.timercard'); if (card) card.classList.add('over');
 }
-setInterval(() => { const t = ktimer(); if (!t) return;
+let tWasOver = null;
+setInterval(() => { const t = ktimer(); if (!t) { tWasOver = null; if (wakeLock || localStorage.getItem('bp:timerwake')) wakeOff(); return; } // timer op de andere telefoon gestopt: scherm weer vrijgeven
+  // Gaat de tijd om (of is hij verlengd), dan wisselen de knoppen op de kaart: opnieuw tekenen, op elke telefoon.
+  const ov = tOver(t); if (tWasOver !== null && ov !== tWasOver && document.querySelector('.timercard')) renderNu(); tWasOver = ov;
   document.querySelectorAll('[data-ktimer]').forEach(el => { el.textContent = tClock(t); });
+  document.querySelectorAll('[data-ktprog]').forEach(el => { el.style.width = tProg(t).toFixed(1) + '%'; });
   document.querySelectorAll('[data-ktsub]').forEach(el => { el.textContent = tSub(t); });
   document.querySelectorAll('[data-kside]').forEach(el => { el.textContent = clock(tSide(t, el.dataset.kside)); });
   timerTick(); }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') timerTick(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { wakeErr = false; timerTick(); } });
 
 /* ───────── Logboek ─────────
    Vrij typen, met tijdstip. De app herkent gewicht, lengte en hoofdomtrek in de tekst (met vaste patronen, op het toestel zelf)
@@ -4084,6 +4144,8 @@ document.addEventListener('click', e => {
     case 'timerstop': { const t = ktimer(); if (t) { const use = timerPref().noteAt === 'end' ? 'end' : 'start', end = now(), mn = ms => Math.max(0, Math.round(ms / 6e4)), lm = mn(tSide(t, 'l')), rm = mn(tSide(t, 'r'));
       openKolf(null, use === 'end' ? end : t.start, Math.max(1, mn(tEl(t))), { start: t.start, end, use, lmin: lm, rmin: rm, split: lm !== rm, paused: end - t.start - tEl(t) >= 6e4 ? mn(end - t.start - tEl(t)) : 0 }); } break; }
     case 'timerpause': timerPause(); break;
+    case 'timeradj': timerAdjust(v); break;
+    case 'timermins': { const f = $('#timerForm'); if (f) { f.elements.mins.value = v; draftInput({ target: f.elements.mins }); } break; }
     case 'timerresume': timerResume(); break;
     case 'timerside': timerSide(v); break;
     case 'medadd': openMed(); break;
@@ -4194,6 +4256,7 @@ $('#tipSearch').addEventListener('input', e => { ui.tipQ = e.target.value; rende
 document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#logForm')) logSync(e.target); });
 document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.fotoin && t.files && t.files.length) { const fl = [...t.files], lg = t.dataset.log || ''; t.value = ''; addFotos(fl, lg); } });
 document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#timerForm') && e.target.name === 'mode') timerFormSync(); });
+document.addEventListener('change', e => { if (e.target.id === 'timerWake') timerWakeSet(e.target.checked); });
 /* Na de timer: noteren op het begin of op het moment dat je klaar was. De keuze wordt per toestel onthouden. */
 document.addEventListener('change', e => { if (e.target.name !== 'tat') return; const pk = $('#tatPick'), f = e.target.form; if (!pk || !f) return;
   f.elements.at.value = e.target.value === 'end' ? pk.dataset.end : pk.dataset.start; LS.set('bp:timerpref', { ...timerPref(), noteAt: e.target.value }); });
