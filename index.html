@@ -23,6 +23,7 @@ const API_URL = "https://baby.a-khodaie1.workers.dev";
   const th = JSON.parse(localStorage.getItem("bp:theme") || '"auto"'), mo = JSON.parse(localStorage.getItem("bp:motion") || '"on"');
   document.documentElement.dataset.theme = th === "dark" || (th === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
   document.documentElement.dataset.motion = mo;
+  const se = localStorage.getItem("bp:seasonlast"); if (se && /^[a-z]{3,12}$/.test(se)) document.documentElement.dataset.season = se; // het palet van de vorige keer, de app zet zo het juiste
 } catch {} })();
 </script>
 <style>
@@ -41,6 +42,10 @@ const API_URL = "https://baby.a-khodaie1.workers.dev";
   --warn:#C2410C; --wens:#F1ECFD; --tiphave:#EEF6FF; --ok:#E6F8EF; --stale:#FFF1CC;
   --shadow:0 2px 10px var(--shade);
   --ink:#23304F;
+  /* Kleuren die per seizoen of feestdag mogen wisselen (zie seasons.css). Dit zijn de klassieke waarden. */
+  --pow-a:#FFBE72; --pow-b:#F59E3D; --pow-line:#E8851A; --pow-ink:#3B2205; --pow-glow:rgba(232,133,26,.45);
+  --hero-a:#FFE2BA; --hero-b:#FFF1DD; --hero-r1:rgba(120,170,245,.45); --hero-r2:rgba(169,146,232,.25); --hero-ink:#23304F;
+  --bg-a:var(--paper); --bg-b:var(--paper);
   --font-head:'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-body:'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -50,7 +55,10 @@ html[data-theme=dark]{
   --line:#2C376A; --line2:#3E4A82; --shade:rgba(0,0,0,.32); --chip:#2C376A;
   --warn:#FFA45C; --wens:#2B2457; --tiphave:#18305A; --ok:#17382F; --stale:#3B3217;
   --orange-soft:#4A3520; --blue-soft:#1F3563; --lav-soft:#2E2858;
+  --hero-a:#27315E; --hero-b:#1A2244; --hero-r1:rgba(79,134,216,.40); --hero-r2:rgba(245,158,61,.20); --hero-ink:#F1EFFF;
 }
+/* De achtergrond van de pagina: een zacht verloop dat blijft staan tijdens het scrollen. */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,var(--bg-a),var(--bg-b))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scroll-behavior:smooth}
 body{
@@ -64,19 +72,12 @@ h1,h2,h3,h4{font-family:var(--font-head)}
 
 /* ============ KOP ============ */
 .hero{
-  position:relative;padding:12px 16px 14px;color:#23304F;
+  position:relative;padding:12px 16px 14px;color:var(--hero-ink);
   background:
-    radial-gradient(circle at 92% 0%, rgba(120,170,245,.45), transparent 42%),
-    radial-gradient(circle at 0% 100%, rgba(169,146,232,.25), transparent 45%),
-    linear-gradient(180deg,#FFE2BA 0%,#FFF1DD 100%);
+    radial-gradient(circle at 92% 0%, var(--hero-r1), transparent 42%),
+    radial-gradient(circle at 0% 100%, var(--hero-r2), transparent 45%),
+    linear-gradient(180deg,var(--hero-a) 0%,var(--hero-b) 100%);
   border-radius:0 0 26px 26px;box-shadow:0 4px 18px var(--shade);
-}
-html[data-theme=dark] .hero{
-  color:#F1EFFF;
-  background:
-    radial-gradient(circle at 92% 0%, rgba(79,134,216,.40), transparent 45%),
-    radial-gradient(circle at 0% 100%, rgba(245,158,61,.20), transparent 50%),
-    linear-gradient(180deg,#27315E 0%,#1A2244 100%);
 }
 .hero-top{display:flex;align-items:center;gap:12px;padding-right:86px;min-height:64px}
 .mascot{width:60px;height:60px;flex:none}
@@ -141,7 +142,7 @@ select option{background:var(--card);color:var(--text)}
 
 .btn{border:1.5px solid var(--line2);background:var(--card);border-radius:12px;padding:9px 14px;font-weight:800;box-shadow:0 1px 3px var(--shade);transition:transform .08s}
 .btn:active{transform:scale(.97)}
-.btn.pow{background:linear-gradient(180deg,#FFBE72,#F59E3D);border-color:#E8851A;color:#3B2205}
+.btn.pow{background:linear-gradient(180deg,var(--pow-a),var(--pow-b));border-color:var(--pow-line);color:var(--pow-ink)}
 .btn.danger{background:#FFE1DE;border-color:#F0AAA4;color:#7A1F18}
 html[data-theme=dark] .btn.danger{background:#4B2328;border-color:#7B3A40;color:#FFD9D6}
 .filebtn{display:inline-block}
@@ -244,7 +245,7 @@ html[data-theme=dark] .badge.must{background:#5A3426}
 .tabbtn span{font-size:10.5px;font-weight:800}
 .tabbtn.on{background:var(--orange-soft);color:var(--text)}
 .fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;width:56px;height:56px;border-radius:50%;border:0;
-  background:linear-gradient(180deg,#FFBE72,#F59E3D);color:#3B2205;font-size:30px;font-weight:700;line-height:1;box-shadow:0 6px 16px rgba(232,133,26,.45)}
+  background:linear-gradient(180deg,var(--pow-a),var(--pow-b));color:var(--pow-ink);font-size:30px;font-weight:700;line-height:1;box-shadow:0 6px 16px var(--pow-glow)}
 .fab:active{transform:scale(.94)}
 
 /* ============ DIALOOG ============ */
@@ -326,7 +327,7 @@ dialog textarea{min-height:76px;resize:vertical}
 .phase.done{background:var(--ok)}
 .phase.now{border-color:var(--orange);box-shadow:0 0 0 3px color-mix(in srgb,var(--orange) 25%,transparent),var(--shadow);background:linear-gradient(180deg,var(--orange-soft),var(--card) 70%)}
 .phase.sugg{border-style:dashed;border-color:var(--blue)}
-.nowchip{display:inline-block;background:var(--orange);color:#3B2205;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:900;margin-left:6px;vertical-align:middle}
+.nowchip{display:inline-block;background:var(--pow-b);color:var(--pow-ink);border-radius:999px;padding:1px 9px;font-size:11px;font-weight:900;margin-left:6px;vertical-align:middle}
 .suggchip{display:inline-block;background:var(--blue-soft);border-radius:999px;padding:1px 9px;font-size:11px;font-weight:900;margin-left:6px;vertical-align:middle}
 
 @media (min-width:700px){
@@ -376,7 +377,7 @@ h3.pkh{margin:16px 0 8px;font-size:15px}
 .duecard small{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}
 .card.recent{margin-bottom:0}
 .toast.act{pointer-events:auto;display:flex;align-items:center;gap:10px;border-radius:18px;padding:8px 8px 8px 16px;text-align:left}
-.toast button{flex:none;border:0;border-radius:999px;background:var(--orange);color:#3B2205;font-weight:900;font-size:13.5px;padding:8px 12px}
+.toast button{flex:none;border:0;border-radius:999px;background:var(--pow-b);color:var(--pow-ink);font-weight:900;font-size:13.5px;padding:8px 12px}
 .toast:not(.on){pointer-events:none}
 .seg,.chip2{min-height:38px}
 .mini2{min-height:34px}
@@ -389,7 +390,7 @@ button.weeks{border:0;text-align:left;line-height:1.3;border-radius:14px;padding
 /* ============ v0.9: kolflijst ============ */
 .tile.wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}
 .tile.wide .tw{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.tile.wide .plus{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#FFBE72,#F59E3D);color:#3B2205;font-size:22px;font-weight:800}
+.tile.wide .plus{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,var(--pow-a),var(--pow-b));color:var(--pow-ink);font-size:22px;font-weight:800}
 .tile.static{cursor:default}
 .tile.static b{font-size:20px}
 .bigadd{width:100%;padding:14px;font-size:17px;border-radius:16px;margin:6px 0 14px}
@@ -427,7 +428,7 @@ button.weeks{border:0;text-align:left;line-height:1.3;border-radius:14px;padding
 .rit.now{background:var(--orange-soft);margin:0 -8px;padding:8px;border-radius:12px;border-top-color:transparent}
 .rit.now + .rit{border-top-color:transparent}
 .badge.ok{background:var(--ok);border:1px solid var(--mint-d)}
-.badge.nowb{background:var(--orange);color:#3B2205}
+.badge.nowb{background:var(--pow-b);color:var(--pow-ink)}
 .badge.warn{background:var(--stale)}
 .badge.miss{background:var(--line);color:var(--muted)}
 .plannote{margin:0 0 8px;font-size:14px;font-weight:700;background:var(--lav-soft);border-radius:12px;padding:8px 10px}
@@ -465,7 +466,7 @@ button.weeks{border:0;text-align:left;line-height:1.3;border-radius:14px;padding
 .rit.next .dot{border-color:var(--orange)}
 .rit.done .tl-b b,.rit.skipped .tl-b b,.rit.missed .tl-b b{font-weight:800}
 .rit.off .tl-h{margin-bottom:0}
-.nextchip{font-style:normal;display:inline-block;background:var(--orange);color:#3B2205;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:900;margin-left:8px;vertical-align:middle;letter-spacing:.2px}
+.nextchip{font-style:normal;display:inline-block;background:var(--pow-b);color:var(--pow-ink);border-radius:999px;padding:1px 9px;font-size:11px;font-weight:900;margin-left:8px;vertical-align:middle;letter-spacing:.2px}
 .tl-now{display:flex;align-items:center;gap:8px;margin:2px 0 10px;color:var(--blue);font-size:12px;font-weight:900}
 .tl-now::before,.tl-now::after{content:"";flex:1;height:2px;border-radius:2px;background:var(--blue)}
 .tl-now span{background:var(--blue);color:#fff;border-radius:999px;padding:1px 10px}
@@ -784,6 +785,52 @@ details.more[open]{padding-bottom:2px}
 .tmins{padding-bottom:4px}
 @media (prefers-reduced-motion:reduce){.tprog i{transition:none}}
 
+/* ============ v0.32: uitkoken ============ */
+.ukcard2{display:flex;flex-direction:column;gap:6px}
+.ukrow{display:flex;align-items:stretch;gap:10px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.ukrow.todo{border-color:var(--orange);background:var(--orange-soft)}
+.uktog{flex:none;width:52px;min-height:52px;border:0;background:none;display:grid;place-items:center;cursor:pointer;font-family:inherit;padding:0}
+.uktog span{width:28px;height:28px;border-radius:50%;border:2px solid var(--line2);background:var(--card);display:grid;place-items:center;font-size:17px;font-weight:900;color:var(--pow-ink);line-height:1}
+.ukrow.todo .uktog span{border-color:var(--orange);background:var(--orange)}
+.ukname{flex:1;min-width:0;border:0;background:none;text-align:left;padding:8px 10px 8px 0;font-family:inherit;color:var(--text);cursor:pointer;display:flex;flex-direction:column;gap:1px;justify-content:center}
+.ukname b{font-size:16.5px;font-weight:900;overflow-wrap:anywhere}
+.ukname small{font-size:12.5px;font-weight:700;color:var(--muted)}
+.ukadd{display:flex;gap:8px;margin-top:6px}
+.ukadd input{flex:1;min-width:0;margin:0}
+.ukadd .btn{flex:none;width:52px;padding:0;justify-content:center;font-size:20px}
+.uksug{padding-bottom:0;margin-top:2px}
+.ukchecks{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.ukchecks .switch{margin:0;padding:6px 0;font-size:15px}
+.uktimes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px}
+.uktimes input{min-width:0;margin:0;padding-left:6px;padding-right:6px}
+.ukcard .medbtns .btn{font-size:13px}
+
+/* ============ Seizoenen en feestdagen: gemaakt door seasons.py, niet met de hand aanpassen ============ */
+html[data-season=lente]{--paper:#FDF5F8;--bg-a:#E8F0FF;--bg-b:#FDEFF4;--card2:#F7EDF6;--line:#EBDDE9;--line2:#D5C3D6;--muted:#5D6883;--orange:#F08FB3;--orange-d:#D45E8A;--orange-soft:#FFE2EC;--pow-a:#FFB9CF;--pow-b:#F08FB3;--pow-line:#D45E8A;--pow-ink:#4A1228;--pow-glow:rgba(212,94,138,0.4);--blue:#4878D0;--blue-soft:#DAE4F6;--lav:#A58BD6;--lav-soft:#EDE8F7;--hero-a:#CFE0FF;--hero-b:#FBE6EF;--hero-r1:rgba(240,143,179,0.42);--hero-r2:rgba(136,177,240,0.34)}
+html[data-theme=dark][data-season=lente]{--paper:#151226;--bg-a:#1B1832;--bg-b:#16101E;--card:#231F3D;--card2:#2D284E;--line:#393361;--line2:#4C457D;--chip:#393361;--muted:#A5AECB;--orange-d:#F08FB3;--orange-soft:#4E324B;--blue:#658ED8;--blue-soft:#2B3558;--lav:#A58BD6;--lav-soft:#3D3457;--hero-a:#352E61;--hero-b:#231F3D;--hero-r1:rgba(240,143,179,0.34);--hero-r2:rgba(136,177,240,0.26)}
+html[data-season=zomer]{--paper:#FFF7EE;--bg-a:#E3EEFF;--bg-b:#FFEEDD;--card2:#FFF0E0;--line:#EEDCC8;--line2:#DAC3AA;--muted:#5D6883;--orange:#F08A5D;--orange-d:#D8683A;--orange-soft:#FFE0CF;--pow-a:#FFB592;--pow-b:#F08A5D;--pow-line:#D8683A;--pow-ink:#47180A;--pow-glow:rgba(216,104,58,0.4);--blue:#3F6FCF;--blue-soft:#D9E2F5;--lav:#8D8AD8;--lav-soft:#E8E8F7;--hero-a:#BCD7FF;--hero-b:#FFE2C6;--hero-r1:rgba(240,138,93,0.42);--hero-r2:rgba(72,101,175,0.34)}
+html[data-theme=dark][data-season=zomer]{--paper:#0F1629;--bg-a:#141D36;--bg-b:#0E0D20;--card:#1A2541;--card2:#222F53;--line:#2D3C67;--line2:#3D5085;--chip:#2D3C67;--muted:#A5AECB;--orange-d:#F08A5D;--orange-soft:#4A3437;--blue:#6D92DB;--blue-soft:#29395B;--lav:#8D8AD8;--lav-soft:#32365A;--hero-a:#273868;--hero-b:#1A2541;--hero-r1:rgba(240,138,93,0.34);--hero-r2:rgba(72,101,175,0.26)}
+html[data-season=herfst]{--paper:#FFF6EA;--bg-a:#FFEED3;--bg-b:#F5E8F1;--card2:#FFEEDA;--line:#EBD8C0;--line2:#D8BE9F;--muted:#5D6883;--orange:#E07B39;--orange-d:#BE5C2F;--orange-soft:#FFE1C4;--pow-a:#F7AC6C;--pow-b:#E07B39;--pow-line:#BE5C2F;--pow-ink:#3A1606;--pow-glow:rgba(190,92,47,0.4);--blue:#6661BD;--blue-soft:#E0DFF2;--lav:#A77BB0;--lav-soft:#EDE5EF;--hero-a:#FFD9A6;--hero-b:#FBE6D8;--hero-r1:rgba(129,122,193,0.42);--hero-r2:rgba(190,92,47,0.34)}
+html[data-theme=dark][data-season=herfst]{--paper:#1B1424;--bg-a:#241A30;--bg-b:#1A111D;--card:#2D213B;--card2:#3A2B4A;--line:#49375D;--line2:#5F4A78;--chip:#49375D;--muted:#A5AECB;--orange-d:#E07B39;--orange-soft:#4E2F29;--blue:#8B87CD;--blue-soft:#3A3453;--lav:#A77BB0;--lav-soft:#42314B;--hero-a:#46325D;--hero-b:#2D213B;--hero-r1:rgba(129,122,193,0.34);--hero-r2:rgba(190,92,47,0.26)}
+html[data-season=winter]{--paper:#F7F6FD;--bg-a:#E8EFFF;--bg-b:#FCEFEE;--card2:#F0EEFA;--line:#E0DCEE;--line2:#C8C3DE;--muted:#5D6883;--orange:#6D90DB;--orange-d:#4A6BC0;--orange-soft:#E0E9FC;--pow-a:#A3BCF3;--pow-b:#6D90DB;--pow-line:#4A6BC0;--pow-ink:#0F2150;--pow-glow:rgba(74,107,192,0.4);--blue:#4A6BC0;--blue-soft:#DBE1F2;--lav:#9C8FD0;--lav-soft:#EBE9F6;--hero-a:#D6E2FB;--hero-b:#FBE7E3;--hero-r1:rgba(192,189,227,0.42);--hero-r2:rgba(109,144,219,0.34)}
+html[data-theme=dark][data-season=winter]{--paper:#111527;--bg-a:#161C34;--bg-b:#100F1F;--card:#1D243F;--card2:#262E50;--line:#313B63;--line2:#424E80;--chip:#313B63;--muted:#A5AECB;--orange-d:#7394DC;--orange-soft:#293556;--blue:#758FCF;--blue-soft:#2D3756;--lav:#9C8FD0;--lav-soft:#383756;--hero-a:#2B3664;--hero-b:#1D243F;--hero-r1:rgba(192,189,227,0.34);--hero-r2:rgba(109,144,219,0.26)}
+html[data-season=kerst]{--paper:#F9F4FA;--bg-a:#E7E5F7;--bg-b:#FCEEF0;--card2:#F3ECF6;--line:#E4DAEA;--line2:#CBBFD8;--muted:#5A6580;--orange:#E9B44C;--orange-d:#B9801A;--orange-soft:#FBEBC6;--pow-a:#F8D58E;--pow-b:#E9B44C;--pow-line:#C28A1E;--pow-ink:#3D2800;--pow-glow:rgba(194,138,30,0.4);--blue:#5B62B0;--blue-soft:#DEE0EF;--lav:#9A84C4;--lav-soft:#EBE6F3;--hero-a:#C9CBEA;--hero-b:#F8E4E7;--hero-r1:rgba(240,216,160,0.42);--hero-r2:rgba(117,124,186,0.34)}
+html[data-theme=dark][data-season=kerst]{--paper:#0A0C26;--bg-a:#0E1034;--bg-b:#0E091D;--card:#141641;--card2:#1A1D53;--line:#242769;--line2:#323688;--chip:#242769;--muted:#A5AECB;--orange-d:#E9B44C;--orange-soft:#443830;--blue:#7C81C0;--blue-soft:#2A2D51;--lav:#9A84C4;--lav-soft:#322E52;--hero-a:#1C206B;--hero-b:#141641;--hero-r1:rgba(240,216,160,0.34);--hero-r2:rgba(117,124,186,0.26)}
+html[data-season=oudnieuw]{--paper:#F6F5FC;--bg-a:#E3E4F6;--bg-b:#F7F0F8;--card2:#EEEDF8;--line:#DEDCEC;--line2:#C5C2DC;--muted:#5A6580;--orange:#E7B53C;--orange-d:#B78614;--orange-soft:#FAEAC0;--pow-a:#F6D27F;--pow-b:#E7B53C;--pow-line:#BF8D14;--pow-ink:#3A2700;--pow-glow:rgba(191,141,20,0.4);--blue:#4B57B8;--blue-soft:#DBDDF1;--lav:#B15FB8;--lav-soft:#EFDFF1;--hero-a:#C5C8EE;--hero-b:#F3E9F5;--hero-r1:rgba(231,181,60,0.42);--hero-r2:rgba(177,95,184,0.34)}
+html[data-theme=dark][data-season=oudnieuw]{--paper:#0A0A22;--bg-a:#0E0E2F;--bg-b:#0D0819;--card:#14143C;--card2:#1A1A4E;--line:#242463;--line2:#333382;--chip:#242463;--muted:#A5AECB;--orange-d:#E7B53C;--orange-soft:#433629;--blue:#767FC9;--blue-soft:#282B51;--lav:#B15FB8;--lav-soft:#39224C;--hero-a:#1D1D65;--hero-b:#14143C;--hero-r1:rgba(231,181,60,0.34);--hero-r2:rgba(177,95,184,0.26)}
+html[data-season=valentijn]{--paper:#FFF4F6;--bg-a:#FFE6EC;--bg-b:#FFF5F0;--card2:#FFECEF;--line:#F2DADF;--line2:#E0BFC8;--muted:#5D6883;--orange:#EE6A8C;--orange-d:#CC4268;--orange-soft:#FFDDE6;--pow-a:#FFA3BA;--pow-b:#EE6A8C;--pow-line:#CC4268;--pow-ink:#4A0F22;--pow-glow:rgba(204,66,104,0.4);--blue:#B0447F;--blue-soft:#EFDAE5;--lav:#C084C9;--lav-soft:#F2E6F4;--hero-a:#FFC9D6;--hero-b:#FFEDE6;--hero-r1:rgba(238,106,140,0.42);--hero-r2:rgba(192,132,201,0.34)}
+html[data-theme=dark][data-season=valentijn]{--paper:#24141E;--bg-a:#301A28;--bg-b:#1D1115;--card:#3B2131;--card2:#4A2B3F;--line:#5D374F;--line2:#784A67;--chip:#5D374F;--muted:#A5AECB;--orange-d:#EF7091;--orange-soft:#592A3B;--blue:#C980A8;--blue-soft:#523245;--lav:#C084C9;--lav-soft:#50334E;--hero-a:#5D324D;--hero-b:#3B2131;--hero-r1:rgba(238,106,140,0.34);--hero-r2:rgba(192,132,201,0.26)}
+html[data-season=pasen]{--paper:#FFFBEC;--bg-a:#FFF4C9;--bg-b:#E9F6EC;--card2:#FFF5D6;--line:#EFE4BC;--line2:#DCCF9C;--muted:#5F6B86;--orange:#F2BE3A;--orange-d:#B8860B;--orange-soft:#FFF0BF;--pow-a:#FFE18C;--pow-b:#F4C445;--pow-line:#CF9E18;--pow-ink:#3D2B00;--pow-glow:rgba(207,158,24,0.4);--blue:#4F86C8;--blue-soft:#DCE7F4;--lav:#B79AE0;--lav-soft:#F1EBF9;--hero-a:#FFEFA8;--hero-b:#E6F5E4;--hero-r1:rgba(183,154,224,0.42);--hero-r2:rgba(154,219,184,0.34)}
+html[data-theme=dark][data-season=pasen]{--paper:#181523;--bg-a:#1F1B2F;--bg-b:#17121C;--card:#272339;--card2:#322D48;--line:#403A5A;--line2:#554D75;--chip:#403A5A;--muted:#A5AECB;--orange-d:#F2BE3A;--orange-soft:#514129;--blue:#6495CF;--blue-soft:#2D3953;--lav:#B79AE0;--lav-soft:#453A58;--hero-a:#3C355A;--hero-b:#272339;--hero-r1:rgba(183,154,224,0.34);--hero-r2:rgba(154,219,184,0.26)}
+html[data-season=koningsdag]{--paper:#FFF5E8;--bg-a:#FFE6C8;--bg-b:#FFF6EC;--card2:#FFEBD3;--line:#F0D9BB;--line2:#DFC09A;--muted:#5A6580;--orange:#FF7A00;--orange-d:#D95F00;--orange-soft:#FFDDB8;--pow-a:#FFA64D;--pow-b:#FF7A00;--pow-line:#D95F00;--pow-ink:#3B1A00;--pow-glow:rgba(217,95,0,0.4);--blue:#21468B;--blue-soft:#D3DAE8;--lav:#8D8AD8;--lav-soft:#E8E8F7;--hero-a:#FFC98A;--hero-b:#FFF0DC;--hero-r1:rgba(33,70,139,0.42);--hero-r2:rgba(174,28,40,0.34)}
+html[data-theme=dark][data-season=koningsdag]{--paper:#0F1729;--bg-a:#141E36;--bg-b:#0D0D20;--card:#1A2641;--card2:#223153;--line:#2D3E67;--line2:#3D5385;--chip:#2D3E67;--muted:#A5AECB;--orange-d:#FF7A00;--orange-soft:#4D311E;--blue:#7A90B9;--blue-soft:#2D3951;--lav:#8D8AD8;--lav-soft:#32375A;--hero-a:#273A68;--hero-b:#1A2641;--hero-r1:rgba(33,70,139,0.34);--hero-r2:rgba(174,28,40,0.26)}
+html[data-season=halloween]{--paper:#FFF4E8;--bg-a:#FFE4C7;--bg-b:#ECE2F6;--card2:#FFEAD3;--line:#EBD6BE;--line2:#D6BB9C;--muted:#5A6580;--orange:#F07E1B;--orange-d:#C85F05;--orange-soft:#FFDEBB;--pow-a:#FFAA5C;--pow-b:#F07E1B;--pow-line:#C85F05;--pow-ink:#3A1A00;--pow-glow:rgba(200,95,5,0.4);--blue:#6B46A8;--blue-soft:#E1DAEE;--lav:#8A5FBF;--lav-soft:#E8DFF2;--hero-a:#FFCF99;--hero-b:#E9DCF5;--hero-r1:rgba(107,70,168,0.42);--hero-r2:rgba(240,126,27,0.34)}
+html[data-theme=dark][data-season=halloween]{--paper:#190E22;--bg-a:#22132F;--bg-b:#180C1A;--card:#2B1A3A;--card2:#38224C;--line:#482D5F;--line2:#5F3E7C;--chip:#482D5F;--muted:#A5AECB;--orange-d:#F07E1B;--orange-soft:#512B20;--blue:#9A81C4;--blue-soft:#3D2E4F;--lav:#9872C7;--lav-soft:#3D2A50;--hero-a:#452760;--hero-b:#2B1A3A;--hero-r1:rgba(107,70,168,0.34);--hero-r2:rgba(240,126,27,0.26)}
+html[data-season=sint]{--paper:#FFF6EC;--bg-a:#FFE7D6;--bg-b:#FFF5E4;--card2:#FFEBDB;--line:#F0D8C6;--line2:#DDBBA4;--muted:#5A6580;--orange:#E2574A;--orange-d:#BF3226;--orange-soft:#FFDDD6;--pow-a:#FF9C8C;--pow-b:#EE6A5B;--pow-line:#BF3226;--pow-ink:#430A04;--pow-glow:rgba(191,50,38,0.4);--blue:#3F62B8;--blue-soft:#D9E0F1;--lav:#A992E8;--lav-soft:#EEE9FA;--hero-a:#FFC9B8;--hero-b:#FFF0D2;--hero-r1:rgba(242,193,78,0.42);--hero-r2:rgba(226,87,74,0.34)}
+html[data-theme=dark][data-season=sint]{--paper:#241416;--bg-a:#301A1D;--bg-b:#1D1311;--card:#3B2125;--card2:#4A2B2F;--line:#5D373C;--line2:#784A50;--chip:#5D373C;--muted:#A5AECB;--orange-d:#E8796E;--orange-soft:#552524;--blue:#7C94CF;--blue-soft:#3D384A;--lav:#A992E8;--lav-soft:#493751;--hero-a:#5D3238;--hero-b:#3B2125;--hero-r1:rgba(242,193,78,0.34);--hero-r2:rgba(226,87,74,0.26)}
+html[data-season=verjaardag]{--paper:#FFF9EE;--bg-a:#FFF0C9;--bg-b:#FCE9F4;--card2:#FFF1DC;--line:#EFDFC6;--line2:#DDC6A6;--muted:#5D6883;--orange:#F59E3D;--orange-d:#E8851A;--orange-soft:#FFE8CC;--pow-a:#FFBE72;--pow-b:#F59E3D;--pow-line:#E8851A;--pow-ink:#3B2205;--pow-glow:rgba(232,133,26,0.4);--blue:#4F86D8;--blue-soft:#DCE7F7;--lav:#A992E8;--lav-soft:#EEE9FA;--hero-a:#FFE08A;--hero-b:#FFD9EC;--hero-r1:rgba(120,170,245,0.42);--hero-r2:rgba(127,217,180,0.34)}
+html[data-theme=dark][data-season=verjaardag]{--paper:#101328;--bg-a:#151935;--bg-b:#110E20;--card:#1B2040;--card2:#232A52;--line:#2E3666;--line2:#3F4883;--chip:#2E3666;--muted:#A5AECB;--orange-d:#F59E3D;--orange-soft:#4C372D;--blue:#5D90DB;--blue-soft:#26365A;--lav:#A992E8;--lav-soft:#3B375E;--hero-a:#283067;--hero-b:#1B2040;--hero-r1:rgba(120,170,245,0.34);--hero-r2:rgba(127,217,180,0.26)}
+
 </style>
 </head>
 <body>
@@ -872,6 +919,8 @@ details.more[open]{padding-bottom:2px}
         <label><input type="radio" name="theme" value="dark"><span>🌙 Donker</span></label>
         <label><input type="radio" name="theme" value="auto"><span>📱 Automatisch</span></label>
       </div>
+      <label class="f" for="seasonPick">Kleuren<select id="seasonPick"></select></label>
+      <p class="hint" id="seasonHint"></p>
       <label class="switch"><input id="motionOff" type="checkbox"> Minder beweging (stopt de animaties)</label>
       <p class="hint">Automatisch volgt de instelling van je telefoon. Deze keuzes gelden alleen op dit toestel.</p>
     </div>
@@ -1520,7 +1569,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.31.0', BUILD = '23 december 2026';
+const VERSION = '0.33.0', BUILD = '25 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2434,6 +2483,155 @@ function medTick() {
     } } catch {}
     return;
   }
+}
+
+/* ───────── Uitkoken ─────────
+   Een lijstje van wat er uitgekookt wordt, wanneer dat voor het laatst is gedaan en een herinnering op zelf gekozen tijden.
+   De app telt en herinnert alleen; hoe vaak en hoe lang het moet, spreken de ouders af met de verpleging of kraamzorg. */
+const UK = '_uk', UKLOG = '_uklog', UK_GRACE = 2 * 36e5, UK_SUG = ['Kolfset', 'Flessen', 'Spenen', 'Fopspenen'];
+const ukItems = () => live('notes').filter(n => n.sit === UK).sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+const ukLogs = () => live('notes').filter(n => n.sit === UKLOG && n.at).sort((a, b) => b.at - a.at);
+const ukCfg = () => { const c = state.checks.uitkook, ok = c && !c.del, times = [...new Set((ok && Array.isArray(c.times) ? c.times : []).filter(t => /^\d\d:\d\d$/.test(t)))].sort().slice(0, 3), every = ok && c.every >= 30 ? c.every : 0;
+  return { mode: ok && c.mode === 'every' && every ? 'every' : ok && c.mode === 'times' && times.length ? 'times' : 'off', times, every }; };
+const ukSlot = (hm, dayOff) => { const [h, m] = hm.split(':').map(Number), d = new Date(now()); d.setDate(d.getDate() + dayOff); d.setHours(h, m, 0, 0); return d.getTime(); };
+/* Vaste tijden: een herinnering vervalt als er in de twee uur ervoor (of erna) al is uitgekookt. Om de zoveel uur: telt vanaf de laatste keer. */
+function ukInfo() {
+  const c = ukCfg(), last = ukLogs().filter(x => x.at <= now() + 6e4)[0] || null, n = now(), lt = last ? last.at : 0; let due = null, nexts = [];
+  if (c.mode === 'times') {
+    const slots = [-1, 0, 1, 2].flatMap(o => c.times.map(t => ukSlot(t, o))).sort((a, b) => a - b), open = s => lt < s - UK_GRACE, past = slots.filter(s => s <= n), cur = past[past.length - 1];
+    if (cur && open(cur)) due = cur;
+    nexts = slots.filter(s => s > n && open(s));
+  } else if (c.mode === 'every' && last) { const nx = lt + c.every * 6e4; if (nx <= n) due = nx; else nexts = [nx]; }
+  return { ...c, last, due, next: nexts[0] || null, nexts };
+}
+const ukSched = c => (c.mode === 'times' ? 'elke dag rond ' + c.times.join(', ').replace(/, ([^,]*)$/, ' en $1') : c.mode === 'every' ? 'om de ' + hoursTxt(c.every) + ' na de laatste keer' : 'geen herinnering ingesteld');
+const ukNames = x => { const ns = x.names || []; return !ns.length ? 'Uitgekookt' : ns.length > 4 ? ns.slice(0, 3).join(', ') + ' en ' + (ns.length - 3) + ' meer' : ns.join(', '); };
+const ukLastOf = id => ukLogs().find(x => (x.items || []).includes(id));
+const ukSeinOn = () => localStorage.getItem('bp:uksein') === '1';
+const ukDevs = () => { const r = state.checks.uksein; return r && !r.del && r.devs ? Object.keys(r.devs).filter(d => r.devs[d]) : []; };
+function setUkSein(on) {
+  localStorage.setItem('bp:uksein', on ? '1' : '0');
+  const r = state.checks.uksein || { id: 'uksein', devs: {} };
+  if (!!(r.devs || {})[DEV] !== !!on || r.del) { state.checks.uksein = { ...r, id: 'uksein', del: false, devs: { ...(r.devs || {}), [DEV]: !!on }, upd: newer(r) }; commit(); }
+  if (on && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} }
+}
+function ukHTML() {
+  const i = ukInfo(), its = ukItems(), logs = ukLogs(), td = its.filter(x => x.todo), byDay = {};
+  logs.forEach(x => (byDay[dayKey(x.at)] = byDay[dayKey(x.at)] || []).push(x));
+  const irow = it => { const l = ukLastOf(it.id);
+    return `<div class="ukrow${it.todo ? ' todo' : ''}" data-id="${esc(it.id)}"><button type="button" class="uktog" data-act="uktodo" aria-pressed="${it.todo ? 'true' : 'false'}" aria-label="${esc(it.name)}: moet uitgekookt worden"><span>${it.todo ? '!' : ''}</span></button>
+      <button type="button" class="ukname" data-act="ukitemedit"><b>${esc(it.name)}</b><small>${it.todo ? 'moet uitgekookt worden · ' : ''}${l ? 'laatst ' + whenTxt(l.at) : 'nog niet genoteerd'}</small></button></div>`; };
+  const lrow = x => `<div class="item klog mlog" data-id="${esc(x.id)}"><button class="ktime" data-act="uklogedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
+    <div class="body" data-act="uklogedit"><div class="name">${esc(ukNames(x))}</div><div class="meta">${x.by ? who(x.by, x.byn, x.at) : ''}</div>${x.text ? `<div class="note">${esc(x.text)}</div>` : ''}</div></div>`;
+  const sug = UK_SUG.filter(s => !its.some(x => x.name.toLowerCase() === s.toLowerCase()));
+  return `<button class="btn back" data-act="faseback">← Start</button>
+    <h2 class="sithead"><span>♨️</span> Uitkoken</h2>
+    <p class="subhead">Houd bij wat er uitgekookt moet worden en wanneer dat voor het laatst is gedaan. Hoe vaak en hoe lang spreek je af met de verpleging of kraamzorg; de app telt en herinnert alleen. Jullie zien allebei dezelfde lijst.</p>
+    <div class="card medcard ukcard${i.due ? ' due' : ''}">
+      <div class="mc-s">
+        <div><small>Laatst uitgekookt</small><b>${i.last ? whenTxt(i.last.at) : '–'}</b><small>${i.last ? ago(i.last.at) + (i.last.by ? ' · ' + esc(firstName(i.last.byn || '') || i.last.by) : '') : 'nog niet genoteerd'}</small></div>
+        <div class="${i.due ? 'now' : ''}"><small>Herinnering</small><b>${i.due ? 'Nu' : i.next ? whenTxt(i.next) : '–'}</b><small>${i.due ? 'sinds ' + whenTxt(i.due) : i.next ? 'over ' + durTxt(i.next - now()) : i.mode === 'off' ? 'niet ingesteld' : i.mode === 'every' ? 'start bij de eerste keer' : ''}</small></div>
+      </div>
+      <p class="mc-c">${esc(ukSched(i))}</p>
+      <button class="btn pow bigadd" data-act="ukdone">✓ Uitgekookt, nu${its.length ? (td.length ? ` (${td.length} gemarkeerd)` : ' (alles)') : ''}</button>
+      <div class="row medbtns"><button class="btn" data-act="uklog">Ander tijdstip of zelf kiezen</button><button class="btn" data-act="ukcfg">⏰ Herinnering instellen</button></div>
+    </div>
+    <h3 class="pkh">Wat koken we uit${td.length ? ` · ${td.length} ${td.length === 1 ? 'wacht' : 'wachten'}` : ''}</h3>
+    <div class="card ukcard2">
+      ${its.map(irow).join('') || '<p class="hint">Nog niets op de lijst. Voeg hieronder toe wat jullie uitkoken.</p>'}
+      ${its.length ? '<p class="hint">Tik op het rondje als iets uitgekookt moet worden. Tik op de naam om hem aan te passen.</p>' : ''}
+      <form id="ukAddForm" class="ukadd" autocomplete="off"><input name="name" maxlength="40" placeholder="Iets toevoegen" aria-label="Iets toevoegen aan de lijst"><button class="btn pow" type="submit" aria-label="Toevoegen">＋</button></form>
+      ${sug.length ? `<div class="chips uksug">${sug.map(s => `<button type="button" class="chip2" data-act="uksug" data-v="${esc(s)}">＋ ${esc(s)}</button>`).join('')}</div>` : ''}
+    </div>
+    <label class="switch medsw"><input type="checkbox" id="ukSein" ${ukSeinOn() ? 'checked' : ''}> Herinnering op dit toestel</label>
+    <p class="hint">${i.mode === 'off' ? 'Er is nog geen herinnering ingesteld.' : 'Geldt per telefoon. ' + (pushMine() ? 'Meldingen staan aan: de herinnering komt ook als de app dicht is.' : 'De herinnering komt alleen zolang de app open staat. Meldingen met de app dicht zet je aan bij Instellingen.')}</p>
+    ${Object.keys(byDay).sort().reverse().slice(0, 14).map(k => `<h3 class="pkh">${dayLabel(k)} · ${byDay[k].length}× uitgekookt</h3>` + byDay[k].map(lrow).join('')).join('')}`;
+}
+/* Snel noteren: wat gemarkeerd is, of anders alles van de lijst. */
+function ukDone(at, ids, text, quiet) {
+  const its = ukItems(), td = its.filter(x => x.todo), pick = ids ? its.filter(x => ids.includes(x.id)) : td.length ? td : its, t = at || now(), id = uid(), prev = pick.filter(x => x.todo).map(x => x.id);
+  state.notes[id] = { id, sit: UKLOG, kind: 'log', at: t, items: pick.map(x => x.id), names: pick.map(x => x.name), all: pick.length === its.length, text: text || '', upd: now(), ...stamp() };
+  for (const x of pick) if (x.todo) state.notes[x.id] = { ...x, todo: false, upd: newer(x) };
+  commit();
+  if (!quiet) toast(`✓ Uitgekookt genoteerd om ${hhmm(t)}`, () => { state.notes[id] = { ...state.notes[id], del: true, upd: newer(state.notes[id]) };
+    for (const pid of prev) { const x = state.notes[pid]; if (x && !x.del) state.notes[pid] = { ...x, todo: true, upd: newer(x) }; } commit(); });
+  return id;
+}
+function ukAddItem(name) { name = String(name || '').trim().slice(0, 40); if (!name) return false;
+  if (ukItems().some(x => x.name.toLowerCase() === name.toLowerCase())) { toast(`${name} staat al op de lijst`); return false; }
+  const id = uid(); state.notes[id] = { id, sit: UK, kind: 'uk', name, todo: false, addedAt: now(), upd: now(), ...stamp() }; commit(); return true; }
+function openUkItem(id) { const it = state.notes[id]; if (!it) return;
+  $('#dlg').innerHTML = `<form id="ukItemForm" data-id="${esc(id)}"><h3>♨️ ${esc(it.name)}</h3>
+    <label class="f">Naam<input name="name" required maxlength="40" value="${esc(it.name)}"></label>
+    <div class="actions"><button type="button" class="btn danger left" data-act="ukitemdel">Verwijderen</button><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  showDlg(); }
+function openUkLog(id) {
+  const x = id ? state.notes[id] : null, its = ukItems(), td = its.filter(i => i.todo), on = i => (x ? (x.items || []).includes(i.id) : td.length ? i.todo : true);
+  $('#dlg').innerHTML = `<form id="ukLogForm" ${x ? `data-id="${esc(x.id)}"` : ''}><h3>♨️ ${x ? 'Uitkoken aanpassen' : 'Uitgekookt'}</h3>
+    <label class="f">Wanneer<input name="at" type="datetime-local" required value="${locISO(x ? x.at : now())}"></label>
+    ${its.length ? `<div class="f">Wat is er uitgekookt<div class="ukchecks">${its.map(i => `<label class="switch"><input type="checkbox" name="it" value="${esc(i.id)}" ${on(i) ? 'checked' : ''}> ${esc(i.name)}</label>`).join('')}</div></div>` : '<p class="hint">Er staat nog niets op de lijst; de app noteert alleen het tijdstip.</p>'}
+    ${x && (x.names || []).some(n => !its.some(i => i.name === n)) ? `<p class="hint">Genoteerd was: ${esc((x.names || []).join(', '))}</p>` : ''}
+    <label class="f">Notitie (mag leeg)<input name="text" maxlength="120" value="${esc(x ? x.text || '' : '')}"></label>
+    <div class="actions">${x ? '<button type="button" class="btn danger left" data-act="uklogdel">Verwijderen</button>' : ''}<button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  showDlg();
+}
+function saveUkLog(f, d) {
+  const at = new Date(d.get('at')).getTime(); if (!at) return false;
+  if (at > now() + 5 * 6e4) { toast('Dat tijdstip ligt in de toekomst'); return false; }
+  const ids = d.getAll('it'), text = (d.get('text') || '').trim(), its = ukItems();
+  if (f.dataset.id) { const o = state.notes[f.dataset.id]; if (!o) return false; const pick = its.filter(i => ids.includes(i.id));
+    state.notes[o.id] = { ...o, at, items: its.length ? pick.map(i => i.id) : o.items || [], names: its.length ? pick.map(i => i.name) : o.names || [], all: its.length ? pick.length === its.length : !!o.all, text, upd: newer(o) }; commit(); return true; }
+  ukDone(at, ids, text, true); return true;
+}
+function openUkCfg() {
+  const c = ukCfg(), raw = state.checks.uitkook || {}, mode = ['every', 'off'].includes(raw.mode) ? raw.mode : 'times', ts = c.times;
+  $('#dlg').innerHTML = `<form id="ukForm"><h3>⏰ Herinnering voor uitkoken</h3>
+    <div class="f">Wanneer wil je een herinnering<div class="pick">
+      <label><input type="radio" name="mode" value="times" ${mode === 'times' ? 'checked' : ''}><span>Op vaste tijden</span></label>
+      <label><input type="radio" name="mode" value="every" ${mode === 'every' ? 'checked' : ''}><span>Om de zoveel uur</span></label>
+      <label><input type="radio" name="mode" value="off" ${mode === 'off' ? 'checked' : ''}><span>Geen herinnering</span></label></div></div>
+    <div class="f" id="ukTimes">Rond welke tijd (één is genoeg, de rest mag leeg)<div class="uktimes">${[0, 1, 2].map(k => `<input name="t" type="time" value="${esc(ts[k] || '')}" aria-label="Tijdstip ${k + 1}">`).join('')}</div></div>
+    <label class="f" id="ukEvery">Om de hoeveel uur na de laatste keer<input name="every" type="number" inputmode="decimal" min="0.5" max="168" step="0.5" value="${c.every ? String(c.every / 60) : ''}" placeholder="bijv. 24"></label>
+    <p class="hint" id="ukHint"></p>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  ukFormSync(); showDlg();
+}
+function ukFormSync() { const f = $('#ukForm'); if (!f) return; const m = f.elements.mode.value;
+  $('#ukTimes').hidden = m !== 'times'; $('#ukEvery').hidden = m !== 'every';
+  $('#ukHint').textContent = (m === 'times' ? 'Elke dag op deze tijden. Heb je in de twee uur ervoor al uitgekookt, dan slaat de app die herinnering over.' : m === 'every' ? 'De volgende herinnering telt vanaf de laatste keer die je noteert.' : 'Je noteert alleen wanneer het gedaan is.') + ' De app neemt jullie keuze over en zegt niet hoe vaak het moet.'; }
+document.addEventListener('change', e => { if (e.target.name === 'mode' && e.target.closest && e.target.closest('#ukForm')) ukFormSync(); });
+/* Het invulregeltje op de pagina zelf (niet in een venster). */
+document.addEventListener('submit', e => { if (e.target.id !== 'ukAddForm') return; e.preventDefault(); if (ukAddItem(new FormData(e.target).get('name'))) { const inp = $('#ukAddForm [name=name]'); if (inp) inp.focus(); } });
+document.addEventListener('change', e => { if (e.target.id === 'ukSein') { setUkSein(e.target.checked); toast(e.target.checked ? 'Herinnering aan op dit toestel' : 'Herinnering uit op dit toestel'); renderNu(); } });
+function saveUkCfg(f, d) {
+  const mode = ['every', 'off'].includes(d.get('mode')) ? d.get('mode') : 'times', times = [...new Set(d.getAll('t').filter(t => /^\d\d:\d\d$/.test(t)))].sort();
+  const every = Math.round(parseFloat(String(d.get('every') || '').replace(',', '.')) * 60);
+  if (mode === 'times' && !times.length) { toast('Vul minstens één tijdstip in'); return false; }
+  if (mode === 'every' && !(every >= 30 && every <= 168 * 60)) { toast('Vul in om de hoeveel uur (0,5 tot 168)'); return false; }
+  const o = state.checks.uitkook || { id: 'uitkook' };
+  state.checks.uitkook = { ...o, id: 'uitkook', del: false, mode, times: mode === 'times' ? times : o.times || [], every: mode === 'every' ? every : o.every || 0, upd: newer(o), ...stamp() };
+  commit();
+  if (mode !== 'off' && localStorage.getItem('bp:uksein') === null) setUkSein(true); // wie de herinnering instelt, krijgt hem ook op dit toestel
+  return true;
+}
+/* Seintje in de app als het tijd is (alleen terwijl de app open staat); met de app dicht doet de worker het. */
+function ukTick() {
+  if (!ukSeinOn()) return; const i = ukInfo(), n = now();
+  if (i.due == null || n >= i.due + 30 * 6e4) return;
+  let fired = {}; try { fired = JSON.parse(localStorage.getItem('bp:ukfired') || '{}'); } catch {}
+  if (fired[i.due]) return;
+  for (const k of Object.keys(fired)) if (fired[k] < n - 3 * 864e5) delete fired[k];
+  fired[i.due] = n; localStorage.setItem('bp:ukfired', JSON.stringify(fired));
+  const td = ukItems().filter(x => x.todo), msg = 'Tijd om uit te koken' + (td.length ? ': ' + td.map(x => x.name).join(', ') : '');
+  toast('♨️ ' + msg);
+  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch {}
+  try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = 520; g.gain.value = 0.08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.5); } catch {}
+  try { if ('Notification' in window && Notification.permission === 'granted') {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('♨️ Uitkoken', { body: msg, tag: 'uitkook' })).catch(() => {});
+    else new Notification('♨️ Uitkoken', { body: msg, tag: 'uitkook' });
+  } } catch {}
+  if (ui.tab === 'nu' && (ui.fase === 'uk' || !ui.fase) && !$('#dlg').open) renderNu();
 }
 
 /* ───────── Timer bij het kolven (alleen als je wilt) ─────────
@@ -3373,6 +3571,7 @@ function renderNu() {
   const el = $('#nuBody');
   if (ui.fase === 'kolf') { el.innerHTML = kolfHTML(); return; }
   if (ui.fase === 'med') { el.innerHTML = medHTML(); return; }
+  if (ui.fase === 'uk') { el.innerHTML = ukHTML(); return; }
   if (ui.fase === 'log') { el.innerHTML = logHTML(); return; }
   if (ui.fase === 'groei') { el.innerHTML = groeiHTML(); return; }
   if (ui.fase === 'foto') { el.innerHTML = fotoHTML(); return; }
@@ -3404,6 +3603,10 @@ function renderNu() {
         const line = !ms.length ? 'houd bij wat je inneemt, met een seintje' : due.length ? due.map(x => esc(x.m.name)).join(', ') + ': nu aan de beurt' : nx ? `${esc(nx.m.name)}: ${medNextTxt(nx.i)}` : `${ms.length} ${ms.length === 1 ? 'medicijn' : 'medicijnen'} ingesteld`;
         return `<button class="tile wide${due.length ? ' duetile' : ''}" data-act="med"><span class="em">💊</span><span class="tw"><b>Medicatie</b><small>${line}</small></span><span class="plus">›</span></button>
         ${(() => { const act = ms.filter(x => x.i.due || (medMode(x.m) === 'every' && !medLogs(x.m.id).length)); return act.length ? `<div class="tileact">${act.map(x => `<button class="btn pow" data-act="medtake" data-id="${esc(x.m.id)}">✓ ${esc(x.m.name)} genomen</button>`).join('')}</div>` : ''; })()}`; })() : ''}
+      ${ai ? (() => { const i = ukInfo(), td = ukItems().filter(x => x.todo);
+        const line = i.due ? `herinnering van ${hhmm(i.due)}: nog doen` : [i.last ? 'laatst ' + whenTxt(i.last.at) : '', i.next ? 'herinnering ' + whenTxt(i.next) : '', td.length ? td.length + (td.length === 1 ? ' ding wacht' : ' dingen wachten') : ''].filter(Boolean).join(' · ') || 'wat moet er uitgekookt, en wanneer was de laatste keer';
+        return `<button class="tile wide${i.due ? ' duetile' : ''}" data-act="uk"><span class="em">♨️</span><span class="tw"><b>Uitkoken</b><small>${line}</small></span><span class="plus">›</span></button>
+        ${i.due || td.length ? '<div class="tileact"><button class="btn pow" data-act="ukdone">✓ Uitgekookt</button></div>' : ''}`; })() : ''}
       ${ai ? (() => { const es = logEntries(), w = es.find(x => x.w), last = es[0];
         return `<button class="tile wide" data-act="log"><span class="em">📓</span><span class="tw"><b>Logboek</b><small>${!es.length ? 'schrijf op wat er gebeurt; gewicht en lengte komen in een grafiek' : (w ? 'laatste gewicht ' + fmtG(w.w) + (() => { const pw = es.filter(x => x.w)[1]; return pw ? ', ' + pctTxt(w.w, pw.w) + ' sinds ' + dnum(pw.at) : ' (' + dnum(w.at) + ')'; })() + ' · ' : '') + es.length + (es.length === 1 ? ' notitie' : ' notities') + ' · laatst ' + whenTxt(last.at)}</small></span><span class="plus">›</span></button>
         <div class="tileact"><button class="btn" data-act="logadd">✍️ Schrijven</button><button class="btn" data-act="logweigh">⚖️ Gewicht</button></div>`; })() : ''}
@@ -3510,11 +3713,49 @@ function renderSettings() {
 }
 
 /* Thema: licht / donker / automatisch (volgt je telefoon). Alleen per toestel. */
+/* ───────── Kleuren per seizoen en feestdag ─────────
+   Alleen het kleurenpalet wisselt; de indeling blijft gelijk. De keuze geldt per telefoon (bp:season):
+   'auto' = seizoen én feestdagen, 'seizoen' = alleen het seizoen, 'klassiek' = de oorspronkelijke kleuren, of één vast palet.
+   Seizoenen volgen de astronomische data (20 maart, 21 juni, 23 september, 21 december). */
+const SEASONS = { lente: ['🌸', 'Lente'], zomer: ['🌴', 'Zomer'], herfst: ['🍂', 'Herfst'], winter: ['❄️', 'Winter'], kerst: ['🎄', 'Kerst'], oudnieuw: ['🎆', 'Oud en nieuw'], valentijn: ['💌', 'Valentijnsdag'],
+  pasen: ['🐣', 'Pasen'], koningsdag: ['👑', 'Koningsdag'], halloween: ['🎃', 'Halloween'], sint: ['🎁', 'Sinterklaas'], verjaardag: ['🎂', 'Verjaardag'] };
+const SEASON_TC = { lente: ['#CFE0FF', '#352E61'], zomer: ['#BCD7FF', '#273868'], herfst: ['#FFD9A6', '#46325D'], winter: ['#D6E2FB', '#2B3664'], kerst: ['#C9CBEA', '#1C206B'], oudnieuw: ['#C5C8EE', '#1D1D65'], valentijn: ['#FFC9D6', '#5D324D'],
+  pasen: ['#FFEFA8', '#3C355A'], koningsdag: ['#FFC98A', '#273A68'], halloween: ['#FFCF99', '#452760'], sint: ['#FFC9B8', '#5D3238'], verjaardag: ['#FFE08A', '#283067'] };
+/* Eerste paasdag (westerse kalender), als [maand, dag]. */
+function easter(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+  i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return [mo, da]; }
+/* Welk palet hoort bij deze dag? bday = 'MM-DD' van de verjaardag van het kind (komt uit de eigen lijst, niet uit de code). */
+function seasonOf(t, holidays, bday) {
+  const d = new Date(t), y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate(), md = m * 100 + day;
+  if (holidays) {
+    if (bday && bday === p2(m) + '-' + p2(day)) return 'verjaardag';
+    if (md === 1231 || md === 101) return 'oudnieuw';
+    if (md >= 1206 && md <= 1226) return 'kerst';
+    if (md === 1205) return 'sint';
+    if (md === 1031) return 'halloween';
+    if (md === 214) return 'valentijn';
+    const kd = new Date(y, 3, 27).getDay() === 0 ? 426 : 427; if (md === kd) return 'koningsdag';
+    const [em, ed] = easter(y), e0 = new Date(y, em - 1, ed, 12).getTime(), diff = Math.round((new Date(y, m - 1, day, 12).getTime() - e0) / 864e5);
+    if (diff >= -2 && diff <= 1) return 'pasen'; // Goede Vrijdag tot en met tweede paasdag
+  }
+  return md >= 320 && md < 621 ? 'lente' : md >= 621 && md < 923 ? 'zomer' : md >= 923 && md < 1221 ? 'herfst' : 'winter';
+}
+const seasonPref = () => { const v = LS.get('bp:season', 'auto'); return v === 'auto' || v === 'seizoen' || v === 'klassiek' || SEASONS[v] ? v : 'auto'; };
+function seasonNow() { const v = seasonPref(); if (v === 'klassiek') return '';
+  if (v !== 'auto' && v !== 'seizoen') return v;
+  let bd = ''; try { const b = state.checks.born; if (b && !b.del && b.date && String(b.date).slice(0, 4) < String(new Date(now()).getFullYear())) bd = String(b.date).slice(5, 10); } catch {}
+  return seasonOf(now(), v === 'auto', bd); }
 function applyTheme() {
   const th = LS.get('bp:theme', 'auto');
   const dark = th === 'dark' || (th === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.dataset.motion = LS.get('bp:motion', 'on');
+  const se = seasonNow(), root = document.documentElement;
+  root.dataset.theme = dark ? 'dark' : 'light';
+  if (se) root.dataset.season = se; else delete root.dataset.season;
+  try { if (se) localStorage.setItem('bp:seasonlast', se); else localStorage.removeItem('bp:seasonlast'); } catch {}
+  root.dataset.motion = LS.get('bp:motion', 'on');
+  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = se ? SEASON_TC[se][dark ? 1 : 0] : dark ? '#27315E' : '#FFE2BA';
+  const sel = $('#seasonPick'); if (sel) { sel.value = seasonPref(); const h = $('#seasonHint'), v = seasonPref();
+    if (h) h.textContent = v === 'klassiek' ? 'De oorspronkelijke kleuren, het hele jaar.' : (v === 'auto' || v === 'seizoen' ? 'Nu: ' : 'Vast gekozen: ') + SEASONS[se][0] + ' ' + SEASONS[se][1] + (v === 'auto' ? '. Wisselt vanzelf met het seizoen en op feestdagen.' : v === 'seizoen' ? '. Wisselt vanzelf met het seizoen.' : '.'); }
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
@@ -3687,6 +3928,8 @@ function pushItems() {
       out.push({ id: 'kolf' + s.ws, at: s.ws, title: '🍼 Kolven', body: `Tijd om te kolven (${hhmm(s.ws)}–${hhmm(s.we)})`, tag: 'kolf', to: 'kolf' });
     for (const m of meds()) { if (m.remind === false) continue; const i = medInfo(m); if (i.next != null && i.next > n && i.next < n + 36 * 36e5)
       out.push({ id: 'med' + m.id + i.next, at: i.next, title: '💊 Medicatie', body: `Tijd voor ${m.name}${m.dose ? ' (' + m.dose + ')' : ''}`, tag: 'med' + m.id.slice(-6), to: 'med' }); }
+    const ud = ukDevs(); if (ud.length) { const td = ukItems().filter(x => x.todo), body = 'Tijd om uit te koken' + (td.length ? ': ' + td.map(x => x.name).join(', ') : '');
+      for (const at of ukInfo().nexts) if (at < n + 36 * 36e5) out.push({ id: 'uk' + at, at, title: '♨️ Uitkoken', body, tag: 'uitkook', to: ud }); }
   }
   return out.sort((a, b) => a.at - b.at).slice(0, 60);
 }
@@ -3719,14 +3962,14 @@ function renderPush() {
    Voor de geboorte: de vier bekende tabs. Daarna: wat je elke dag gebruikt staat direct in de balk, de rest onder Meer. */
 const NAV_BORN = [['home', '🧭', 'Start'], ['kolf', '🍼', 'Kolven'], ['med', '💊', 'Medicatie'], ['log', '📓', 'Logboek'], ['meer', '☰', 'Meer']];
 const NAV_PRE = [['nu', '🧭', 'Wat nu?'], ['lijst', '📦', 'Kopen'], ['sits', '🎒', 'Paklijsten'], ['tips', '💡', 'Tips']];
-const navOn = () => (ui.tab !== 'nu' ? 'meer' : !ui.fase ? 'home' : ['kolf', 'med'].includes(ui.fase) ? ui.fase : ['log', 'groei', 'foto'].includes(ui.fase) ? 'log' : ui.fase === 'meer' ? 'meer' : 'home');
+const navOn = () => (ui.tab !== 'nu' ? 'meer' : !ui.fase ? 'home' : ['kolf', 'med'].includes(ui.fase) ? ui.fase : ['log', 'groei', 'foto'].includes(ui.fase) ? 'log' : ui.fase === 'meer' || ui.fase === 'uk' ? 'meer' : 'home');
 function renderNav() {
   const b = !!born(), on = b ? navOn() : ui.tab, el = $('nav.bottom'); if (!el) return;
   const html = (b ? NAV_BORN : NAV_PRE).map(([v, e, l]) => `<button class="tabbtn${v === on ? ' on' : ''}" data-act="${b ? 'nav' : 'tab'}" data-v="${v}" ${v === on ? 'aria-current="page"' : ''}>${e}<span>${l}</span></button>`).join('');
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; el.classList.toggle('five', b); }
 }
 function navTo(v) {
-  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'log', 'groei', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
+  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'uk', 'log', 'groei', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
   const same = vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit }) === vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit, ...ch });
   go(ch); if (same) window.scrollTo({ top: 0 }); if (v === 'foto') fotoUpload(true);
 }
@@ -3737,6 +3980,7 @@ function meerHTML() {
     <h3 class="pkh">Elke dag</h3>
     ${mrow('kolf', '🍼', 'Kolflijst', 'noteren, timer, dagritme en grafiek')}
     ${mrow('med', '💊', 'Medicatie', 'innames afvinken en herinneringen')}
+    ${mrow('uk', '♨️', 'Uitkoken', 'wat, wanneer voor het laatst en een herinnering')}
     ${mrow('log', '📓', 'Logboek', 'notities, gewicht en lengte, exporteren')}
     ${mrow('foto', '📷', 'Foto\'s', 'los, als collage of bij een notitie')}
     <h3 class="pkh">Regelen en spullen</h3>
@@ -4106,7 +4350,7 @@ document.addEventListener('click', e => {
     case 'edit': openItem(id); break;
     case 'add':
       if (ui.tab === 'tips') openTip();
-      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase === 'log') openLog(); else if (ui.fase === 'groei') { openLog(); const wf = $('#logForm [name=w]'); if (wf) { wf.scrollIntoView({ block: 'center' }); wf.focus(); } } else if (ui.fase === 'foto') $('#fotoIn').click(); else if (ui.fase) openNote(null, ui.fase); }
+      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase === 'uk') openUkLog(); else if (ui.fase === 'log') openLog(); else if (ui.fase === 'groei') { openLog(); const wf = $('#logForm [name=w]'); if (wf) { wf.scrollIntoView({ block: 'center' }); wf.focus(); } } else if (ui.fase === 'foto') $('#fotoIn').click(); else if (ui.fase) openNote(null, ui.fase); }
       else if (ui.tab === 'sits') ui.sit ? openNote(null, ui.sit) : openSit();
       else openItem();
       break;
@@ -4118,6 +4362,16 @@ document.addEventListener('click', e => {
     case 'born': openBorn(); break;
     case 'kolf': go({ tab: 'nu', fase: 'kolf' }); break;
     case 'med': go({ tab: 'nu', fase: 'med' }); break;
+    case 'uk': go({ tab: 'nu', fase: 'uk' }); break;
+    case 'ukdone': ukDone(); break;
+    case 'uklog': openUkLog(); break;
+    case 'uklogedit': openUkLog(id); break;
+    case 'ukcfg': openUkCfg(); break;
+    case 'uktodo': { const x = state.notes[id]; if (x) { state.notes[id] = { ...x, todo: !x.todo, upd: newer(x) }; commit(); } break; }
+    case 'ukitemedit': openUkItem(id); break;
+    case 'uksug': ukAddItem(v); break;
+    case 'ukitemdel': { const iid = el.closest('form').dataset.id, x = state.notes[iid]; if (x && confirm(`${x.name} van de lijst halen? Wat al genoteerd is blijft staan.`)) { state.notes[iid] = { ...x, del: true, upd: newer(x) }; $('#dlg').close(); commit(); } break; }
+    case 'uklogdel': { const lid = el.closest('form').dataset.id, x = state.notes[lid]; if (x && confirm('Deze keer uitkoken verwijderen?')) { state.notes[lid] = { ...x, del: true, upd: newer(x) }; $('#dlg').close(); commit(); } break; }
     case 'log': go({ tab: 'nu', fase: 'log' }); break;
     case 'foto': go({ tab: 'nu', fase: 'foto' }); fotoUpload(true); break;
     case 'fotoopen': openFoto(v); break;
@@ -4212,6 +4466,9 @@ $('#dlg').addEventListener('submit', e => {
   const f = e.target, d = new FormData(f);
   if (f.id === 'exportForm') { openReport({ from: d.get('from') || '', to: d.get('to') || '', notes: !!d.get('notes'), charts: !!d.get('charts'), names: !!d.get('names'), fotos: !!d.get('fotos') }); }
   else if (f.id === 'logForm') { if (saveLog(f, d)) { $('#dlg').close(); commit(); toast('Opgeslagen in het logboek'); } }
+  else if (f.id === 'ukItemForm') { const x = state.notes[f.dataset.id], nm = (d.get('name') || '').trim().slice(0, 40); if (x && nm) { state.notes[x.id] = { ...x, name: nm, upd: newer(x) }; $('#dlg').close(); commit(); } }
+  else if (f.id === 'ukLogForm') { const edit = !!f.dataset.id; if (saveUkLog(f, d)) { $('#dlg').close(); toast(edit ? 'Aangepast' : '✓ Uitgekookt genoteerd'); } }
+  else if (f.id === 'ukForm') { if (saveUkCfg(f, d)) { $('#dlg').close(); toast('Herinnering opgeslagen: ' + ukSched(ukCfg())); } }
   else if (f.id === 'medForm') { if (saveMed(f, d)) { $('#dlg').close(); commit(); toast('Medicijn opgeslagen'); } }
   else if (f.id === 'medLogForm') { const r = saveMedLog(f, d); if (r === true) { $('#dlg').close(); toast('Inname aangepast'); } }
   else if (f.id === 'slotForm') { setSkip(f.dataset.care, true, (d.get('reason') || '').trim() || d.get('quick') || ''); $('#dlg').close(); commit(); toast('⏭ Overgeslagen genoteerd'); }
@@ -4279,6 +4536,8 @@ $('#meIni').addEventListener('input', e => { e.target.value = e.target.value.toU
 $('#meIni').addEventListener('change', e => { const m = me(); if (m) saveMe(m.name, e.target.value); });
 document.querySelectorAll('#themePick input').forEach(r => r.addEventListener('change', () => { LS.set('bp:theme', r.value); applyTheme(); }));
 $('#motionOff').addEventListener('change', e => { LS.set('bp:motion', e.target.checked ? 'off' : 'on'); applyTheme(); });
+$('#seasonPick').innerHTML = '<option value="auto">Automatisch: seizoen en feestdagen</option><option value="seizoen">Automatisch: alleen het seizoen</option><option value="klassiek">Klassiek (zoals het was)</option><optgroup label="Altijd dit palet">' + Object.keys(SEASONS).map(k => `<option value="${k}">${SEASONS[k][0]} ${SEASONS[k][1]}</option>`).join('') + '</optgroup>';
+$('#seasonPick').addEventListener('change', e => { LS.set('bp:season', e.target.value); applyTheme(); });
 $('#syncBtn').addEventListener('click', () => { if (API_URL) { toast('Bezig met synchroniseren…'); sync(false); } else toast('Nog geen Worker gekoppeld'); });
 $('#refreshBtn').addEventListener('click', async () => {
   try {
@@ -4322,18 +4581,19 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
-setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } }, 30000);
+window.BabyApp = { seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
+setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); ukTick(); } }, 30000);
 fotoGC().then(() => setTimeout(() => fotoUpload(), 2500));
 if (pushMine()) pushCfg();
 setTimeout(() => pushPlanSync(), 4000);
 setInterval(() => { if (document.visibilityState === 'visible') pushPlanSync(); }, 60000);
 window.addEventListener('online', () => fotoUpload(true));
 setInterval(() => { if (document.visibilityState !== 'visible') return; if (fotoLocal.size) fotoGC(); if (fotoPending().length || LS.get('bp:fotodel:' + code, []).length) fotoUpload(); }, 30000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); ukTick(); applyTheme(); } });
+setInterval(applyTheme, 60000);
 document.addEventListener('change', e => { if (e.target.id === 'medSein') { setMedSein(e.target.checked); toast(e.target.checked ? 'Seintje aan op dit toestel' : 'Seintje uit op dit toestel'); } });
 // "x min geleden" op de kolflijst en het startscherm actueel houden
-setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || ui.fase === 'med' || (!ui.fase && born()))) renderNu(); }, 60000);
+setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || ui.fase === 'med' || ui.fase === 'uk' || (!ui.fase && born()))) renderNu(); }, 60000);
 
 /* ───────── Start ───────── */
 // Installeerbaar op Android. Op iPhone bewust niet: daar zou de lijstcode uit de link verloren gaan.
