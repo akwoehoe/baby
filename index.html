@@ -805,6 +805,20 @@ details.more[open]{padding-bottom:2px}
 .uktimes input{min-width:0;margin:0;padding-left:6px;padding-right:6px}
 .ukcard .medbtns .btn{font-size:13px}
 
+/* ============ v0.34: medicijn op vaste tijden ============ */
+.medtimes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:4px}
+.medtimes input{min-width:0;margin:0}
+.medslots{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px;margin:8px 0 2px}
+.mslot{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 4px;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card2);color:var(--text);font-family:inherit;text-align:center}
+button.mslot{cursor:pointer}
+.mslot b{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
+.mslot small{font-size:11.5px;font-weight:800;color:var(--muted);white-space:nowrap}
+.mslot.done{background:var(--card2);background:color-mix(in srgb,var(--mint) 38%,var(--card));border-color:var(--mint-d)}
+.mslot.done small{color:var(--text)}
+.mslot.now{background:var(--orange-soft);border-color:var(--orange);border-width:2px}
+.mslot.now small{color:var(--text)}
+.mslot.missed{border-style:dashed;border-color:var(--line2)}
+
 /* ============ Seizoenen en feestdagen: gemaakt door seasons.py, niet met de hand aanpassen ============ */
 html[data-season=lente]{--paper:#FDF5F8;--bg-a:#E8F0FF;--bg-b:#FDEFF4;--card2:#F7EDF6;--line:#EBDDE9;--line2:#D5C3D6;--muted:#5D6883;--orange:#F08FB3;--orange-d:#D45E8A;--orange-soft:#FFE2EC;--pow-a:#FFB9CF;--pow-b:#F08FB3;--pow-line:#D45E8A;--pow-ink:#4A1228;--pow-glow:rgba(212,94,138,0.4);--blue:#4878D0;--blue-soft:#DAE4F6;--lav:#A58BD6;--lav-soft:#EDE8F7;--hero-a:#CFE0FF;--hero-b:#FBE6EF;--hero-r1:rgba(240,143,179,0.42);--hero-r2:rgba(136,177,240,0.34)}
 html[data-theme=dark][data-season=lente]{--paper:#151226;--bg-a:#1B1832;--bg-b:#16101E;--card:#231F3D;--card2:#2D284E;--line:#393361;--line2:#4C457D;--chip:#393361;--muted:#A5AECB;--orange-d:#F08FB3;--orange-soft:#4E324B;--blue:#658ED8;--blue-soft:#2B3558;--lav:#A58BD6;--lav-soft:#3D3457;--hero-a:#352E61;--hero-b:#231F3D;--hero-r1:rgba(240,143,179,0.34);--hero-r2:rgba(136,177,240,0.26)}
@@ -1569,7 +1583,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.33.0', BUILD = '25 december 2026';
+const VERSION = '0.34.0', BUILD = '25 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2295,16 +2309,35 @@ const meds = () => live('notes').filter(n => n.sit === MED).sort((a, b) => (a.ad
 const medLogs = id => live('notes').filter(n => n.sit === MEDLOG && n.at && (!id || n.med === id)).sort((a, b) => b.at - a.at);
 const whenTxt = t => (dayKey(t) === dayShift(0) ? '' : dayLabel(dayKey(t)).toLowerCase() + ' ') + hhmm(t);
 const hoursTxt = min => { const h = min / 60; return (Number.isInteger(h) ? h : String(Math.round(h * 100) / 100).replace('.', ',')) + ' uur'; };
-/* Drie soorten schema, zelf te kiezen: 'every' = om de zoveel uur (telt vanaf de laatste inname), 'days' = op vaste weekdagen op een
-   vast tijdstip (bijvoorbeeld ma, wo, vr om 08:00), 'free' = zo nodig, zonder schema. Oude medicijnen zonder mode zijn 'every'. */
+/* Vier soorten schema, zelf te kiezen: 'every' = om de zoveel uur (telt vanaf de laatste inname), 'times' = elke dag op vaste
+   kloktijden (bijvoorbeeld 09:00, 13:00, 17:00 en 21:00), 'days' = op vaste weekdagen op een vast tijdstip (bijvoorbeeld ma, wo, vr
+   om 08:00), 'free' = zo nodig, zonder schema. Oude medicijnen zonder mode zijn 'every'. */
 const WD = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'], WD_ORDER = [1, 2, 3, 4, 5, 6, 0];
-const medMode = m => (m.mode === 'days' || m.mode === 'free' ? m.mode : 'every');
+const medMode = m => (m.mode === 'days' || m.mode === 'free' || m.mode === 'times' ? m.mode : 'every');
+const medTimes = m => [...new Set((Array.isArray(m.times) ? m.times : []).filter(t => /^\d\d:\d\d$/.test(t)))].sort();
+const listNl = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' en ' + a[a.length - 1] : a.join(''));
+/* Vaste tijden: alle momenten van gisteren tot en met overmorgen. Een inname telt voor het moment waar hij het dichtst bij ligt:
+   elk moment heeft een venster dat loopt van halverwege het vorige tot halverwege het volgende moment (ook over middernacht heen).
+   De eerste inname in dat venster vult het moment; een overgeslagen moment schuift niet door. */
+function medSlots(m) {
+  const ts = medTimes(m); if (!ts.length) return [];
+  const at = (hm, o) => { const [h, mi] = hm.split(':').map(Number), d = new Date(now()); d.setDate(d.getDate() + o); d.setHours(h, mi, 0, 0); return d.getTime(); };
+  const all = [-2, -1, 0, 1, 2, 3].flatMap(o => ts.map(hm => at(hm, o))).sort((a, b) => a - b), logs = medLogs(m.id).slice().reverse();
+  return all.map((t, k) => { const lo = k ? (all[k - 1] + t) / 2 : t - 12 * 36e5, hi = k < all.length - 1 ? (t + all[k + 1]) / 2 : t + 12 * 36e5;
+    return { t, lo, hi, log: logs.find(x => x.at >= lo && x.at < hi) || null }; }).slice(ts.length, -ts.length || undefined);
+}
 const medDays = m => WD_ORDER.filter(d => (m.days || []).includes(d));
-const medSched = m => (medMode(m) === 'days' ? `${medDays(m).map(d => WD[d]).join(', ')} om ${m.time || '08:00'}` : medMode(m) === 'free' ? 'zo nodig, zonder vast schema' : `om de ${hoursTxt(m.every)}`);
+const medSched = m => (medMode(m) === 'times' ? `elke dag om ${listNl(medTimes(m))}` : medMode(m) === 'days' ? `${medDays(m).map(d => WD[d]).join(', ')} om ${m.time || '08:00'}` : medMode(m) === 'free' ? 'zo nodig, zonder vast schema' : `om de ${hoursTxt(m.every)}`);
 const medAt = (m, dayOff) => { const [h, mi] = (m.time || '08:00').split(':').map(Number), d = new Date(now()); d.setDate(d.getDate() + dayOff); d.setHours(h || 0, mi || 0, 0, 0); return d.getTime(); };
 function medInfo(m) {
   const logs = medLogs(m.id), last = logs[0] || null, n = now(), mode = medMode(m);
   const c24 = logs.filter(x => x.at > n - 864e5 && x.at <= n).length;
+  if (mode === 'times') {
+    const sl = medSlots(m), today = dayShift(0), cur = sl.find(x => n >= x.lo && n < x.hi), due = cur && cur.t <= n && !cur.log ? cur : null;
+    const nexts = sl.filter(x => x.t > n && !x.log).map(x => x.t), nx = due ? due.t : nexts.length ? nexts[0] : null;
+    const day = sl.filter(x => dayKey(x.t) === today).map(x => ({ t: x.t, log: x.log, st: x.log ? 'done' : x === due ? 'now' : x.t > n ? 'later' : 'missed' }));
+    return { last, next: nx, due: !!due, c24, day, nexts, took: day.filter(x => x.log).length, per: day.length };
+  }
   if (mode === 'days') {
     const days = medDays(m), today = dayShift(0), took = logs.some(x => dayKey(x.at) === today);
     const mon = new Date(n); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7)); mon.setHours(0, 0, 0, 0);
@@ -2326,13 +2359,15 @@ function medHTML() {
         <button class="btn mini2" data-act="mededit" aria-label="${esc(m.name)} instellen">⚙️</button></div>
       <div class="mc-s">
         <div><small>Laatst ingenomen</small><b>${i.last ? whenTxt(i.last.at) : '–'}</b><small>${i.last ? ago(i.last.at) : 'nog niet genoteerd'}</small></div>
-        <div class="${i.due ? 'now' : ''}"><small>Volgende</small><b>${i.next == null ? '–' : i.due ? 'Nu' : whenTxt(i.next)}</b><small>${i.next == null ? (medMode(m) === 'free' ? 'geen vast schema' : medMode(m) === 'days' ? 'kies eerst de dagen' : 'start bij de eerste inname') : i.due ? 'sinds ' + whenTxt(i.next) : 'over ' + durTxt(i.next - now())}</small></div>
+        <div class="${i.due ? 'now' : ''}"><small>Volgende</small><b>${i.next == null ? '–' : i.due ? 'Nu' : whenTxt(i.next)}</b><small>${i.next == null ? (medMode(m) === 'free' ? 'geen vast schema' : medMode(m) === 'days' ? 'kies eerst de dagen' : medMode(m) === 'times' ? 'kies eerst de tijden' : 'start bij de eerste inname') : i.due ? 'sinds ' + whenTxt(i.next) : 'over ' + durTxt(i.next - now())}</small></div>
       </div>
-      <p class="mc-c${over ? ' warn' : ''}">${medMode(m) === 'days' ? `${i.week} van ${i.per} deze week genoteerd${i.took ? ' · vandaag al ingenomen' : ''}` : `${i.c24}× genoteerd in de laatste 24 uur${m.max24 ? ` · jouw maximum is ${m.max24}` : ''}`}</p>
+      ${medMode(m) === 'times' && i.day.length ? `<div class="medslots" aria-label="De momenten van vandaag">${i.day.map(x => { const lbl = hhmm(x.t), txt = x.st === 'done' ? `✓ ${hhmm(x.log.at)}` : x.st === 'now' ? 'nu' : x.st === 'missed' ? 'niet genoteerd' : 'straks';
+        return x.st === 'later' ? `<span class="mslot later"><b>${lbl}</b><small>${txt}</small></span>` : `<button type="button" class="mslot ${x.st}" data-act="medslot" data-v="${x.st === 'done' ? esc(x.log.id) : x.t}" aria-label="${lbl}: ${x.st === 'done' ? 'ingenomen om ' + hhmm(x.log.at) + ', aanpassen' : x.st === 'now' ? 'nu aan de beurt, noteren' : 'niet genoteerd, alsnog noteren'}"><b>${lbl}</b><small>${txt}</small></button>`; }).join('')}</div>` : ''}
+      <p class="mc-c${over ? ' warn' : ''}">${medMode(m) === 'times' ? `${i.took} van ${i.per} vandaag genoteerd` : medMode(m) === 'days' ? `${i.week} van ${i.per} deze week genoteerd${i.took ? ' · vandaag al ingenomen' : ''}` : `${i.c24}× genoteerd in de laatste 24 uur${m.max24 ? ` · jouw maximum is ${m.max24}` : ''}`}</p>
       <button class="btn pow bigadd" data-act="medtake">✓ Ingenomen, nu</button>
       <div class="row medbtns"><button class="btn" data-act="medtakeat">Ander tijdstip</button>
         <button class="btn${m.remind === false ? '' : ' on'}" data-act="medbell" aria-pressed="${m.remind === false ? 'false' : 'true'}">${m.remind === false ? '🔕 Herinnering uit' : '🔔 Herinnering aan'}</button>
-        ${i.next != null && (!i.due || medMode(m) === 'days') ? `<button class="btn" data-act="medics">⏰ Wekker${medMode(m) === 'days' ? ' (elke week)' : ''}</button>` : ''}</div>
+        ${i.next != null && (!i.due || medMode(m) === 'days' || medMode(m) === 'times') ? `<button class="btn" data-act="medics">⏰ Wekker${medMode(m) === 'days' ? ' (elke week)' : medMode(m) === 'times' ? 's (elke dag)' : ''}</button>` : ''}</div>
     </div>`; };
   const row = x => `<div class="item klog mlog" data-id="${esc(x.id)}"><button class="ktime" data-act="medlogedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
     <div class="body" data-act="medlogedit"><div class="name">${esc(x.name || 'Medicijn')}${x.dose ? `<span class="ksplit">${esc(x.dose)}</span>` : ''}</div>
@@ -2355,11 +2390,17 @@ function openMed(id) {
     <label class="f">Dosering per keer (eigen tekst, zoals op het etiket of afgesproken)<input name="dose" type="text" maxlength="80" value="${esc(m ? m.dose || '' : '')}" autocomplete="off"></label>
     <div class="f">Wanneer neem je het<div class="pick medmode">
       <label><input type="radio" name="mode" value="every" ${!m || medMode(m) === 'every' ? 'checked' : ''}><span>⏱ Om de zoveel uur</span></label>
+      <label><input type="radio" name="mode" value="times" ${m && medMode(m) === 'times' ? 'checked' : ''}><span>🕘 Op vaste tijden</span></label>
       <label><input type="radio" name="mode" value="days" ${m && medMode(m) === 'days' ? 'checked' : ''}><span>📅 Op vaste dagen</span></label>
       <label><input type="radio" name="mode" value="free" ${m && medMode(m) === 'free' ? 'checked' : ''}><span>Zo nodig</span></label></div></div>
     <div class="grid2" data-mode="every">
       <label class="f">Om de hoeveel uur<input name="every" type="number" inputmode="decimal" min="0.5" max="72" step="0.5" value="${m && m.every ? m.every / 60 : ''}"></label>
       <label class="f">Maximum per 24 uur (mag leeg)<input name="max24" type="number" inputmode="numeric" min="1" max="24" step="1" value="${m && m.max24 ? m.max24 : ''}"></label>
+    </div>
+    <div data-mode="times">
+      <div class="f">Elke dag om (laat leeg wat je niet nodig hebt)<div class="medtimes" id="medTimes">${(() => { const ts = m ? medTimes(m) : [], k = Math.min(12, Math.max(4, ts.length + (ts.length % 2 ? 1 : 2)));
+        return Array.from({ length: k }, (_, j) => `<input name="tm" type="time" value="${esc(ts[j] || '')}" aria-label="Tijdstip ${j + 1}">`).join(''); })()}</div>
+        <button type="button" class="tlink" data-act="medtimeadd">＋ nog een tijdstip</button></div>
     </div>
     <div data-mode="days">
       <div class="f">Op welke dagen<div class="pick wdpick">${WD_ORDER.map(d => `<label><input type="checkbox" name="wd" value="${d}" ${m && (m.days || []).includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div></div>
@@ -2379,7 +2420,8 @@ function openMed(id) {
 function medFormSync() { const f = $('#medForm'); if (!f) return; const mode = f.elements.mode.value || 'every';
   f.querySelectorAll('[data-mode]').forEach(el => { el.hidden = el.dataset.mode !== mode; });
   f.elements.every.required = mode === 'every';
-  $('#medHint').textContent = (mode === 'days' ? 'Op de gekozen dagen staat het medicijn vanaf dat tijdstip op “Nu” tot je de inname hebt genoteerd, en krijg je één seintje. Een overgeslagen dag schuift niet door.'
+  $('#medHint').textContent = (mode === 'times' ? 'Elk tijdstip staat vanaf dat moment op “Nu” tot je de inname hebt genoteerd, en geeft één seintje. Een inname telt voor het tijdstip waar hij het dichtst bij ligt. Een overgeslagen moment schuift niet door; de tijden blijven staan.'
+    : mode === 'days' ? 'Op de gekozen dagen staat het medicijn vanaf dat tijdstip op “Nu” tot je de inname hebt genoteerd, en krijg je één seintje. Een overgeslagen dag schuift niet door.'
     : mode === 'free' ? 'Zonder schema: je noteert alleen wanneer je het neemt. Er komt geen herinnering.' : 'De volgende keer telt vanaf de laatste genoteerde inname.') + ' De app neemt je schema over en controleert het niet.'; }
 document.addEventListener('change', e => { if (e.target.name === 'mode' && e.target.closest && e.target.closest('#medForm')) medFormSync(); });
 function setMedSein(on) {
@@ -2387,15 +2429,17 @@ function setMedSein(on) {
   if (on && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} }
 }
 function saveMed(f, d) {
-  const name = (d.get('name') || '').trim(), mode = ['days', 'free'].includes(d.get('mode')) ? d.get('mode') : 'every';
+  const name = (d.get('name') || '').trim(), mode = ['days', 'free', 'times'].includes(d.get('mode')) ? d.get('mode') : 'every';
+  const times = [...new Set(d.getAll('tm').filter(t => /^\d\d:\d\d$/.test(t)))].sort();
   let every = Math.round(parseFloat(String(d.get('every')).replace(',', '.')) * 60); if (!(every >= 30)) every = 0;
   const days = d.getAll('wd').map(Number).filter(n => n >= 0 && n <= 6), time = /^\d\d:\d\d$/.test(d.get('time') || '') ? d.get('time') : '08:00';
   if (!name) { toast('Vul een naam in'); return false; }
-  if (mode === 'every' && !every) { toast('Vul in om de hoeveel uur, of kies vaste dagen of zo nodig'); return false; }
+  if (mode === 'every' && !every) { toast('Vul in om de hoeveel uur, of kies vaste tijden, vaste dagen of zo nodig'); return false; }
+  if (mode === 'times' && !times.length) { toast('Vul minstens één tijdstip in'); return false; }
   if (mode === 'days' && !days.length) { toast('Kies op welke dagen'); return false; }
   const id = f.dataset.id || uid(), old = state.notes[id] || { addedAt: now(), ...stamp() };
   const mx = mode === 'every' ? Math.round(+d.get('max24')) : 0;
-  state.notes[id] = { ...old, id, sit: MED, kind: 'med', name, dose: (d.get('dose') || '').trim(), mode, every: mode === 'every' ? every : old.every || 0, days: mode === 'days' ? days : old.days || [], time: mode === 'days' ? time : old.time || '', max24: mx >= 1 ? mx : 0, text: (d.get('text') || '').trim(), remind: !!d.get('remind'), upd: newer(state.notes[id]) };
+  state.notes[id] = { ...old, id, sit: MED, kind: 'med', name, dose: (d.get('dose') || '').trim(), mode, every: mode === 'every' ? every : old.every || 0, days: mode === 'days' ? days : old.days || [], time: mode === 'days' ? time : old.time || '', times: mode === 'times' ? times : old.times || [], max24: mx >= 1 ? mx : 0, text: (d.get('text') || '').trim(), remind: !!d.get('remind'), upd: newer(state.notes[id]) };
   setMedSein(!!d.get('sein'));
   return true;
 }
@@ -2404,6 +2448,8 @@ function takeMed(mid, at) {
   const m = state.notes[mid]; if (!m) return;
   const t = at || now(), logs = medLogs(mid), prev = logs.filter(x => x.at <= t)[0];
   const c24 = logs.filter(x => x.at > t - 864e5 && x.at <= t).length;
+  if (medMode(m) === 'times') { const sl = medSlots(m).find(x => t >= x.lo && t < x.hi);
+    if (sl && sl.log && !confirm(`Bij het moment van ${whenTxt(sl.t)} staat al een inname van ${m.name} (genoteerd om ${hhmm(sl.log.at)}). Toch nog een noteren?`)) return; }
   if (medMode(m) === 'days' && logs.some(x => dayKey(x.at) === dayKey(t)) &&
     !confirm(`Er staat op ${dayLabel(dayKey(t)).toLowerCase()} al een inname van ${m.name}. Toch nog een noteren?`)) return;
   if (medMode(m) === 'every' && prev && m.every && t - prev.at < m.every * 6e4 &&
@@ -2415,8 +2461,8 @@ function takeMed(mid, at) {
   commit();
   toast(`✓ ${m.name} genoteerd om ${hhmm(t)}`, () => { state.notes[id] = { ...state.notes[id], del: true, upd: newer(state.notes[id]) }; commit(); });
 }
-function openMedLog(id, mid) {
-  const x = id ? state.notes[id] : null, t = x ? x.at : now(), loc = new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+function openMedLog(id, mid, at0) {
+  const x = id ? state.notes[id] : null, t = x ? x.at : at0 || now(), loc = new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   const ms = meds(), cur = x ? x.med : mid;
   $('#dlg').innerHTML = `<form id="medLogForm" data-id="${esc(id || '')}">
     <h3>💊 ${x ? 'Inname aanpassen' : 'Inname noteren'}</h3>
@@ -2442,17 +2488,20 @@ function saveMedLog(f, d) {
 }
 function medICS(mid) {
   const m = state.notes[mid], i = m && medInfo(m); if (!i || i.next == null) return '';
-  const d = new Date(i.next), z = p2, stampUtc = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
-  const dt = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}T${z(d.getHours())}${z(d.getMinutes())}00`;
-  const clean = v => String(v || '').replace(/[\\;,]/g, ' ').replace(/\s+/g, ' ').trim();
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Baby Power-Up//Medicatie//NL', 'BEGIN:VEVENT', `UID:med-${mid}-${i.next}@baby-power-up`, `DTSTAMP:${stampUtc}`,
-    `DTSTART:${dt}`, 'DURATION:PT15M', ...(medMode(m) === 'days' ? ['RRULE:FREQ=WEEKLY;BYDAY=' + medDays(m).map(x => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][x]).join(',')] : []), `SUMMARY:${clean(m.name)}${m.dose ? ' ' + clean(m.dose) : ''}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(m.name)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n';
+  const z = p2, stampUtc = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', clean = v => String(v || '').replace(/[\\;,]/g, ' ').replace(/\s+/g, ' ').trim();
+  const fmt = t => { const d = new Date(t); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}T${z(d.getHours())}${z(d.getMinutes())}00`; };
+  const ev = (t, rule, key) => ['BEGIN:VEVENT', `UID:med-${mid}-${key}@baby-power-up`, `DTSTAMP:${stampUtc}`, `DTSTART:${fmt(t)}`, 'DURATION:PT15M', ...(rule ? [rule] : []), `SUMMARY:${clean(m.name)}${m.dose ? ' ' + clean(m.dose) : ''}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(m.name)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'];
+  // Vaste tijden: één dagelijkse afspraak per tijdstip, te beginnen bij de eerstvolgende keer.
+  const evs = medMode(m) === 'times' ? medTimes(m).flatMap(hm => { const [h, mi] = hm.split(':').map(Number), d = new Date(now()); d.setHours(h, mi, 0, 0); if (d.getTime() <= now()) d.setDate(d.getDate() + 1); return ev(d.getTime(), 'RRULE:FREQ=DAILY', hm.replace(':', '')); })
+    : ev(i.next, medMode(m) === 'days' ? 'RRULE:FREQ=WEEKLY;BYDAY=' + medDays(m).map(x => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][x]).join(',') : '', i.next);
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Baby Power-Up//Medicatie//NL', ...evs, 'END:VCALENDAR'].join('\r\n') + '\r\n';
 }
 function downloadMedICS(mid) {
   const ics = medICS(mid); if (!ics) return;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' })); a.download = 'medicijn-wekker.ics';
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast('Open medicijn-wekker.ics en voeg de afspraak toe aan je agenda.');
+  const mm = state.notes[mid]; toast(mm && medMode(mm) === 'times' ? `Open medicijn-wekker.ics: er staat een dagelijkse afspraak in voor elk tijdstip (${medTimes(mm).length}).` : 'Open medicijn-wekker.ics en voeg de afspraak toe aan je agenda.');
 }
 async function copyMeds() {
   const logs = medLogs().filter(x => x.at > now() - 14 * 864e5), byDay = {};
@@ -3926,8 +3975,8 @@ function pushItems() {
   if (born()) {
     for (const s of [...planSlots(0), ...planSlots(1)]) if (s.on && !s.hit && !s.skipped && s.ws > n && s.ws < n + 36 * 36e5)
       out.push({ id: 'kolf' + s.ws, at: s.ws, title: '🍼 Kolven', body: `Tijd om te kolven (${hhmm(s.ws)}–${hhmm(s.we)})`, tag: 'kolf', to: 'kolf' });
-    for (const m of meds()) { if (m.remind === false) continue; const i = medInfo(m); if (i.next != null && i.next > n && i.next < n + 36 * 36e5)
-      out.push({ id: 'med' + m.id + i.next, at: i.next, title: '💊 Medicatie', body: `Tijd voor ${m.name}${m.dose ? ' (' + m.dose + ')' : ''}`, tag: 'med' + m.id.slice(-6), to: 'med' }); }
+    for (const m of meds()) { if (m.remind === false) continue; const i = medInfo(m); for (const at of (i.nexts || (i.next != null ? [i.next] : []))) if (at > n && at < n + 36 * 36e5)
+      out.push({ id: 'med' + m.id + at, at, title: '💊 Medicatie', body: `Tijd voor ${m.name}${m.dose ? ' (' + m.dose + ')' : ''}`, tag: 'med' + m.id.slice(-6), to: 'med' }); }
     const ud = ukDevs(); if (ud.length) { const td = ukItems().filter(x => x.todo), body = 'Tijd om uit te koken' + (td.length ? ': ' + td.map(x => x.name).join(', ') : '');
       for (const at of ukInfo().nexts) if (at < n + 36 * 36e5) out.push({ id: 'uk' + at, at, title: '♨️ Uitkoken', body, tag: 'uitkook', to: ud }); }
   }
@@ -4406,6 +4455,8 @@ document.addEventListener('click', e => {
     case 'mededit': openMed(id); break;
     case 'medtake': takeMed(id); break;
     case 'medtakeat': openMedLog(null, id); break;
+    case 'medslot': { if (state.notes[v]) openMedLog(v); else openMedLog(null, id, +v); break; }
+    case 'medtimeadd': { const box = $('#medTimes'); if (box && box.children.length < 12) { const k = box.children.length + 1; box.insertAdjacentHTML('beforeend', `<input name="tm" type="time" aria-label="Tijdstip ${k}">`); box.lastElementChild.focus(); } else toast('Maximaal 12 tijdstippen per dag'); break; }
     case 'medlogedit': openMedLog(id); break;
     case 'medics': downloadMedICS(id); break;
     case 'medcopy': copyMeds(); break;
@@ -4581,7 +4632,7 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
+window.BabyApp = { medInfo, meds, seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
 setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); ukTick(); } }, 30000);
 fotoGC().then(() => setTimeout(() => fotoUpload(), 2500));
 if (pushMine()) pushCfg();
