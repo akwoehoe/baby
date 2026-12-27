@@ -871,6 +871,15 @@ button.mslot{cursor:pointer}
 .tl-x .rgo{color:var(--muted);font-weight:900}
 .tl-x.med{margin-bottom:6px}
 
+/* ============ v0.37: productie = kolven + aan de borst ============ */
+.prodseg{margin:6px 0 10px}
+.prodseg button{font-size:13.5px;padding:8px 4px}
+.prodtot{margin:0;font-size:14px;font-weight:800;color:var(--text);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.prodtot b{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.prodtot small{flex-basis:100%;font-size:12.5px;font-weight:700;color:var(--muted)}
+.sidetiles small{flex-wrap:wrap}
+.pkx{font-size:12.5px;font-weight:700;color:var(--muted)}
+
 /* ============ Seizoenen en feestdagen: gemaakt door seasons.py, niet met de hand aanpassen ============ */
 html[data-season=lente]{--paper:#FDF5F8;--bg-a:#E8F0FF;--bg-b:#FDEFF4;--card2:#F7EDF6;--line:#EBDDE9;--line2:#D5C3D6;--muted:#5D6883;--orange:#F08FB3;--orange-d:#D45E8A;--orange-soft:#FFE2EC;--pow-a:#FFB9CF;--pow-b:#F08FB3;--pow-line:#D45E8A;--pow-ink:#4A1228;--pow-glow:rgba(212,94,138,0.4);--blue:#4878D0;--blue-soft:#DAE4F6;--lav:#A58BD6;--lav-soft:#EDE8F7;--hero-a:#CFE0FF;--hero-b:#FBE6EF;--hero-r1:rgba(240,143,179,0.42);--hero-r2:rgba(136,177,240,0.34)}
 html[data-theme=dark][data-season=lente]{--paper:#151226;--bg-a:#1B1832;--bg-b:#16101E;--card:#231F3D;--card2:#2D284E;--line:#393361;--line2:#4C457D;--chip:#393361;--muted:#A5AECB;--orange-d:#F08FB3;--orange-soft:#4E324B;--blue:#658ED8;--blue-soft:#2B3558;--lav:#A58BD6;--lav-soft:#3D3457;--hero-a:#352E61;--hero-b:#231F3D;--hero-r1:rgba(240,143,179,0.34);--hero-r2:rgba(136,177,240,0.26)}
@@ -1635,7 +1644,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.36.0', BUILD = '27 december 2026';
+const VERSION = '0.37.0', BUILD = '27 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2620,11 +2629,18 @@ function medTick() {
 const BV = '_bv', BV_SIDE = { l: 'links', r: 'rechts', b: 'beide kanten' };
 const bvLogs = () => live('notes').filter(n => n.sit === BV && n.at).sort((a, b) => b.at - a.at);
 const bvTxt = x => (x.ml != null ? x.ml + ' ml' : x.min ? x.min + ' min' : 'gedronken');
-const bvMeta = x => [x.ml != null && x.min ? x.min + ' min' : '', BV_SIDE[x.side] || ''].filter(Boolean).join(' · ');
+/* Hoeveel links en rechts. Nieuwe notities hebben l en r; oudere hebben alleen een totaal met een kant (links, rechts of beide).
+   Is niet bekend hoe het over de borsten verdeeld was, dan is het antwoord null en telt het alleen mee in het totaal. */
+const bvL = x => (x.ml == null ? null : x.l != null || x.r != null ? x.l || 0 : x.side === 'l' ? x.ml : x.side === 'r' ? 0 : null);
+const bvR = x => (x.ml == null ? null : x.l != null || x.r != null ? x.r || 0 : x.side === 'r' ? x.ml : x.side === 'l' ? 0 : null);
+const bvSided = x => bvL(x) != null;
+const bvSideTxt = x => { const l = bvL(x), r = bvR(x); return l == null ? (BV_SIDE[x.side] || '') : l > 0 && r > 0 ? `L ${l} · R ${r}` : r > 0 || (x.side === 'r' && !l) ? 'rechts' : 'links'; };
+const bvMeta = x => [x.ml != null && x.min ? x.min + ' min' : '', bvSideTxt(x)].filter(Boolean).join(' · ');
 function bvHTML() {
   const logs = bvLogs(), byDay = {}, tk = kShift(0);
   logs.forEach(x => (byDay[kAuto(x.at)] = byDay[kAuto(x.at)] || []).push(x));
   const sum = k => (byDay[k] || []).reduce((s, x) => s + (x.ml || 0), 0), cnt = k => (byDay[k] || []).length, last = logs[0] || null;
+  const lr = k => { const d = (byDay[k] || []).filter(bvSided); return d.length ? `links ${d.reduce((s, x) => s + bvL(x), 0)} · rechts ${d.reduce((s, x) => s + bvR(x), 0)}` : ''; };
   const days = [...Array(7)].map((_, i) => kShift(i - 6)), tot = days.map(sum), mx = Math.max(1, ...tot);
   const chart = logs.length ? `<div class="card bvchart"><h3>📈 Per dag, laatste 7 dagen</h3><div class="kchart">${days.map((k, i) =>
     `<div class="kbar${i === 6 ? ' today' : ''}"><span>${tot[i] || ''}</span><i style="height:${Math.round(tot[i] / mx * 100)}%"></i><small>${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short' }).slice(0, 2)}<br>${cnt(k) ? cnt(k) + '×' : '·'}</small></div>`).join('')}</div>
@@ -2635,12 +2651,13 @@ function bvHTML() {
     <h2 class="sithead"><span>🤱</span> Aan de borst</h2>
     <p class="subhead">Noteer hoeveel hij aan de borst drinkt, bijvoorbeeld na het wegen voor en na de voeding. De app telt alleen op. Jullie zien allebei dezelfde lijst.</p>
     <div class="tiles">
-      <div class="tile static"><b>${sum(tk)} ml vandaag</b><small>${cnt(tk) ? cnt(tk) + (cnt(tk) === 1 ? ' keer' : ' keer') + ' aan de borst' : 'nog niets genoteerd'}</small>${cnt(kShift(-1)) ? `<small>gisteren ${sum(kShift(-1))} ml in ${cnt(kShift(-1))} keer</small>` : ''}</div>
+      <div class="tile static"><b>${sum(tk)} ml vandaag</b><small>${cnt(tk) ? cnt(tk) + (cnt(tk) === 1 ? ' keer' : ' keer') + ' aan de borst' : 'nog niets genoteerd'}</small>${lr(tk) ? `<small>${lr(tk)}</small>` : ''}${cnt(kShift(-1)) ? `<small>gisteren ${sum(kShift(-1))} ml in ${cnt(kShift(-1))} keer</small>` : ''}</div>
       <div class="tile static"><b>${last ? bvTxt(last) : '–'}</b><small>${last ? 'laatste keer · ' + whenTxt(last.at) : 'laatste keer'}</small>${last ? `<small>${ago(last.at)}</small>` : ''}</div>
     </div>
     <button class="btn pow bigadd" data-act="bvadd">＋ Drinken aan de borst noteren</button>
     ${chart}
-    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh">${kLabel(k)} · ${cnt(k)}× · ${sum(k)} ml</h3>` + byDay[k].map(row).join('')).join('') || '<div class="empty">Nog niets genoteerd.</div>'}
+    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh">${kLabel(k)} · ${cnt(k)}× · ${sum(k)} ml${lr(k) ? ` <small class="pkx">${lr(k)}</small>` : ''}</h3>` + byDay[k].map(row).join('')).join('') || '<div class="empty">Nog niets genoteerd.</div>'}
+    ${logs.length ? '<p class="hint">De productie per borst, kolven en aan de borst samen, staat bij Kolven → Verloop.</p>' : ''}
     ${logs.length ? '<button class="btn addrow" data-act="bvcopy">📋 Kopieer overzicht (bijvoorbeeld voor de lactatiekundige)</button>' : ''}`;
 }
 function openBv(id, at0) {
@@ -2648,24 +2665,29 @@ function openBv(id, at0) {
   $('#dlg').innerHTML = `<form id="bvForm" data-id="${esc(id || '')}"><h3>🤱 ${x ? 'Aanpassen' : 'Aan de borst gedronken'}</h3>
     <label class="f">Wanneer<input name="at" type="datetime-local" required value="${locISO(x ? x.at : at0 || now())}"></label>
     <div class="grid2">
-      <label class="f">Hoeveel (ml)<input name="ml" type="number" inputmode="numeric" min="0" max="500" step="1" value="${x && x.ml != null ? x.ml : ''}"></label>
+      <label class="f">Links (ml)<input name="l" type="number" inputmode="numeric" min="0" max="500" step="1" value="${x && bvSided(x) && (x.l != null || x.side === 'l') ? bvL(x) : ''}"></label>
+      <label class="f">Rechts (ml)<input name="r" type="number" inputmode="numeric" min="0" max="500" step="1" value="${x && bvSided(x) && (x.r != null || x.side === 'r') ? bvR(x) : ''}"></label>
+    </div>
+    <div class="grid2">
+      <label class="f">Of alleen het totaal (ml)<input name="ml" type="number" inputmode="numeric" min="0" max="500" step="1" value="${x && x.ml != null && !bvSided(x) ? x.ml : ''}"></label>
       <label class="f">Duur in minuten (mag leeg)<input name="min" type="number" inputmode="numeric" min="0" max="180" step="1" value="${x && x.min ? x.min : ''}"></label>
     </div>
-    <div class="f">Welke kant (mag leeg)<div class="pick">${['l', 'r', 'b'].map(k => `<label><input type="checkbox" name="side" value="${k}" ${x && x.side === k ? 'checked' : ''}><span>${k === 'b' ? 'Beide' : k === 'l' ? 'Links' : 'Rechts'}</span></label>`).join('')}</div></div>
     <label class="f">Notitie (mag leeg)<input name="text" type="text" maxlength="120" value="${esc(x ? x.text || '' : '')}" autocomplete="off"></label>
-    <p class="hint">Weet je het aantal ml niet, vul dan alleen de duur in.</p>
+    <p class="hint">Vul in wat je weet: per borst, of alleen het totaal. Alleen wat per borst is ingevuld telt mee bij de productie per borst. Weet je het aantal ml niet, vul dan alleen de duur in.</p>
     <div class="actions">${x ? '<button type="button" class="btn danger left" data-act="bvdel">Verwijderen</button>' : ''}<button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
-  showDlg(); if (!x) setTimeout(() => { const f = $('#bvForm'); if (f) f.elements.ml.focus(); }, 50);
+  showDlg(); if (!x) setTimeout(() => { const f = $('#bvForm'); if (f) f.elements.l.focus(); }, 50);
 }
-/* Bij "welke kant" is er hooguit één keuze: een tweede vinkje haalt het eerste weg (zo kun je de keuze ook weer leegmaken). */
-document.addEventListener('change', e => { const t = e.target; if (t.name === 'side' && t.checked && t.closest && t.closest('#bvForm')) t.closest('#bvForm').querySelectorAll('[name=side]').forEach(c => { if (c !== t) c.checked = false; }); });
 function saveBv(f, d) {
   const at = new Date(d.get('at')).getTime(); if (!at) return false;
   if (at > now() + 5 * 6e4) { toast('Dat tijdstip ligt in de toekomst'); return false; }
-  const mlRaw = String(d.get('ml') || '').trim(), ml = mlRaw === '' ? null : Math.round(+mlRaw.replace(',', '.')), min = Math.round(+d.get('min')) || 0, side = ['l', 'r', 'b'].includes(d.get('side')) ? d.get('side') : '';
-  if ((ml == null || !(ml >= 0 && ml <= 500)) && !(min > 0)) { toast(ml == null ? 'Vul het aantal ml in, of alleen de duur' : 'Vul een aantal ml tussen 0 en 500 in'); return false; }
+  const num = k => { const v = String(d.get(k) || '').trim(); return v === '' ? null : Math.round(+v.replace(',', '.')); }, okv = v => v == null || (v >= 0 && v <= 500);
+  const l = num('l'), r = num('r'), tot = num('ml'), min = Math.round(+d.get('min')) || 0, sided = l != null || r != null;
+  if (!okv(l) || !okv(r) || !okv(tot)) { toast('Vul een aantal ml tussen 0 en 500 in'); return false; }
+  if (sided && tot != null && tot !== (l || 0) + (r || 0)) { toast(`Links en rechts samen is ${(l || 0) + (r || 0)} ml. Maak het totaal leeg of gelijk.`); return false; }
+  if (!sided && tot == null && !(min > 0)) { toast('Vul het aantal ml in, of alleen de duur'); return false; }
+  const ml = sided ? (l || 0) + (r || 0) : tot, side = !sided ? '' : (l || 0) > 0 && (r || 0) > 0 ? 'b' : (r || 0) > 0 || l == null ? 'r' : 'l';
   const id = f.dataset.id || uid(), old = state.notes[id];
-  state.notes[id] = { ...(old || { ...stamp() }), id, sit: BV, kind: 'bv', at, ml: ml != null && ml >= 0 && ml <= 500 ? ml : null, min: min > 0 ? Math.min(180, min) : 0, side, text: (d.get('text') || '').trim(), upd: old ? newer(old) : now() };
+  state.notes[id] = { ...(old || { ...stamp() }), id, sit: BV, kind: 'bv', at, ml, l: sided ? l || 0 : null, r: sided ? r || 0 : null, min: min > 0 ? Math.min(180, min) : 0, side, text: (d.get('text') || '').trim(), upd: old ? newer(old) : now() };
   commit(); return true;
 }
 async function copyBv() {
@@ -3618,42 +3640,57 @@ function rateCard(byDay, tk) {
     <p class="hint">ml per minuut, per dag. Alleen sessies met een duur tellen mee (${nMin} van ${nAll}). Tik op een punt of regel om naar die dag te gaan.</p>
     ${acc('ratepct', true, 'Per dag: ml, minuten en verhouding', `<div class="mhead r5"><span>dag</span><span>ml</span><span>tijd</span><span>ml/min</span><span>verschil</span></div>${rows}`)}</div>`;
 }
-/* Per borst: ml links en rechts per dag. Alleen sessies waar links en rechts apart zijn ingevuld tellen mee
-   (een sessie met alleen het totaal zegt niets over de verdeling). De app telt alleen op en geeft geen oordeel. */
+/* Productie per borst: kolven en wat hij aan de borst drinkt, samen of apart te bekijken. In "links" en "rechts" telt alleen mee wat per
+   borst is genoteerd; wat alleen als totaal is genoteerd zit wel in het totaal van de dag. De app telt alleen op en geeft geen oordeel. */
 const kSplit = x => x.r != null;
 const sideDay = (byDay, k) => { const a = byDay[k] || [], d = a.filter(kSplit); return { k, n: d.length, all: a.length, l: d.reduce((s, x) => s + (x.l || 0), 0), r: d.reduce((s, x) => s + (x.r || 0), 0) }; };
 const sidePct = (a, b) => (a + b > 0 ? Math.round(a / (a + b) * 100) : null);
+const prodSrc = () => { const v = LS.get('bp:prodsrc', 'all'); return ['all', 'kolf', 'bv'].includes(v) ? v : 'all'; };
+const bvByDay = () => { const o = {}; for (const x of bvLogs()) if (x.ml != null) (o[kAuto(x.at)] = o[kAuto(x.at)] || []).push(x); return o; };
+function prodDay(byDay, bvBy, k, src) {
+  const ks = src === 'bv' ? [] : byDay[k] || [], bs = src === 'kolf' ? [] : bvBy[k] || [], kd = ks.filter(kSplit), bd = bs.filter(bvSided), S = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
+  const kl = S(kd, x => x.l), kr = S(kd, x => x.r), ku = S(ks.filter(x => !kSplit(x)), kTot), bl = S(bd, bvL), br = S(bd, bvR), bu = S(bs.filter(x => !bvSided(x)), x => x.ml);
+  return { k, l: kl + bl, r: kr + br, u: ku + bu, tot: kl + kr + ku + bl + br + bu, kl, kr, bl, br, kTot: kl + kr + ku, bTot: bl + br + bu, n: kd.length + bd.length, nk: kd.length, nb: bd.length, all: ks.length + bs.length };
+}
 function sideCard(byDay, tk, sel, ldays, first) {
-  const all = Object.values(byDay).flat(); if (!all.length) return '';
-  const nSplit = all.filter(kSplit).length, head = '<div class="tr-h"><h3>🤱 Per borst</h3></div>';
-  if (!nSplit) return `<div class="card trend sidecard">${head}<p class="hint">Vul bij een sessie links en rechts apart in. Dan zie je hier de opbrengst per borst en hoe die per dag verloopt.</p></div>`;
-  const cur = sideDay(byDay, sel), vals = ldays.map(k => { const d = first && k >= first ? sideDay(byDay, k) : null; return d && d.n ? d : null; });
+  const all = Object.values(byDay).flat(), bvBy = bvByDay(), hasBv = Object.keys(bvBy).length > 0; if (!all.length && !hasBv) return '';
+  const src = hasBv ? prodSrc() : 'kolf', D = (k, s) => prodDay(byDay, bvBy, k, s || src), keys = [...new Set([...Object.keys(byDay), ...Object.keys(bvBy)])].sort();
+  const nSplit = all.filter(kSplit).length, nSided = nSplit + Object.values(bvBy).flat().filter(bvSided).length, head = `<div class="tr-h"><h3>🤱 ${hasBv ? 'Productie per borst' : 'Per borst'}</h3></div>`;
+  const seg = hasBv ? `<div class="seg prodseg" role="group" aria-label="Wat telt mee">${[['all', 'Alles'], ['kolf', 'Kolven'], ['bv', 'Aan de borst']].map(([v, l]) => `<button type="button" class="${src === v ? 'on' : ''}" data-act="prodsrc" data-v="${v}" aria-pressed="${src === v}">${l}</button>`).join('')}</div>` : '';
+  if (!nSided) return `<div class="card trend sidecard">${head}<p class="hint">${hasBv ? 'Vul bij een kolfsessie of bij het drinken aan de borst links en rechts apart in. Dan zie je hier de productie per borst en hoe die per dag verloopt.' : 'Vul bij een sessie links en rechts apart in. Dan zie je hier de opbrengst per borst en hoe die per dag verloopt.'}</p></div>`;
+  const f0 = keys[0] && (!first || keys[0] < first) ? keys[0] : first;
+  const cur = D(sel), vals = ldays.map(k => { const d = f0 && k >= f0 ? D(k) : null; return d && d.n ? d : null; });
   const top = [20, 50, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000].find(v => v >= Math.max(1, ...vals.filter(Boolean).flatMap(d => [d.l, d.r]))) || 3000;
   const X = i => (i + 0.5) / 14 * 100, Y = v => 100 - v / top * 100, line = f => vals.map((d, i) => (d ? X(i).toFixed(2) + ',' + Y(f(d)).toFixed(2) : '')).filter(Boolean).join(' ');
   const lastI = vals.reduce((a, d, i) => (d ? i : a), -1), ld = lastI >= 0 ? vals[lastI] : null;
-  const week = ldays.slice(7).map(k => sideDay(byDay, k)), wl = week.reduce((s, d) => s + d.l, 0), wr = week.reduce((s, d) => s + d.r, 0), wn = week.reduce((s, d) => s + d.n, 0);
+  const week = ldays.slice(7).map(k => D(k)), wl = week.reduce((s, d) => s + d.l, 0), wr = week.reduce((s, d) => s + d.r, 0), wn = week.reduce((s, d) => s + d.n, 0);
   const dshort = k => new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }), pl = sidePct(cur.l, cur.r);
-  const tile = (cls, name, v, p) => `<span class="${cls}"><small><i class="sw ${cls}"></i>${name}</small><b>${v} ml</b><small>${p == null ? '–' : p + '%'} · gem. ${Math.round(v / cur.n)} per sessie</small></span>`;
-  const rows = Object.keys(byDay).sort().reverse().map(k => sideDay(byDay, k)).filter(d => d.n).map(d => { const p = sidePct(d.l, d.r);
+  const tile = (cls, name, v, p, kv, bv) => `<span class="${cls}"><small><i class="sw ${cls}"></i>${name}</small><b>${v} ml</b><small>${p == null ? '–' : p + '%'}${hasBv && src === 'all' ? ` · kolven ${kv} + borst ${bv}` : src === 'bv' ? '' : ` · gem. ${Math.round(v / cur.n)} per sessie`}</small></span>`;
+  const srcTxt = src === 'all' ? 'kolven en aan de borst samen' : src === 'kolf' ? 'alleen kolven' : 'alleen aan de borst';
+  const note = !hasBv
+    ? (cur.n ? `${cur.n} ${cur.n === 1 ? 'sessie' : 'sessies'} met links en rechts apart${cur.all > cur.n ? ` · ${cur.all - cur.n} met alleen het totaal ${cur.all - cur.n === 1 ? 'telt' : 'tellen'} niet mee` : ''}` : cur.all ? 'Op deze dag is alleen het totaal ingevuld, niet links en rechts apart.' : 'Geen sessies op deze dag.')
+    : (cur.n ? `Per borst genoteerd: ${[cur.nk ? `${cur.nk} ${cur.nk === 1 ? 'kolfsessie' : 'kolfsessies'}` : '', cur.nb ? `${cur.nb} keer aan de borst` : ''].filter(Boolean).join(' en ')}${cur.u ? ` · ${cur.u} ml is niet per borst genoteerd en zit alleen in het totaal` : ''}`
+      : cur.all ? `Op deze dag is niets per borst genoteerd${cur.tot ? ` (${cur.tot} ml alleen als totaal)` : ''}.` : (src === 'bv' ? 'Niets aan de borst genoteerd op deze dag.' : src === 'kolf' ? 'Geen kolfsessies op deze dag.' : 'Niets genoteerd op deze dag.'));
+  const rows = keys.slice().reverse().map(k => D(k)).filter(d => d.n).map(d => { const p = sidePct(d.l, d.r);
     return `<button class="mrow2${d.k === sel ? ' on' : ''}" data-act="kolfday" data-v="${d.k}"><span>${d.k === tk ? 'vandaag' : d.k === kShift(-1) ? 'gisteren' : dshort(d.k)}</span><b>${d.l} ml</b><b>${d.r} ml</b><b>${p == null ? '–' : p + ' / ' + (100 - p)}</b></button>`; }).join('');
-  return `<div class="card trend sidecard">${head}
+  return `<div class="card trend sidecard">${head}${seg}
     <div class="sidenow"><b class="sd-day">${kLabel(sel)}</b>
-      ${cur.n ? `<div class="sidetiles">${tile('l', 'Links', cur.l, pl)}${tile('r', 'Rechts', cur.r, pl == null ? null : 100 - pl)}</div>
-        ${pl == null ? '' : `<div class="sidebar" role="img" aria-label="Verdeling: links ${pl} procent, rechts ${100 - pl} procent"><i class="l" style="width:${pl}%"></i><i class="r" style="width:${100 - pl}%"></i></div>`}
-        <small>${cur.n} ${cur.n === 1 ? 'sessie' : 'sessies'} met links en rechts apart${cur.all > cur.n ? ` · ${cur.all - cur.n} met alleen het totaal ${cur.all - cur.n === 1 ? 'telt' : 'tellen'} niet mee` : ''}</small>`
-        : `<small>${cur.all ? 'Op deze dag is alleen het totaal ingevuld, niet links en rechts apart.' : 'Geen sessies op deze dag.'}</small>`}</div>
+      ${hasBv && cur.all ? `<p class="prodtot"><b>${cur.tot} ml</b> ${src === 'all' ? `productie<small>kolven ${cur.kTot} ml + aan de borst ${cur.bTot} ml</small>` : src === 'kolf' ? 'gekolfd' : 'aan de borst gedronken'}</p>` : ''}
+      ${cur.n ? `<div class="sidetiles">${tile('l', 'Links', cur.l, pl, cur.kl, cur.bl)}${tile('r', 'Rechts', cur.r, pl == null ? null : 100 - pl, cur.kr, cur.br)}</div>
+        ${pl == null ? '' : `<div class="sidebar" role="img" aria-label="Verdeling: links ${pl} procent, rechts ${100 - pl} procent"><i class="l" style="width:${pl}%"></i><i class="r" style="width:${100 - pl}%"></i></div>`}` : ''}
+      <small>${note}</small></div>
     <div class="sidelegend" aria-hidden="true"><span><i class="sw l"></i>Links</span><span><i class="sw r"></i>Rechts (gestreept)</span></div>
     <div class="lwrap"><div class="lyax" aria-hidden="true"><span>${top}</span><span>${top / 2}</span><span>0</span></div>
       <div class="lplot sideplot"><i class="lg" style="top:0"></i><i class="lg" style="top:50%"></i>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline class="pl" points="${line(d => d.l)}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><polyline class="pr" points="${line(d => d.r)}" fill="none" stroke-width="2.5" stroke-dasharray="6 4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
-        ${ldays.map((k, i) => { const d = vals[i]; return `<button class="sday${k === sel ? ' on' : ''}${i === 13 ? ' today' : ''}" data-act="kolfday" data-v="${k}" style="left:${(i / 14 * 100).toFixed(3)}%" ${first && k >= first ? '' : 'disabled'} aria-label="${kLabel(k)}: ${d ? 'links ' + d.l + ' ml, rechts ' + d.r + ' ml' : 'geen gegevens per borst'}">${d ? `<span class="mk l" style="top:${Y(d.l).toFixed(2)}%"></span><span class="mk r" style="top:${Y(d.r).toFixed(2)}%"></span>` : ''}</button>`; }).join('')}
+        ${ldays.map((k, i) => { const d = vals[i]; return `<button class="sday${k === sel ? ' on' : ''}${i === 13 ? ' today' : ''}" data-act="kolfday" data-v="${k}" style="left:${(i / 14 * 100).toFixed(3)}%" ${f0 && k >= f0 ? '' : 'disabled'} aria-label="${kLabel(k)}: ${d ? 'links ' + d.l + ' ml, rechts ' + d.r + ' ml' : 'geen gegevens per borst'}">${d ? `<span class="mk l" style="top:${Y(d.l).toFixed(2)}%"></span><span class="mk r" style="top:${Y(d.r).toFixed(2)}%"></span>` : ''}</button>`; }).join('')}
         ${ld ? (() => { const yl = Y(ld.l), yr = Y(ld.r), lUp = ld.l >= ld.r, low = Math.max(yl, yr), lowPos = low <= 88 ? 'down' : Math.abs(yl - yr) >= 16 ? 'up' : 'left', edge = lastI === 13 ? ' edge' : '';
           const lab = (cls, txt, y, pos) => `<em class="endl ${cls}${edge}" style="left:${edge ? 100 : X(lastI).toFixed(2)}%;top:${y.toFixed(2)}%" data-pos="${pos}">${txt}</em>`;
           return lab('l', 'L ' + ld.l, yl, lUp ? 'up' : lowPos) + lab('r', 'R ' + ld.r, yr, lUp ? lowPos : 'up'); })() : ''}
       </div></div>
     <div class="lxax" aria-hidden="true"><span>${dshort(ldays[0])}</span><span>${dshort(ldays[7])}</span><span class="lnowlab">Vandaag</span></div>
     ${wn ? `<p class="sideweek">Laatste 7 dagen: links <b>${wl} ml</b> (${sidePct(wl, wr)}%) · rechts <b>${wr} ml</b> (${100 - sidePct(wl, wr)}%)</p>` : ''}
-    <p class="hint">In ml per dag, per borst, de laatste 14 dagen. Alleen sessies waar links en rechts apart zijn ingevuld tellen mee (${nSplit} van ${all.length}). Tik op een dag om hem te bekijken.</p>
+    <p class="hint">${hasBv ? `In ml per dag, per borst, de laatste 14 dagen: ${srcTxt}. In links en rechts telt alleen mee wat per borst is genoteerd. Tik op een dag om hem te bekijken.` : `In ml per dag, per borst, de laatste 14 dagen. Alleen sessies waar links en rechts apart zijn ingevuld tellen mee (${nSplit} van ${all.length}). Tik op een dag om hem te bekijken.`}</p>
     ${acc('sidepct', true, 'Per dag: links, rechts en verdeling', `<div class="mhead"><span>dag</span><span>links</span><span>rechts</span><span>L / R in %</span></div>${rows}`)}</div>`;
 }
 /* De kolfpagina in delen: Vandaag (noteren en dagritme), Verloop (grafieken), Lijst (alle dagen) of Alles onder elkaar. Per toestel onthouden. */
@@ -3716,7 +3753,7 @@ function kolfHTML() {
     <p class="subhead">Noteer na elke keer kolven hoeveel het was. Jullie zien allebei dezelfde lijst.</p>
     <div class="seg seg4" role="tablist">${[['nu', 'Vandaag'], ['verloop', 'Verloop'], ['lijst', 'Lijst'], ['alles', 'Alles']].map(([v, l]) => `<button role="tab" class="${kv === v ? 'on' : ''}" data-act="kview" data-v="${v}" ${kv === v ? 'aria-selected="true"' : ''}>${l}</button>`).join('')}</div>
     ${showNu ? `<div class="tiles">
-      <button class="tile goaltile" data-act="planedit" aria-label="Doel aanpassen"><b>${n >= kolfPlan().goal ? n + ' keer vandaag' : n + ' van ' + kolfPlan().goal + ' vandaag'}</b>${n >= kolfPlan().goal ? `<em class="goalok">✓ minimum van ${kolfPlan().goal} gehaald</em>` : ''}<small>${ml} ml in totaal${(() => { const sd = sideDay(byDay, tk); return sd.n ? ` (L ${sd.l} · R ${sd.r})` : ''; })()}${(() => { const k = planSlots(0).filter(x => x.on && !x.hit && x.skipped).length; return k ? ' · ' + k + ' overgeslagen' : ''; })()}</small>
+      <button class="tile goaltile" data-act="planedit" aria-label="Doel aanpassen"><b>${n >= kolfPlan().goal ? n + ' keer vandaag' : n + ' van ' + kolfPlan().goal + ' vandaag'}</b>${n >= kolfPlan().goal ? `<em class="goalok">✓ minimum van ${kolfPlan().goal} gehaald</em>` : ''}<small>${ml} ml in totaal${(() => { const sd = sideDay(byDay, tk); return sd.n ? ` (L ${sd.l} · R ${sd.r})` : ''; })()}${(() => { const k = planSlots(0).filter(x => x.on && !x.hit && x.skipped).length; return k ? ' · ' + k + ' overgeslagen' : ''; })()}</small>${(() => { const b = (bvByDay()[tk] || []).reduce((t, x) => t + x.ml, 0); return (bvByDay()[tk] || []).length ? `<small class="prodline">＋ ${b} ml aan de borst = ${ml + b} ml productie</small>` : ''; })()}
         <small>${last ? 'laatste om ' + hhmm(last.at) + ' (' + ago(last.at) + ')' : 'nog niets genoteerd'}</small><small class="tap">✏️ doel aanpassen</small></button>
       ${(() => { const nx = nextPump(); return nx
         ? `<button class="tile nexttile" data-act="slot" data-v="${nx.care}"><em class="nextchip">Volgende</em><b>${slotState(nx) === 'later' ? hhmm(nx.ws) + '–' + hhmm(nx.we) : 'Nu'}</b><small>kolven · ${slotState(nx) === 'later' ? 'over ' + durTxt(nx.ws - now()) : nextTxt(nx)}</small></button>`
@@ -3733,7 +3770,7 @@ function kolfHTML() {
       const near = k >= kShift(-1), long = kLong(k);
       let run = 0;
       const rows = d.map((x, i) => { run += kTot(x); return kolfRow(x, gaps[x.id], i + 1, run, d.length); }).join('');
-      const head = `<span class="grow dc-l"><b>${near ? kLabel(k) : long.charAt(0).toUpperCase() + long.slice(1)}</b>${near ? `<small>${long}</small>` : ''}</span><span class="dc-r"><b>${sum(k)} ml</b><small>${d.length} ${d.length === 1 ? 'sessie' : 'sessies'}${g.length ? ' · gem. ' + durTxt(avg(g)) : ''}</small>${(() => { const sd = sideDay(byDay, k); return sd.n ? `<small class="dc-lr">links ${sd.l} · rechts ${sd.r}</small>` : ''; })()}</span>`;
+      const head = `<span class="grow dc-l"><b>${near ? kLabel(k) : long.charAt(0).toUpperCase() + long.slice(1)}</b>${near ? `<small>${long}</small>` : ''}</span><span class="dc-r"><b>${sum(k)} ml</b><small>${d.length} ${d.length === 1 ? 'sessie' : 'sessies'}${g.length ? ' · gem. ' + durTxt(avg(g)) : ''}</small>${(() => { const sd = sideDay(byDay, k); return sd.n ? `<small class="dc-lr">links ${sd.l} · rechts ${sd.r}</small>` : ''; })()}${(() => { const b = bvByDay()[k] || []; return b.length ? `<small class="dc-lr">＋ ${b.reduce((t, x) => t + x.ml, 0)} ml aan de borst</small>` : ''; })()}</span>`;
       return `<div class="daycard${k === tk ? ' today' : ''}" id="kd-${k}">${acc('kday:' + k, near, head, rows)}</div>`;
     }).join('') || `<div class="empty">${kv === 'nu' && logs.length ? 'Vandaag nog niets genoteerd.' : 'Nog geen sessies. Tik na het kolven op de knop hierboven.'}</div>`}
     ${kv === 'nu' && logs.length ? '<button class="btn addrow" data-act="kview" data-v="lijst">Eerdere dagen bekijken →</button>' : ''}
@@ -3789,7 +3826,8 @@ async function copyKolf() {
   const txt = 'Kolflijst\n' + Object.keys(byDay).sort().reverse().map(k => {
     const d = byDay[k].slice().reverse();
     const sk = Object.values(state.checks).filter(c => c.skip && c.care && kAuto(c.care) === k).sort((a, b) => a.care - b.care);
-    return `\n${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.length}× · ${d.reduce((s, x) => s + kTot(x), 0)} ml${(() => { const sd = sideDay(byDay, k); return sd.n ? ` · links ${sd.l} ml, rechts ${sd.r} ml${sd.n < sd.all ? ` (bij ${sd.n} van de ${sd.all} sessies apart genoteerd)` : ''}` : ''; })()}${sk.length ? `\n  overgeslagen: ${sk.map(c => hhmm(c.care) + (c.reason ? ' (' + c.reason + ')' : '')).join(', ')}` : ''}\n` +
+    return `\n${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.length}× · ${d.reduce((s, x) => s + kTot(x), 0)} ml${(() => { const sd = sideDay(byDay, k); return sd.n ? ` · links ${sd.l} ml, rechts ${sd.r} ml${sd.n < sd.all ? ` (bij ${sd.n} van de ${sd.all} sessies apart genoteerd)` : ''}` : ''; })()}${(() => { const b = bvByDay()[k] || []; if (!b.length) return ''; const bt = b.reduce((t, x) => t + x.ml, 0), bd = b.filter(bvSided);
+      return ` · aan de borst ${bt} ml${bd.length ? ` (links ${bd.reduce((t, x) => t + bvL(x), 0)}, rechts ${bd.reduce((t, x) => t + bvR(x), 0)})` : ''} · productie samen ${d.reduce((t, x) => t + kTot(x), 0) + bt} ml`; })()}${sk.length ? `\n  overgeslagen: ${sk.map(c => hhmm(c.care) + (c.reason ? ' (' + c.reason + ')' : '')).join(', ')}` : ''}\n` +
       d.map((x, i) => `  ${i + 1}. ${hhmm(x.at)}  ${kTot(x)} ml${x.r != null ? ` (links ${x.l || 0}, rechts ${x.r || 0})` : ''}${gaps[x.id] != null ? `, ${durTxt(gaps[x.id])} na de vorige` : ''}${x.min ? `, ${x.min} min gekolfd${x.lmin != null && x.lmin !== x.rmin ? ` (links ${x.lmin}, rechts ${x.rmin})` : ''}` : ''}${x.text ? ` – ${x.text}` : ''}`).join('\n');
   }).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('Overzicht gekopieerd. Plak het in WhatsApp of een mail.'); }
@@ -4605,6 +4643,7 @@ document.addEventListener('click', e => {
     case 'bvadd': openBv(); break;
     case 'bvedit': openBv(id); break;
     case 'bvcopy': copyBv(); break;
+    case 'prodsrc': LS.set('bp:prodsrc', v); renderNu(); break;
     case 'bvdel': { const bid = el.closest('form').dataset.id, x = state.notes[bid]; if (x && confirm('Deze keer verwijderen?')) { state.notes[bid] = { ...x, del: true, upd: newer(x) }; $('#dlg').close(); commit(); } break; }
     case 'ukdone': ukDone(); break;
     case 'uklog': openUkLog(); break;
