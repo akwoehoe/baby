@@ -42,6 +42,8 @@ const API_URL = "https://baby.a-khodaie1.workers.dev";
   --warn:#C2410C; --wens:#F1ECFD; --tiphave:#EEF6FF; --ok:#E6F8EF; --stale:#FFF1CC;
   --shadow:0 2px 10px var(--shade);
   --ink:#23304F;
+  /* Vaste grafiekkleuren voor links en rechts: blijven gelijk in elk seizoen en zijn ook bij kleurenblindheid uit elkaar te houden. */
+  --side-l:#2A6FDB; --side-r:#D4541A;
   /* Kleuren die per seizoen of feestdag mogen wisselen (zie seasons.css). Dit zijn de klassieke waarden. */
   --pow-a:#FFBE72; --pow-b:#F59E3D; --pow-line:#E8851A; --pow-ink:#3B2205; --pow-glow:rgba(232,133,26,.45);
   --hero-a:#FFE2BA; --hero-b:#FFF1DD; --hero-r1:rgba(120,170,245,.45); --hero-r2:rgba(169,146,232,.25); --hero-ink:#23304F;
@@ -55,6 +57,7 @@ html[data-theme=dark]{
   --line:#2C376A; --line2:#3E4A82; --shade:rgba(0,0,0,.32); --chip:#2C376A;
   --warn:#FFA45C; --wens:#2B2457; --tiphave:#18305A; --ok:#17382F; --stale:#3B3217;
   --orange-soft:#4A3520; --blue-soft:#1F3563; --lav-soft:#2E2858;
+  --side-l:#5B9BFF; --side-r:#E5773B;
   --hero-a:#27315E; --hero-b:#1A2244; --hero-r1:rgba(79,134,216,.40); --hero-r2:rgba(245,158,61,.20); --hero-ink:#F1EFFF;
 }
 /* De achtergrond van de pagina: een zacht verloop dat blijft staan tijdens het scrollen. */
@@ -818,6 +821,41 @@ button.mslot{cursor:pointer}
 .mslot.now{background:var(--orange-soft);border-color:var(--orange);border-width:2px}
 .mslot.now small{color:var(--text)}
 .mslot.missed{border-style:dashed;border-color:var(--line2)}
+
+/* ============ v0.35: opbrengst per borst ============ */
+.sidenow{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
+.sidenow > small{font-size:12.5px;font-weight:700;color:var(--muted)}
+.sd-day{font-size:16px;font-weight:900}
+.sidetiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sidetiles > span{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:12px;background:var(--card2);border:1.5px solid var(--line)}
+.sidetiles small{font-size:12px;font-weight:800;color:var(--muted);display:flex;align-items:center;gap:6px}
+.sidetiles b{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--text)}
+.sw{flex:none;display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--side-l)}
+.sw.r{background:var(--side-r);border-radius:2px;transform:rotate(45deg) scale(.85)}
+.sidebar{display:flex;gap:2px;height:12px}
+.sidebar i{display:block;height:100%;min-width:3px;background:var(--side-l);border-radius:6px 2px 2px 6px}
+.sidebar i.r{background:var(--side-r);border-radius:2px 6px 6px 2px}
+.sidelegend{display:flex;gap:14px;font-size:12.5px;font-weight:800;color:var(--text);margin:2px 0 0}
+.sidelegend span{display:flex;align-items:center;gap:6px}
+.sideplot polyline.pl{stroke:var(--side-l)}
+.sideplot polyline.pr{stroke:var(--side-r)}
+.sday{position:absolute;top:0;bottom:0;width:7.143%;border:0;padding:0;background:transparent;border-radius:8px;cursor:pointer}
+.sday:disabled{cursor:default}
+.sday.today{background:var(--orange-soft)}
+.sday.on{background:color-mix(in srgb,var(--text) 12%,transparent)}
+.sday.today.on{background:color-mix(in srgb,var(--text) 12%,var(--orange-soft))}
+.sday .mk{position:absolute;left:50%;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:var(--side-l);box-shadow:0 0 0 2px var(--card)}
+.sday .mk.r{background:var(--side-r);border-radius:2px;transform:translate(-50%,-50%) rotate(45deg) scale(.9)}
+.endl{position:absolute;font-style:normal;font-size:11.5px;font-weight:900;color:var(--text);background:var(--card);border-radius:6px;padding:0 4px;line-height:1.35;white-space:nowrap;box-shadow:0 0 0 1px var(--line2);transform:translate(-50%,-175%);pointer-events:none}
+.endl[data-pos=down]{transform:translate(-50%,75%)}
+.endl[data-pos=left]{transform:translate(-100%,-50%);margin-left:-10px}
+.endl.edge{transform:translate(-100%,-175%)}
+.endl.edge[data-pos=down]{transform:translate(-100%,75%)}
+.endl.edge[data-pos=left]{transform:translate(-100%,-50%);margin-left:-24px}
+.sidecard .lwrap{margin-top:16px}
+.sideweek{font-size:13.5px;font-weight:700;color:var(--text);margin:8px 0 0}
+.mrow2.on{background:var(--card2)}
+.dc-lr{font-variant-numeric:tabular-nums}
 
 /* ============ Seizoenen en feestdagen: gemaakt door seasons.py, niet met de hand aanpassen ============ */
 html[data-season=lente]{--paper:#FDF5F8;--bg-a:#E8F0FF;--bg-b:#FDEFF4;--card2:#F7EDF6;--line:#EBDDE9;--line2:#D5C3D6;--muted:#5D6883;--orange:#F08FB3;--orange-d:#D45E8A;--orange-soft:#FFE2EC;--pow-a:#FFB9CF;--pow-b:#F08FB3;--pow-line:#D45E8A;--pow-ink:#4A1228;--pow-glow:rgba(212,94,138,0.4);--blue:#4878D0;--blue-soft:#DAE4F6;--lav:#A58BD6;--lav-soft:#EDE8F7;--hero-a:#CFE0FF;--hero-b:#FBE6EF;--hero-r1:rgba(240,143,179,0.42);--hero-r2:rgba(136,177,240,0.34)}
@@ -1583,7 +1621,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.34.0', BUILD = '25 december 2026';
+const VERSION = '0.35.0', BUILD = '27 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -3476,6 +3514,44 @@ function rateCard(byDay, tk) {
     <p class="hint">ml per minuut, per dag. Alleen sessies met een duur tellen mee (${nMin} van ${nAll}). Tik op een punt of regel om naar die dag te gaan.</p>
     ${acc('ratepct', true, 'Per dag: ml, minuten en verhouding', `<div class="mhead r5"><span>dag</span><span>ml</span><span>tijd</span><span>ml/min</span><span>verschil</span></div>${rows}`)}</div>`;
 }
+/* Per borst: ml links en rechts per dag. Alleen sessies waar links en rechts apart zijn ingevuld tellen mee
+   (een sessie met alleen het totaal zegt niets over de verdeling). De app telt alleen op en geeft geen oordeel. */
+const kSplit = x => x.r != null;
+const sideDay = (byDay, k) => { const a = byDay[k] || [], d = a.filter(kSplit); return { k, n: d.length, all: a.length, l: d.reduce((s, x) => s + (x.l || 0), 0), r: d.reduce((s, x) => s + (x.r || 0), 0) }; };
+const sidePct = (a, b) => (a + b > 0 ? Math.round(a / (a + b) * 100) : null);
+function sideCard(byDay, tk, sel, ldays, first) {
+  const all = Object.values(byDay).flat(); if (!all.length) return '';
+  const nSplit = all.filter(kSplit).length, head = '<div class="tr-h"><h3>🤱 Per borst</h3></div>';
+  if (!nSplit) return `<div class="card trend sidecard">${head}<p class="hint">Vul bij een sessie links en rechts apart in. Dan zie je hier de opbrengst per borst en hoe die per dag verloopt.</p></div>`;
+  const cur = sideDay(byDay, sel), vals = ldays.map(k => { const d = first && k >= first ? sideDay(byDay, k) : null; return d && d.n ? d : null; });
+  const top = [20, 50, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000].find(v => v >= Math.max(1, ...vals.filter(Boolean).flatMap(d => [d.l, d.r]))) || 3000;
+  const X = i => (i + 0.5) / 14 * 100, Y = v => 100 - v / top * 100, line = f => vals.map((d, i) => (d ? X(i).toFixed(2) + ',' + Y(f(d)).toFixed(2) : '')).filter(Boolean).join(' ');
+  const lastI = vals.reduce((a, d, i) => (d ? i : a), -1), ld = lastI >= 0 ? vals[lastI] : null;
+  const week = ldays.slice(7).map(k => sideDay(byDay, k)), wl = week.reduce((s, d) => s + d.l, 0), wr = week.reduce((s, d) => s + d.r, 0), wn = week.reduce((s, d) => s + d.n, 0);
+  const dshort = k => new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }), pl = sidePct(cur.l, cur.r);
+  const tile = (cls, name, v, p) => `<span class="${cls}"><small><i class="sw ${cls}"></i>${name}</small><b>${v} ml</b><small>${p == null ? '–' : p + '%'} · gem. ${Math.round(v / cur.n)} per sessie</small></span>`;
+  const rows = Object.keys(byDay).sort().reverse().map(k => sideDay(byDay, k)).filter(d => d.n).map(d => { const p = sidePct(d.l, d.r);
+    return `<button class="mrow2${d.k === sel ? ' on' : ''}" data-act="kolfday" data-v="${d.k}"><span>${d.k === tk ? 'vandaag' : d.k === kShift(-1) ? 'gisteren' : dshort(d.k)}</span><b>${d.l} ml</b><b>${d.r} ml</b><b>${p == null ? '–' : p + ' / ' + (100 - p)}</b></button>`; }).join('');
+  return `<div class="card trend sidecard">${head}
+    <div class="sidenow"><b class="sd-day">${kLabel(sel)}</b>
+      ${cur.n ? `<div class="sidetiles">${tile('l', 'Links', cur.l, pl)}${tile('r', 'Rechts', cur.r, pl == null ? null : 100 - pl)}</div>
+        ${pl == null ? '' : `<div class="sidebar" role="img" aria-label="Verdeling: links ${pl} procent, rechts ${100 - pl} procent"><i class="l" style="width:${pl}%"></i><i class="r" style="width:${100 - pl}%"></i></div>`}
+        <small>${cur.n} ${cur.n === 1 ? 'sessie' : 'sessies'} met links en rechts apart${cur.all > cur.n ? ` · ${cur.all - cur.n} met alleen het totaal ${cur.all - cur.n === 1 ? 'telt' : 'tellen'} niet mee` : ''}</small>`
+        : `<small>${cur.all ? 'Op deze dag is alleen het totaal ingevuld, niet links en rechts apart.' : 'Geen sessies op deze dag.'}</small>`}</div>
+    <div class="sidelegend" aria-hidden="true"><span><i class="sw l"></i>Links</span><span><i class="sw r"></i>Rechts (gestreept)</span></div>
+    <div class="lwrap"><div class="lyax" aria-hidden="true"><span>${top}</span><span>${top / 2}</span><span>0</span></div>
+      <div class="lplot sideplot"><i class="lg" style="top:0"></i><i class="lg" style="top:50%"></i>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline class="pl" points="${line(d => d.l)}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><polyline class="pr" points="${line(d => d.r)}" fill="none" stroke-width="2.5" stroke-dasharray="6 4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+        ${ldays.map((k, i) => { const d = vals[i]; return `<button class="sday${k === sel ? ' on' : ''}${i === 13 ? ' today' : ''}" data-act="kolfday" data-v="${k}" style="left:${(i / 14 * 100).toFixed(3)}%" ${first && k >= first ? '' : 'disabled'} aria-label="${kLabel(k)}: ${d ? 'links ' + d.l + ' ml, rechts ' + d.r + ' ml' : 'geen gegevens per borst'}">${d ? `<span class="mk l" style="top:${Y(d.l).toFixed(2)}%"></span><span class="mk r" style="top:${Y(d.r).toFixed(2)}%"></span>` : ''}</button>`; }).join('')}
+        ${ld ? (() => { const yl = Y(ld.l), yr = Y(ld.r), lUp = ld.l >= ld.r, low = Math.max(yl, yr), lowPos = low <= 88 ? 'down' : Math.abs(yl - yr) >= 16 ? 'up' : 'left', edge = lastI === 13 ? ' edge' : '';
+          const lab = (cls, txt, y, pos) => `<em class="endl ${cls}${edge}" style="left:${edge ? 100 : X(lastI).toFixed(2)}%;top:${y.toFixed(2)}%" data-pos="${pos}">${txt}</em>`;
+          return lab('l', 'L ' + ld.l, yl, lUp ? 'up' : lowPos) + lab('r', 'R ' + ld.r, yr, lUp ? lowPos : 'up'); })() : ''}
+      </div></div>
+    <div class="lxax" aria-hidden="true"><span>${dshort(ldays[0])}</span><span>${dshort(ldays[7])}</span><span class="lnowlab">Vandaag</span></div>
+    ${wn ? `<p class="sideweek">Laatste 7 dagen: links <b>${wl} ml</b> (${sidePct(wl, wr)}%) · rechts <b>${wr} ml</b> (${100 - sidePct(wl, wr)}%)</p>` : ''}
+    <p class="hint">In ml per dag, per borst, de laatste 14 dagen. Alleen sessies waar links en rechts apart zijn ingevuld tellen mee (${nSplit} van ${all.length}). Tik op een dag om hem te bekijken.</p>
+    ${acc('sidepct', true, 'Per dag: links, rechts en verdeling', `<div class="mhead"><span>dag</span><span>links</span><span>rechts</span><span>L / R in %</span></div>${rows}`)}</div>`;
+}
 /* De kolfpagina in delen: Vandaag (noteren en dagritme), Verloop (grafieken), Lijst (alle dagen) of Alles onder elkaar. Per toestel onthouden. */
 const kview = () => { const v = LS.get('bp:kview', 'nu'); return ['nu', 'verloop', 'lijst', 'alles'].includes(v) ? v : 'nu'; };
 function kolfHTML() {
@@ -3536,7 +3612,7 @@ function kolfHTML() {
     <p class="subhead">Noteer na elke keer kolven hoeveel het was. Jullie zien allebei dezelfde lijst.</p>
     <div class="seg seg4" role="tablist">${[['nu', 'Vandaag'], ['verloop', 'Verloop'], ['lijst', 'Lijst'], ['alles', 'Alles']].map(([v, l]) => `<button role="tab" class="${kv === v ? 'on' : ''}" data-act="kview" data-v="${v}" ${kv === v ? 'aria-selected="true"' : ''}>${l}</button>`).join('')}</div>
     ${showNu ? `<div class="tiles">
-      <button class="tile goaltile" data-act="planedit" aria-label="Doel aanpassen"><b>${n >= kolfPlan().goal ? n + ' keer vandaag' : n + ' van ' + kolfPlan().goal + ' vandaag'}</b>${n >= kolfPlan().goal ? `<em class="goalok">✓ minimum van ${kolfPlan().goal} gehaald</em>` : ''}<small>${ml} ml in totaal${(() => { const k = planSlots(0).filter(x => x.on && !x.hit && x.skipped).length; return k ? ' · ' + k + ' overgeslagen' : ''; })()}</small>
+      <button class="tile goaltile" data-act="planedit" aria-label="Doel aanpassen"><b>${n >= kolfPlan().goal ? n + ' keer vandaag' : n + ' van ' + kolfPlan().goal + ' vandaag'}</b>${n >= kolfPlan().goal ? `<em class="goalok">✓ minimum van ${kolfPlan().goal} gehaald</em>` : ''}<small>${ml} ml in totaal${(() => { const sd = sideDay(byDay, tk); return sd.n ? ` (L ${sd.l} · R ${sd.r})` : ''; })()}${(() => { const k = planSlots(0).filter(x => x.on && !x.hit && x.skipped).length; return k ? ' · ' + k + ' overgeslagen' : ''; })()}</small>
         <small>${last ? 'laatste om ' + hhmm(last.at) + ' (' + ago(last.at) + ')' : 'nog niets genoteerd'}</small><small class="tap">✏️ doel aanpassen</small></button>
       ${(() => { const nx = nextPump(); return nx
         ? `<button class="tile nexttile" data-act="slot" data-v="${nx.care}"><em class="nextchip">Volgende</em><b>${slotState(nx) === 'later' ? hhmm(nx.ws) + '–' + hhmm(nx.we) : 'Nu'}</b><small>kolven · ${slotState(nx) === 'later' ? 'over ' + durTxt(nx.ws - now()) : nextTxt(nx)}</small></button>`
@@ -3545,7 +3621,7 @@ function kolfHTML() {
     <div class="addmic"><button class="btn pow bigadd" data-act="kolfadd">＋ Kolfsessie noteren</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="kolf" aria-label="Kolfsessie inspreken">🎤</button>' : ''}</div>
     ${timerHTML()}
     ${planHTML()}` : ''}
-    ${kv === 'verloop' || kv === 'alles' ? lineCard + rateCard(byDay, tk) + gapCard + (logs.length ? '' : '<div class="empty">Nog geen sessies. Zodra er iets genoteerd is, zie je hier het verloop.</div>') : ''}
+    ${kv === 'verloop' || kv === 'alles' ? lineCard + sideCard(byDay, tk, sel, ldays, first) + rateCard(byDay, tk) + gapCard + (logs.length ? '' : '<div class="empty">Nog geen sessies. Zodra er iets genoteerd is, zie je hier het verloop.</div>') : ''}
     ${kv !== 'verloop' && logs.length ? `<h3 class="pkh">${kv === 'nu' ? '📅 Vandaag genoteerd' : '📅 Per dag'}</h3>` : ''}
     ${kv === 'verloop' ? '' : Object.keys(byDay).sort().reverse().filter(k => kv !== 'nu' || k === tk).map(k => {
       // Eén blok per dag: totaal in de kop, sessies genummerd vanaf de eerste, met het oplopende dagtotaal erachter.
@@ -3553,7 +3629,7 @@ function kolfHTML() {
       const near = k >= kShift(-1), long = kLong(k);
       let run = 0;
       const rows = d.map((x, i) => { run += kTot(x); return kolfRow(x, gaps[x.id], i + 1, run, d.length); }).join('');
-      const head = `<span class="grow dc-l"><b>${near ? kLabel(k) : long.charAt(0).toUpperCase() + long.slice(1)}</b>${near ? `<small>${long}</small>` : ''}</span><span class="dc-r"><b>${sum(k)} ml</b><small>${d.length} ${d.length === 1 ? 'sessie' : 'sessies'}${g.length ? ' · gem. ' + durTxt(avg(g)) : ''}</small></span>`;
+      const head = `<span class="grow dc-l"><b>${near ? kLabel(k) : long.charAt(0).toUpperCase() + long.slice(1)}</b>${near ? `<small>${long}</small>` : ''}</span><span class="dc-r"><b>${sum(k)} ml</b><small>${d.length} ${d.length === 1 ? 'sessie' : 'sessies'}${g.length ? ' · gem. ' + durTxt(avg(g)) : ''}</small>${(() => { const sd = sideDay(byDay, k); return sd.n ? `<small class="dc-lr">links ${sd.l} · rechts ${sd.r}</small>` : ''; })()}</span>`;
       return `<div class="daycard${k === tk ? ' today' : ''}" id="kd-${k}">${acc('kday:' + k, near, head, rows)}</div>`;
     }).join('') || `<div class="empty">${kv === 'nu' && logs.length ? 'Vandaag nog niets genoteerd.' : 'Nog geen sessies. Tik na het kolven op de knop hierboven.'}</div>`}
     ${kv === 'nu' && logs.length ? '<button class="btn addrow" data-act="kview" data-v="lijst">Eerdere dagen bekijken →</button>' : ''}
@@ -3609,7 +3685,7 @@ async function copyKolf() {
   const txt = 'Kolflijst\n' + Object.keys(byDay).sort().reverse().map(k => {
     const d = byDay[k].slice().reverse();
     const sk = Object.values(state.checks).filter(c => c.skip && c.care && kAuto(c.care) === k).sort((a, b) => a.care - b.care);
-    return `\n${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.length}× · ${d.reduce((s, x) => s + kTot(x), 0)} ml${sk.length ? `\n  overgeslagen: ${sk.map(c => hhmm(c.care) + (c.reason ? ' (' + c.reason + ')' : '')).join(', ')}` : ''}\n` +
+    return `\n${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.length}× · ${d.reduce((s, x) => s + kTot(x), 0)} ml${(() => { const sd = sideDay(byDay, k); return sd.n ? ` · links ${sd.l} ml, rechts ${sd.r} ml${sd.n < sd.all ? ` (bij ${sd.n} van de ${sd.all} sessies apart genoteerd)` : ''}` : ''; })()}${sk.length ? `\n  overgeslagen: ${sk.map(c => hhmm(c.care) + (c.reason ? ' (' + c.reason + ')' : '')).join(', ')}` : ''}\n` +
       d.map((x, i) => `  ${i + 1}. ${hhmm(x.at)}  ${kTot(x)} ml${x.r != null ? ` (links ${x.l || 0}, rechts ${x.r || 0})` : ''}${gaps[x.id] != null ? `, ${durTxt(gaps[x.id])} na de vorige` : ''}${x.min ? `, ${x.min} min gekolfd${x.lmin != null && x.lmin !== x.rmin ? ` (links ${x.lmin}, rechts ${x.rmin})` : ''}` : ''}${x.text ? ` – ${x.text}` : ''}`).join('\n');
   }).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('Overzicht gekopieerd. Plak het in WhatsApp of een mail.'); }
