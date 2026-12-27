@@ -857,6 +857,20 @@ button.mslot{cursor:pointer}
 .mrow2.on{background:var(--card2)}
 .dc-lr{font-variant-numeric:tabular-nums}
 
+/* ============ v0.36: bij de voeding (medicatie) en aan de borst ============ */
+.tl-x{display:flex;align-items:center;gap:10px;margin:6px 0 0 4px;padding:7px 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--card2);cursor:pointer}
+.tl-x .dot{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:900;border:2px solid var(--line2);background:var(--card);color:var(--text)}
+.tl-x .tl-b{flex:1;min-width:0;display:flex;flex-direction:column}
+.tl-x .tl-b b{font-size:14.5px;font-weight:900;overflow-wrap:anywhere}
+.tl-x .tl-b small{font-size:12.5px;font-weight:700;color:var(--muted)}
+.tl-x.med.now{border-color:var(--orange);border-width:2px;background:var(--orange-soft)}
+.tl-x.med.now small{color:var(--text)}
+.tl-x.med.done .dot{background:var(--mint-d);border-color:var(--mint-d);color:#fff}
+.tl-x.med.missed{border-style:dashed}
+.tl-x.bv .dot{border-color:transparent;background:transparent;font-size:18px}
+.tl-x .rgo{color:var(--muted);font-weight:900}
+.tl-x.med{margin-bottom:6px}
+
 /* ============ Seizoenen en feestdagen: gemaakt door seasons.py, niet met de hand aanpassen ============ */
 html[data-season=lente]{--paper:#FDF5F8;--bg-a:#E8F0FF;--bg-b:#FDEFF4;--card2:#F7EDF6;--line:#EBDDE9;--line2:#D5C3D6;--muted:#5D6883;--orange:#F08FB3;--orange-d:#D45E8A;--orange-soft:#FFE2EC;--pow-a:#FFB9CF;--pow-b:#F08FB3;--pow-line:#D45E8A;--pow-ink:#4A1228;--pow-glow:rgba(212,94,138,0.4);--blue:#4878D0;--blue-soft:#DAE4F6;--lav:#A58BD6;--lav-soft:#EDE8F7;--hero-a:#CFE0FF;--hero-b:#FBE6EF;--hero-r1:rgba(240,143,179,0.42);--hero-r2:rgba(136,177,240,0.34)}
 html[data-theme=dark][data-season=lente]{--paper:#151226;--bg-a:#1B1832;--bg-b:#16101E;--card:#231F3D;--card2:#2D284E;--line:#393361;--line2:#4C457D;--chip:#393361;--muted:#A5AECB;--orange-d:#F08FB3;--orange-soft:#4E324B;--blue:#658ED8;--blue-soft:#2B3558;--lav:#A58BD6;--lav-soft:#3D3457;--hero-a:#352E61;--hero-b:#231F3D;--hero-r1:rgba(240,143,179,0.34);--hero-r2:rgba(136,177,240,0.26)}
@@ -1621,7 +1635,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.35.0', BUILD = '27 december 2026';
+const VERSION = '0.36.0', BUILD = '27 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2256,20 +2270,32 @@ function planHTML() {
           : st === 'now' ? `Nu kolven · nog tot ${hhmm(x.we)}` : st === 'late' ? `Nog doen · het venster was tot ${hhmm(x.we)}`
           : st === 'missed' ? 'Niet genoteerd' : isNext ? `Over ${durTxt(x.ws - n)}` : 'Straks';
         if (!placed && n < x.care) { out += nowLine; placed = true; }
-        out += `<div class="rit ${st}${isNext ? ' next' : ''}" ${x.on ? `data-act="slot" data-v="${x.care}" role="button" tabindex="0"` : ''}>
-          <div class="tl-h"><b>${mm(x.t)}</b> verzorgen · voeding ${hhmm(x.feed)}${x.on ? '' : ' · <span class="off">geen kolfmoment</span>'}</div>`;
+        const extras = feedBits(x);
+        out += `<div class="rit ${st}${isNext ? ' next' : ''}${extras.med || extras.bv ? ' hasx' : ''}" ${x.on ? `data-act="slot" data-v="${x.care}" role="button" tabindex="0"` : ''}>
+          <div class="tl-h"><b>${mm(x.t)}</b> verzorgen · voeding ${hhmm(x.feed)}${x.on ? '' : ' · <span class="off">geen kolfmoment</span>'}</div>${extras.med}`;
         if (x.on) {
           if (!placed && n <= x.we && (st === 'later' || st === 'now')) { out += nowLine; placed = true; }
           out += `<div class="tl-c"><span class="dot">${ICON[st] || ''}</span>
             <span class="tl-b"><b>Kolven ${hhmm(x.ws)}–${hhmm(x.we)}${isNext ? '<em class="nextchip">Volgende</em>' : ''}</b><small>${txt}</small></span><span class="rgo">›</span></div>`;
         }
-        out += '</div>';
+        out += extras.bv + '</div>';
       }
       return out + (placed ? '' : nowLine);
     })()}</div>
     <p class="hint">Tik op een kolfmoment om een sessie te noteren of het over te slaan.</p>
     <div class="row planbtns"><button class="btn" data-act="planedit">⚙️ Ritme instellen</button><button class="btn" data-act="planics">⏰ Wekkers in mijn agenda</button></div>
     <p class="hint">Wekkers op je telefoon gaan ook af als de app dicht is. Zelf zetten kan ook: ${active.map(t => mm(t + p.off)).join(' · ')}.</p></div>`;
+}
+/* Wat er verder bij een voedingsmoment hoort: wat er bij die voeding gegeven moet worden (medicatie op 'Bij een voeding') en wat hij aan de borst dronk. */
+function feedBits(x) {
+  let out = '', bv = '';
+  for (const m of meds()) { if (medMode(m) !== 'feed') continue; const sl = medSlots(m).find(q => q.t === x.care); if (!sl) continue;
+    const n = now(), st = sl.log ? 'done' : n < sl.t ? 'later' : n < sl.hi ? 'now' : 'missed';
+    out += `<div class="tl-x med ${st}" data-act="medfeed" data-id="${esc(m.id)}" data-v="${sl.log ? esc(sl.log.id) : sl.t}" role="button" tabindex="0"><span class="dot">${st === 'done' ? '✓' : st === 'now' ? '●' : st === 'missed' ? '–' : ''}</span>
+      <span class="tl-b"><b>💊 ${esc(m.name)}${m.dose ? ' · ' + esc(m.dose) : ''}</b><small>${st === 'done' ? 'Gegeven om ' + hhmm(sl.log.at) : st === 'now' ? 'Nu geven · tik om af te vinken' : st === 'missed' ? 'Niet genoteerd · tik om alsnog te noteren' : 'Bij deze voeding · tik om af te vinken'}</small></span><span class="rgo">›</span></div>`; }
+  const lo = x.care, hi = x.pEnd - kolfPlan().feed * 6e4;
+  for (const b of bvLogs().filter(q => q.at >= lo && q.at < hi).reverse()) bv += `<div class="tl-x bv done" data-act="bvedit" data-id="${esc(b.id)}" role="button" tabindex="0"><span class="dot">🤱</span><span class="tl-b"><b>${bvTxt(b)} aan de borst</b><small>${hhmm(b.at)}${b.by ? ' · ' + esc(firstName(b.byn || '') || b.by) : ''}</small></span><span class="rgo">›</span></div>`;
+  return { med: out, bv };
 }
 const SKIP_REASONS = ['Buidelen', 'Aan de borst gedronken', 'Onderzoek of visite', 'Geslapen', 'Te moe'];
 function openSlot(care) {
@@ -2351,8 +2377,12 @@ const hoursTxt = min => { const h = min / 60; return (Number.isInteger(h) ? h : 
    kloktijden (bijvoorbeeld 09:00, 13:00, 17:00 en 21:00), 'days' = op vaste weekdagen op een vast tijdstip (bijvoorbeeld ma, wo, vr
    om 08:00), 'free' = zo nodig, zonder schema. Oude medicijnen zonder mode zijn 'every'. */
 const WD = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'], WD_ORDER = [1, 2, 3, 4, 5, 6, 0];
-const medMode = m => (m.mode === 'days' || m.mode === 'free' || m.mode === 'times' ? m.mode : 'every');
-const medTimes = m => [...new Set((Array.isArray(m.times) ? m.times : []).filter(t => /^\d\d:\d\d$/.test(t)))].sort();
+const medMode = m => (m.mode === 'days' || m.mode === 'free' || m.mode === 'times' || m.mode === 'feed' ? m.mode : 'every');
+/* 'feed' = bij een voedingsmoment uit het dagritme (bijvoorbeeld iets wat bij de voeding van 09:00 gegeven wordt). De herinnering komt aan het
+   begin van dat moment. Verder werkt het als vaste tijden: afvinken per moment, en een overgeslagen moment schuift niet door. */
+const medTimed = m => medMode(m) === 'times' || medMode(m) === 'feed';
+const medCares = m => [...new Set((Array.isArray(m.cares) ? m.cares : []).filter(t => Number.isInteger(t) && t >= 0 && t < 1440))].sort((a, b) => a - b);
+const medTimes = m => (medMode(m) === 'feed' ? medCares(m).map(mm) : [...new Set((Array.isArray(m.times) ? m.times : []).filter(t => /^\d\d:\d\d$/.test(t)))].sort());
 const listNl = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' en ' + a[a.length - 1] : a.join(''));
 /* Vaste tijden: alle momenten van gisteren tot en met overmorgen. Een inname telt voor het moment waar hij het dichtst bij ligt:
    elk moment heeft een venster dat loopt van halverwege het vorige tot halverwege het volgende moment (ook over middernacht heen).
@@ -2365,12 +2395,12 @@ function medSlots(m) {
     return { t, lo, hi, log: logs.find(x => x.at >= lo && x.at < hi) || null }; }).slice(ts.length, -ts.length || undefined);
 }
 const medDays = m => WD_ORDER.filter(d => (m.days || []).includes(d));
-const medSched = m => (medMode(m) === 'times' ? `elke dag om ${listNl(medTimes(m))}` : medMode(m) === 'days' ? `${medDays(m).map(d => WD[d]).join(', ')} om ${m.time || '08:00'}` : medMode(m) === 'free' ? 'zo nodig, zonder vast schema' : `om de ${hoursTxt(m.every)}`);
+const medSched = m => (medMode(m) === 'feed' ? `elke dag bij het voedingsmoment van ${listNl(medTimes(m))}` : medMode(m) === 'times' ? `elke dag om ${listNl(medTimes(m))}` : medMode(m) === 'days' ? `${medDays(m).map(d => WD[d]).join(', ')} om ${m.time || '08:00'}` : medMode(m) === 'free' ? 'zo nodig, zonder vast schema' : `om de ${hoursTxt(m.every)}`);
 const medAt = (m, dayOff) => { const [h, mi] = (m.time || '08:00').split(':').map(Number), d = new Date(now()); d.setDate(d.getDate() + dayOff); d.setHours(h || 0, mi || 0, 0, 0); return d.getTime(); };
 function medInfo(m) {
   const logs = medLogs(m.id), last = logs[0] || null, n = now(), mode = medMode(m);
   const c24 = logs.filter(x => x.at > n - 864e5 && x.at <= n).length;
-  if (mode === 'times') {
+  if (mode === 'times' || mode === 'feed') {
     const sl = medSlots(m), today = dayShift(0), cur = sl.find(x => n >= x.lo && n < x.hi), due = cur && cur.t <= n && !cur.log ? cur : null;
     const nexts = sl.filter(x => x.t > n && !x.log).map(x => x.t), nx = due ? due.t : nexts.length ? nexts[0] : null;
     const day = sl.filter(x => dayKey(x.t) === today).map(x => ({ t: x.t, log: x.log, st: x.log ? 'done' : x === due ? 'now' : x.t > n ? 'later' : 'missed' }));
@@ -2396,23 +2426,23 @@ function medHTML() {
       <div class="mc-h"><div class="grow"><b>${esc(m.name)}</b>${m.dose ? `<small>${esc(m.dose)}</small>` : ''}<small>${medSched(m)}${m.text ? ' · ' + esc(m.text) : ''}</small></div>
         <button class="btn mini2" data-act="mededit" aria-label="${esc(m.name)} instellen">⚙️</button></div>
       <div class="mc-s">
-        <div><small>Laatst ingenomen</small><b>${i.last ? whenTxt(i.last.at) : '–'}</b><small>${i.last ? ago(i.last.at) : 'nog niet genoteerd'}</small></div>
-        <div class="${i.due ? 'now' : ''}"><small>Volgende</small><b>${i.next == null ? '–' : i.due ? 'Nu' : whenTxt(i.next)}</b><small>${i.next == null ? (medMode(m) === 'free' ? 'geen vast schema' : medMode(m) === 'days' ? 'kies eerst de dagen' : medMode(m) === 'times' ? 'kies eerst de tijden' : 'start bij de eerste inname') : i.due ? 'sinds ' + whenTxt(i.next) : 'over ' + durTxt(i.next - now())}</small></div>
+        <div><small>${medMode(m) === 'feed' ? 'Laatst gegeven' : 'Laatst ingenomen'}</small><b>${i.last ? whenTxt(i.last.at) : '–'}</b><small>${i.last ? ago(i.last.at) : 'nog niet genoteerd'}</small></div>
+        <div class="${i.due ? 'now' : ''}"><small>Volgende</small><b>${i.next == null ? '–' : i.due ? 'Nu' : whenTxt(i.next)}</b><small>${i.next == null ? (medMode(m) === 'free' ? 'geen vast schema' : medMode(m) === 'days' ? 'kies eerst de dagen' : medMode(m) === 'times' ? 'kies eerst de tijden' : medMode(m) === 'feed' ? 'kies eerst het voedingsmoment' : 'start bij de eerste inname') : i.due ? 'sinds ' + whenTxt(i.next) : 'over ' + durTxt(i.next - now())}</small></div>
       </div>
-      ${medMode(m) === 'times' && i.day.length ? `<div class="medslots" aria-label="De momenten van vandaag">${i.day.map(x => { const lbl = hhmm(x.t), txt = x.st === 'done' ? `✓ ${hhmm(x.log.at)}` : x.st === 'now' ? 'nu' : x.st === 'missed' ? 'niet genoteerd' : 'straks';
+      ${medTimed(m) && i.day.length ? `<div class="medslots" aria-label="De momenten van vandaag">${i.day.map(x => { const lbl = hhmm(x.t), txt = x.st === 'done' ? `✓ ${hhmm(x.log.at)}` : x.st === 'now' ? 'nu' : x.st === 'missed' ? 'niet genoteerd' : 'straks';
         return x.st === 'later' ? `<span class="mslot later"><b>${lbl}</b><small>${txt}</small></span>` : `<button type="button" class="mslot ${x.st}" data-act="medslot" data-v="${x.st === 'done' ? esc(x.log.id) : x.t}" aria-label="${lbl}: ${x.st === 'done' ? 'ingenomen om ' + hhmm(x.log.at) + ', aanpassen' : x.st === 'now' ? 'nu aan de beurt, noteren' : 'niet genoteerd, alsnog noteren'}"><b>${lbl}</b><small>${txt}</small></button>`; }).join('')}</div>` : ''}
-      <p class="mc-c${over ? ' warn' : ''}">${medMode(m) === 'times' ? `${i.took} van ${i.per} vandaag genoteerd` : medMode(m) === 'days' ? `${i.week} van ${i.per} deze week genoteerd${i.took ? ' · vandaag al ingenomen' : ''}` : `${i.c24}× genoteerd in de laatste 24 uur${m.max24 ? ` · jouw maximum is ${m.max24}` : ''}`}</p>
-      <button class="btn pow bigadd" data-act="medtake">✓ Ingenomen, nu</button>
+      <p class="mc-c${over ? ' warn' : ''}">${medTimed(m) ? `${i.took} van ${i.per} vandaag genoteerd` : medMode(m) === 'days' ? `${i.week} van ${i.per} deze week genoteerd${i.took ? ' · vandaag al ingenomen' : ''}` : `${i.c24}× genoteerd in de laatste 24 uur${m.max24 ? ` · jouw maximum is ${m.max24}` : ''}`}</p>
+      <button class="btn pow bigadd" data-act="medtake">${medMode(m) === 'feed' ? '✓ Gegeven, nu' : '✓ Ingenomen, nu'}</button>
       <div class="row medbtns"><button class="btn" data-act="medtakeat">Ander tijdstip</button>
         <button class="btn${m.remind === false ? '' : ' on'}" data-act="medbell" aria-pressed="${m.remind === false ? 'false' : 'true'}">${m.remind === false ? '🔕 Herinnering uit' : '🔔 Herinnering aan'}</button>
-        ${i.next != null && (!i.due || medMode(m) === 'days' || medMode(m) === 'times') ? `<button class="btn" data-act="medics">⏰ Wekker${medMode(m) === 'days' ? ' (elke week)' : medMode(m) === 'times' ? 's (elke dag)' : ''}</button>` : ''}</div>
+        ${i.next != null && (!i.due || medMode(m) === 'days' || medTimed(m)) ? `<button class="btn" data-act="medics">⏰ Wekker${medMode(m) === 'days' ? ' (elke week)' : medTimed(m) ? 's (elke dag)' : ''}</button>` : ''}</div>
     </div>`; };
   const row = x => `<div class="item klog mlog" data-id="${esc(x.id)}"><button class="ktime" data-act="medlogedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
     <div class="body" data-act="medlogedit"><div class="name">${esc(x.name || 'Medicijn')}${x.dose ? `<span class="ksplit">${esc(x.dose)}</span>` : ''}</div>
       <div class="meta">${x.by ? who(x.by, x.byn, x.at) : ''}</div>${x.text ? `<div class="note">${esc(x.text)}</div>` : ''}</div></div>`;
   return `<button class="btn back" data-act="faseback">← Start</button>
     <h2 class="sithead"><span>💊</span> Medicatie</h2>
-    <p class="subhead">Noteer wat is ingenomen en krijg een seintje als het weer tijd is. Het schema vul je zelf in, zoals afgesproken met de arts of apotheek. Jullie zien allebei dezelfde lijst.</p>
+    <p class="subhead">Noteer wat is ingenomen of gegeven en krijg een seintje als het weer tijd is. Het schema vul je zelf in, zoals afgesproken met de arts of apotheek. Jullie zien allebei dezelfde lijst.</p>
     ${ms.map(card).join('') || '<div class="empty">Nog geen medicijn ingesteld.</div>'}
     <button class="btn addrow" data-act="medadd">＋ Medicijn toevoegen</button>
     <label class="switch medsw"><input type="checkbox" id="medSein" ${localStorage.getItem('bp:medsein') === '1' ? 'checked' : ''}> Seintje op dit toestel als het weer tijd is</label>
@@ -2429,6 +2459,7 @@ function openMed(id) {
     <div class="f">Wanneer neem je het<div class="pick medmode">
       <label><input type="radio" name="mode" value="every" ${!m || medMode(m) === 'every' ? 'checked' : ''}><span>⏱ Om de zoveel uur</span></label>
       <label><input type="radio" name="mode" value="times" ${m && medMode(m) === 'times' ? 'checked' : ''}><span>🕘 Op vaste tijden</span></label>
+      <label><input type="radio" name="mode" value="feed" ${m && medMode(m) === 'feed' ? 'checked' : ''}><span>🍼 Bij een voeding</span></label>
       <label><input type="radio" name="mode" value="days" ${m && medMode(m) === 'days' ? 'checked' : ''}><span>📅 Op vaste dagen</span></label>
       <label><input type="radio" name="mode" value="free" ${m && medMode(m) === 'free' ? 'checked' : ''}><span>Zo nodig</span></label></div></div>
     <div class="grid2" data-mode="every">
@@ -2439,6 +2470,10 @@ function openMed(id) {
       <div class="f">Elke dag om (laat leeg wat je niet nodig hebt)<div class="medtimes" id="medTimes">${(() => { const ts = m ? medTimes(m) : [], k = Math.min(12, Math.max(4, ts.length + (ts.length % 2 ? 1 : 2)));
         return Array.from({ length: k }, (_, j) => `<input name="tm" type="time" value="${esc(ts[j] || '')}" aria-label="Tijdstip ${j + 1}">`).join(''); })()}</div>
         <button type="button" class="tlink" data-act="medtimeadd">＋ nog een tijdstip</button></div>
+    </div>
+    <div data-mode="feed">
+      <div class="f">Bij welk voedingsmoment (uit het dagritme)<div class="pick" id="medCares">${(() => { const pt = [...kolfPlan().times].sort((a, c) => a - c), mine = m ? medCares(m) : [];
+        return [...new Set([...pt, ...mine])].sort((a, c) => a - c).map(t => `<label><input type="checkbox" name="care" value="${t}" ${mine.includes(t) ? 'checked' : ''}><span>${mm(t)}${pt.includes(t) ? '' : ' (niet meer in het ritme)'}</span></label>`).join(''); })()}</div></div>
     </div>
     <div data-mode="days">
       <div class="f">Op welke dagen<div class="pick wdpick">${WD_ORDER.map(d => `<label><input type="checkbox" name="wd" value="${d}" ${m && (m.days || []).includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div></div>
@@ -2458,26 +2493,31 @@ function openMed(id) {
 function medFormSync() { const f = $('#medForm'); if (!f) return; const mode = f.elements.mode.value || 'every';
   f.querySelectorAll('[data-mode]').forEach(el => { el.hidden = el.dataset.mode !== mode; });
   f.elements.every.required = mode === 'every';
-  $('#medHint').textContent = (mode === 'times' ? 'Elk tijdstip staat vanaf dat moment op “Nu” tot je de inname hebt genoteerd, en geeft één seintje. Een inname telt voor het tijdstip waar hij het dichtst bij ligt. Een overgeslagen moment schuift niet door; de tijden blijven staan.'
+  $('#medHint').textContent = (mode === 'feed' ? `Elke dag bij dat voedingsmoment. Het seintje komt aan het begin van het moment${kolfPlan().feed ? ` (de voeding zelf begint ${kolfPlan().feed} minuten later)` : ''}, zodat je het kunt klaarzetten. Het staat ook in het dagritme bij Kolven, en blijft op “Nu” staan tot je het hebt afgevinkt. Een overgeslagen moment schuift niet door.`
+    : mode === 'times' ? 'Elk tijdstip staat vanaf dat moment op “Nu” tot je de inname hebt genoteerd, en geeft één seintje. Een inname telt voor het tijdstip waar hij het dichtst bij ligt. Een overgeslagen moment schuift niet door; de tijden blijven staan.'
     : mode === 'days' ? 'Op de gekozen dagen staat het medicijn vanaf dat tijdstip op “Nu” tot je de inname hebt genoteerd, en krijg je één seintje. Een overgeslagen dag schuift niet door.'
     : mode === 'free' ? 'Zonder schema: je noteert alleen wanneer je het neemt. Er komt geen herinnering.' : 'De volgende keer telt vanaf de laatste genoteerde inname.') + ' De app neemt je schema over en controleert het niet.'; }
 document.addEventListener('change', e => { if (e.target.name === 'mode' && e.target.closest && e.target.closest('#medForm')) medFormSync(); });
+/* Rijen die als knop werken (dagritme) ook met het toetsenbord te bedienen. */
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('div[role=button][data-act]')) { e.preventDefault(); e.target.click(); } });
 function setMedSein(on) {
   localStorage.setItem('bp:medsein', on ? '1' : '0'); pushPrefSync();
   if (on && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} }
 }
 function saveMed(f, d) {
-  const name = (d.get('name') || '').trim(), mode = ['days', 'free', 'times'].includes(d.get('mode')) ? d.get('mode') : 'every';
+  const name = (d.get('name') || '').trim(), mode = ['days', 'free', 'times', 'feed'].includes(d.get('mode')) ? d.get('mode') : 'every';
+  const cares = [...new Set(d.getAll('care').map(Number).filter(t => Number.isInteger(t) && t >= 0 && t < 1440))].sort((a, b) => a - b);
   const times = [...new Set(d.getAll('tm').filter(t => /^\d\d:\d\d$/.test(t)))].sort();
   let every = Math.round(parseFloat(String(d.get('every')).replace(',', '.')) * 60); if (!(every >= 30)) every = 0;
   const days = d.getAll('wd').map(Number).filter(n => n >= 0 && n <= 6), time = /^\d\d:\d\d$/.test(d.get('time') || '') ? d.get('time') : '08:00';
   if (!name) { toast('Vul een naam in'); return false; }
   if (mode === 'every' && !every) { toast('Vul in om de hoeveel uur, of kies vaste tijden, vaste dagen of zo nodig'); return false; }
   if (mode === 'times' && !times.length) { toast('Vul minstens één tijdstip in'); return false; }
+  if (mode === 'feed' && !cares.length) { toast('Kies bij welk voedingsmoment'); return false; }
   if (mode === 'days' && !days.length) { toast('Kies op welke dagen'); return false; }
   const id = f.dataset.id || uid(), old = state.notes[id] || { addedAt: now(), ...stamp() };
   const mx = mode === 'every' ? Math.round(+d.get('max24')) : 0;
-  state.notes[id] = { ...old, id, sit: MED, kind: 'med', name, dose: (d.get('dose') || '').trim(), mode, every: mode === 'every' ? every : old.every || 0, days: mode === 'days' ? days : old.days || [], time: mode === 'days' ? time : old.time || '', times: mode === 'times' ? times : old.times || [], max24: mx >= 1 ? mx : 0, text: (d.get('text') || '').trim(), remind: !!d.get('remind'), upd: newer(state.notes[id]) };
+  state.notes[id] = { ...old, id, sit: MED, kind: 'med', name, dose: (d.get('dose') || '').trim(), mode, every: mode === 'every' ? every : old.every || 0, days: mode === 'days' ? days : old.days || [], time: mode === 'days' ? time : old.time || '', times: mode === 'times' ? times : old.times || [], cares: mode === 'feed' ? cares : old.cares || [], max24: mx >= 1 ? mx : 0, text: (d.get('text') || '').trim(), remind: !!d.get('remind'), upd: newer(state.notes[id]) };
   setMedSein(!!d.get('sein'));
   return true;
 }
@@ -2486,7 +2526,7 @@ function takeMed(mid, at) {
   const m = state.notes[mid]; if (!m) return;
   const t = at || now(), logs = medLogs(mid), prev = logs.filter(x => x.at <= t)[0];
   const c24 = logs.filter(x => x.at > t - 864e5 && x.at <= t).length;
-  if (medMode(m) === 'times') { const sl = medSlots(m).find(x => t >= x.lo && t < x.hi);
+  if (medTimed(m)) { const sl = medSlots(m).find(x => t >= x.lo && t < x.hi);
     if (sl && sl.log && !confirm(`Bij het moment van ${whenTxt(sl.t)} staat al een inname van ${m.name} (genoteerd om ${hhmm(sl.log.at)}). Toch nog een noteren?`)) return; }
   if (medMode(m) === 'days' && logs.some(x => dayKey(x.at) === dayKey(t)) &&
     !confirm(`Er staat op ${dayLabel(dayKey(t)).toLowerCase()} al een inname van ${m.name}. Toch nog een noteren?`)) return;
@@ -2497,7 +2537,7 @@ function takeMed(mid, at) {
   const id = uid();
   state.notes[id] = { id, sit: MEDLOG, kind: 'log', med: mid, name: m.name, dose: m.dose || '', at: t, upd: now(), ...stamp() };
   commit();
-  toast(`✓ ${m.name} genoteerd om ${hhmm(t)}`, () => { state.notes[id] = { ...state.notes[id], del: true, upd: newer(state.notes[id]) }; commit(); });
+  toast(`✓ ${m.name} ${medMode(m) === 'feed' ? 'gegeven' : 'genoteerd'} om ${hhmm(t)}`, () => { state.notes[id] = { ...state.notes[id], del: true, upd: newer(state.notes[id]) }; commit(); });
 }
 function openMedLog(id, mid, at0) {
   const x = id ? state.notes[id] : null, t = x ? x.at : at0 || now(), loc = new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
@@ -2531,7 +2571,7 @@ function medICS(mid) {
   const ev = (t, rule, key) => ['BEGIN:VEVENT', `UID:med-${mid}-${key}@baby-power-up`, `DTSTAMP:${stampUtc}`, `DTSTART:${fmt(t)}`, 'DURATION:PT15M', ...(rule ? [rule] : []), `SUMMARY:${clean(m.name)}${m.dose ? ' ' + clean(m.dose) : ''}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(m.name)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'];
   // Vaste tijden: één dagelijkse afspraak per tijdstip, te beginnen bij de eerstvolgende keer.
-  const evs = medMode(m) === 'times' ? medTimes(m).flatMap(hm => { const [h, mi] = hm.split(':').map(Number), d = new Date(now()); d.setHours(h, mi, 0, 0); if (d.getTime() <= now()) d.setDate(d.getDate() + 1); return ev(d.getTime(), 'RRULE:FREQ=DAILY', hm.replace(':', '')); })
+  const evs = medTimed(m) ? medTimes(m).flatMap(hm => { const [h, mi] = hm.split(':').map(Number), d = new Date(now()); d.setHours(h, mi, 0, 0); if (d.getTime() <= now()) d.setDate(d.getDate() + 1); return ev(d.getTime(), 'RRULE:FREQ=DAILY', hm.replace(':', '')); })
     : ev(i.next, medMode(m) === 'days' ? 'RRULE:FREQ=WEEKLY;BYDAY=' + medDays(m).map(x => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][x]).join(',') : '', i.next);
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Baby Power-Up//Medicatie//NL', ...evs, 'END:VCALENDAR'].join('\r\n') + '\r\n';
 }
@@ -2539,7 +2579,7 @@ function downloadMedICS(mid) {
   const ics = medICS(mid); if (!ics) return;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' })); a.download = 'medicijn-wekker.ics';
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  const mm = state.notes[mid]; toast(mm && medMode(mm) === 'times' ? `Open medicijn-wekker.ics: er staat een dagelijkse afspraak in voor elk tijdstip (${medTimes(mm).length}).` : 'Open medicijn-wekker.ics en voeg de afspraak toe aan je agenda.');
+  const mm = state.notes[mid]; toast(mm && medTimed(mm) ? `Open medicijn-wekker.ics: er staat een dagelijkse afspraak in voor elk tijdstip (${medTimes(mm).length}).` : 'Open medicijn-wekker.ics en voeg de afspraak toe aan je agenda.');
 }
 async function copyMeds() {
   const logs = medLogs().filter(x => x.at > now() - 14 * 864e5), byDay = {};
@@ -2552,24 +2592,88 @@ async function copyMeds() {
 function medTick() {
   if (localStorage.getItem('bp:medsein') !== '1') return;
   let fired = {}; try { fired = JSON.parse(localStorage.getItem('bp:medfired') || '{}'); } catch {}
-  const n = now();
+  const n = now(), due = [];
   for (const m of meds()) {
     if (m.remind === false) continue;
     const i = medInfo(m), key = m.id + ':' + i.next;
     if (i.next == null || n < i.next || n >= i.next + 30 * 6e4 || fired[key]) continue;
-    for (const k of Object.keys(fired)) if (fired[k] < n - 3 * 864e5) delete fired[k];
-    fired[key] = n; localStorage.setItem('bp:medfired', JSON.stringify(fired));
-    const msg = `${m.name}${m.dose ? ' · ' + m.dose : ''}`;
-    toast('💊 Tijd voor ' + msg);
-    try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch {}
-    try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain();
-      o.frequency.value = 660; g.gain.value = 0.08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.5); } catch {}
-    try { if ('Notification' in window && Notification.permission === 'granted') {
-      if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('💊 Tijd voor je medicijn', { body: msg, tag: 'med-' + m.id })).catch(() => {});
-      else new Notification('💊 Tijd voor je medicijn', { body: msg, tag: 'med-' + m.id });
-    } } catch {}
-    return;
+    fired[key] = n; due.push(m);
   }
+  if (!due.length) return;
+  for (const k of Object.keys(fired)) if (fired[k] < n - 3 * 864e5) delete fired[k];
+  localStorage.setItem('bp:medfired', JSON.stringify(fired));
+  // Staat er meer tegelijk aan de beurt (bijvoorbeeld twee dingen bij dezelfde voeding), dan komt er één seintje met alles erin.
+  const msg = listNl(due.map(m => `${m.name}${m.dose ? ' · ' + m.dose : ''}`)), feed = due.every(m => medMode(m) === 'feed'), title = feed ? '🍼 Bij de voeding' : '💊 Tijd voor je medicijn';
+  toast((feed ? '🍼 Bij de voeding: ' : '💊 Tijd voor ') + msg);
+  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch {}
+  try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = 660; g.gain.value = 0.08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.5); } catch {}
+  try { if ('Notification' in window && Notification.permission === 'granted') {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, { body: msg, tag: 'med-' + due[0].id })).catch(() => {});
+    else new Notification(title, { body: msg, tag: 'med-' + due[0].id });
+  } } catch {}
+}
+
+/* ───────── Aan de borst ─────────
+   Hoeveel de baby aan de borst drinkt (bijvoorbeeld gemeten door te wegen voor en na de voeding), per keer genoteerd.
+   Staat in de gedeelde lijst als notities met sit '_bv'. De app telt alleen op en geeft geen oordeel over de hoeveelheid. */
+const BV = '_bv', BV_SIDE = { l: 'links', r: 'rechts', b: 'beide kanten' };
+const bvLogs = () => live('notes').filter(n => n.sit === BV && n.at).sort((a, b) => b.at - a.at);
+const bvTxt = x => (x.ml != null ? x.ml + ' ml' : x.min ? x.min + ' min' : 'gedronken');
+const bvMeta = x => [x.ml != null && x.min ? x.min + ' min' : '', BV_SIDE[x.side] || ''].filter(Boolean).join(' · ');
+function bvHTML() {
+  const logs = bvLogs(), byDay = {}, tk = kShift(0);
+  logs.forEach(x => (byDay[kAuto(x.at)] = byDay[kAuto(x.at)] || []).push(x));
+  const sum = k => (byDay[k] || []).reduce((s, x) => s + (x.ml || 0), 0), cnt = k => (byDay[k] || []).length, last = logs[0] || null;
+  const days = [...Array(7)].map((_, i) => kShift(i - 6)), tot = days.map(sum), mx = Math.max(1, ...tot);
+  const chart = logs.length ? `<div class="card bvchart"><h3>📈 Per dag, laatste 7 dagen</h3><div class="kchart">${days.map((k, i) =>
+    `<div class="kbar${i === 6 ? ' today' : ''}"><span>${tot[i] || ''}</span><i style="height:${Math.round(tot[i] / mx * 100)}%"></i><small>${new Date(k + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'short' }).slice(0, 2)}<br>${cnt(k) ? cnt(k) + '×' : '·'}</small></div>`).join('')}</div>
+    <p class="hint">Bovenaan het aantal ml per dag, onderaan het aantal keer.</p></div>` : '';
+  const row = x => `<div class="item klog mlog" data-id="${esc(x.id)}"><button class="ktime" data-act="bvedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
+    <div class="body" data-act="bvedit"><div class="name">${bvTxt(x)}${bvMeta(x) ? `<span class="ksplit">${esc(bvMeta(x))}</span>` : ''}</div><div class="meta">${x.by ? who(x.by, x.byn, x.at) : ''}</div>${x.text ? `<div class="note">${esc(x.text)}</div>` : ''}</div></div>`;
+  return `<button class="btn back" data-act="faseback">← Start</button>
+    <h2 class="sithead"><span>🤱</span> Aan de borst</h2>
+    <p class="subhead">Noteer hoeveel hij aan de borst drinkt, bijvoorbeeld na het wegen voor en na de voeding. De app telt alleen op. Jullie zien allebei dezelfde lijst.</p>
+    <div class="tiles">
+      <div class="tile static"><b>${sum(tk)} ml vandaag</b><small>${cnt(tk) ? cnt(tk) + (cnt(tk) === 1 ? ' keer' : ' keer') + ' aan de borst' : 'nog niets genoteerd'}</small>${cnt(kShift(-1)) ? `<small>gisteren ${sum(kShift(-1))} ml in ${cnt(kShift(-1))} keer</small>` : ''}</div>
+      <div class="tile static"><b>${last ? bvTxt(last) : '–'}</b><small>${last ? 'laatste keer · ' + whenTxt(last.at) : 'laatste keer'}</small>${last ? `<small>${ago(last.at)}</small>` : ''}</div>
+    </div>
+    <button class="btn pow bigadd" data-act="bvadd">＋ Drinken aan de borst noteren</button>
+    ${chart}
+    ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh">${kLabel(k)} · ${cnt(k)}× · ${sum(k)} ml</h3>` + byDay[k].map(row).join('')).join('') || '<div class="empty">Nog niets genoteerd.</div>'}
+    ${logs.length ? '<button class="btn addrow" data-act="bvcopy">📋 Kopieer overzicht (bijvoorbeeld voor de lactatiekundige)</button>' : ''}`;
+}
+function openBv(id, at0) {
+  const x = id ? state.notes[id] : null;
+  $('#dlg').innerHTML = `<form id="bvForm" data-id="${esc(id || '')}"><h3>🤱 ${x ? 'Aanpassen' : 'Aan de borst gedronken'}</h3>
+    <label class="f">Wanneer<input name="at" type="datetime-local" required value="${locISO(x ? x.at : at0 || now())}"></label>
+    <div class="grid2">
+      <label class="f">Hoeveel (ml)<input name="ml" type="number" inputmode="numeric" min="0" max="500" step="1" value="${x && x.ml != null ? x.ml : ''}"></label>
+      <label class="f">Duur in minuten (mag leeg)<input name="min" type="number" inputmode="numeric" min="0" max="180" step="1" value="${x && x.min ? x.min : ''}"></label>
+    </div>
+    <div class="f">Welke kant (mag leeg)<div class="pick">${['l', 'r', 'b'].map(k => `<label><input type="checkbox" name="side" value="${k}" ${x && x.side === k ? 'checked' : ''}><span>${k === 'b' ? 'Beide' : k === 'l' ? 'Links' : 'Rechts'}</span></label>`).join('')}</div></div>
+    <label class="f">Notitie (mag leeg)<input name="text" type="text" maxlength="120" value="${esc(x ? x.text || '' : '')}" autocomplete="off"></label>
+    <p class="hint">Weet je het aantal ml niet, vul dan alleen de duur in.</p>
+    <div class="actions">${x ? '<button type="button" class="btn danger left" data-act="bvdel">Verwijderen</button>' : ''}<button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  showDlg(); if (!x) setTimeout(() => { const f = $('#bvForm'); if (f) f.elements.ml.focus(); }, 50);
+}
+/* Bij "welke kant" is er hooguit één keuze: een tweede vinkje haalt het eerste weg (zo kun je de keuze ook weer leegmaken). */
+document.addEventListener('change', e => { const t = e.target; if (t.name === 'side' && t.checked && t.closest && t.closest('#bvForm')) t.closest('#bvForm').querySelectorAll('[name=side]').forEach(c => { if (c !== t) c.checked = false; }); });
+function saveBv(f, d) {
+  const at = new Date(d.get('at')).getTime(); if (!at) return false;
+  if (at > now() + 5 * 6e4) { toast('Dat tijdstip ligt in de toekomst'); return false; }
+  const mlRaw = String(d.get('ml') || '').trim(), ml = mlRaw === '' ? null : Math.round(+mlRaw.replace(',', '.')), min = Math.round(+d.get('min')) || 0, side = ['l', 'r', 'b'].includes(d.get('side')) ? d.get('side') : '';
+  if ((ml == null || !(ml >= 0 && ml <= 500)) && !(min > 0)) { toast(ml == null ? 'Vul het aantal ml in, of alleen de duur' : 'Vul een aantal ml tussen 0 en 500 in'); return false; }
+  const id = f.dataset.id || uid(), old = state.notes[id];
+  state.notes[id] = { ...(old || { ...stamp() }), id, sit: BV, kind: 'bv', at, ml: ml != null && ml >= 0 && ml <= 500 ? ml : null, min: min > 0 ? Math.min(180, min) : 0, side, text: (d.get('text') || '').trim(), upd: old ? newer(old) : now() };
+  commit(); return true;
+}
+async function copyBv() {
+  const logs = bvLogs().filter(x => x.at > now() - 14 * 864e5), byDay = {};
+  logs.forEach(x => (byDay[kAuto(x.at)] = byDay[kAuto(x.at)] || []).push(x));
+  const txt = 'Aan de borst\n' + Object.keys(byDay).sort().reverse().map(k => `\n${kLong(k)}: ${byDay[k].length}× · ${byDay[k].reduce((s, x) => s + (x.ml || 0), 0)} ml\n` +
+    byDay[k].slice().reverse().map(x => `  ${hhmm(x.at)}  ${bvTxt(x)}${bvMeta(x) ? ' (' + bvMeta(x) + ')' : ''}${x.text ? ' – ' + x.text : ''}`).join('\n')).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('Overzicht gekopieerd.'); } catch { prompt('Kopieer het overzicht:', txt); }
 }
 
 /* ───────── Uitkoken ─────────
@@ -3697,6 +3801,7 @@ function renderNu() {
   if (ui.fase === 'kolf') { el.innerHTML = kolfHTML(); return; }
   if (ui.fase === 'med') { el.innerHTML = medHTML(); return; }
   if (ui.fase === 'uk') { el.innerHTML = ukHTML(); return; }
+  if (ui.fase === 'bv') { el.innerHTML = bvHTML(); return; }
   if (ui.fase === 'log') { el.innerHTML = logHTML(); return; }
   if (ui.fase === 'groei') { el.innerHTML = groeiHTML(); return; }
   if (ui.fase === 'foto') { el.innerHTML = fotoHTML(); return; }
@@ -3728,6 +3833,9 @@ function renderNu() {
         const line = !ms.length ? 'houd bij wat je inneemt, met een seintje' : due.length ? due.map(x => esc(x.m.name)).join(', ') + ': nu aan de beurt' : nx ? `${esc(nx.m.name)}: ${medNextTxt(nx.i)}` : `${ms.length} ${ms.length === 1 ? 'medicijn' : 'medicijnen'} ingesteld`;
         return `<button class="tile wide${due.length ? ' duetile' : ''}" data-act="med"><span class="em">💊</span><span class="tw"><b>Medicatie</b><small>${line}</small></span><span class="plus">›</span></button>
         ${(() => { const act = ms.filter(x => x.i.due || (medMode(x.m) === 'every' && !medLogs(x.m.id).length)); return act.length ? `<div class="tileact">${act.map(x => `<button class="btn pow" data-act="medtake" data-id="${esc(x.m.id)}">✓ ${esc(x.m.name)} genomen</button>`).join('')}</div>` : ''; })()}`; })() : ''}
+      ${ai ? (() => { const l = bvLogs(), tk = kShift(0), td = l.filter(x => kAuto(x.at) === tk), ml = td.reduce((t, x) => t + (x.ml || 0), 0);
+        return `<button class="tile wide" data-act="bv"><span class="em">🤱</span><span class="tw"><b>Aan de borst</b><small>${td.length ? `vandaag ${ml} ml in ${td.length} keer · laatst ${whenTxt(l[0].at)}` : l.length ? `laatst ${bvTxt(l[0])} · ${whenTxt(l[0].at)}` : 'noteer hoeveel hij aan de borst drinkt'}</small></span><span class="plus">›</span></button>
+        <div class="tileact"><button class="btn" data-act="bvadd">＋ Noteren</button></div>`; })() : ''}
       ${ai ? (() => { const i = ukInfo(), td = ukItems().filter(x => x.todo);
         const line = i.due ? `herinnering van ${hhmm(i.due)}: nog doen` : [i.last ? 'laatst ' + whenTxt(i.last.at) : '', i.next ? 'herinnering ' + whenTxt(i.next) : '', td.length ? td.length + (td.length === 1 ? ' ding wacht' : ' dingen wachten') : ''].filter(Boolean).join(' · ') || 'wat moet er uitgekookt, en wanneer was de laatste keer';
         return `<button class="tile wide${i.due ? ' duetile' : ''}" data-act="uk"><span class="em">♨️</span><span class="tw"><b>Uitkoken</b><small>${line}</small></span><span class="plus">›</span></button>
@@ -4051,8 +4159,12 @@ function pushItems() {
   if (born()) {
     for (const s of [...planSlots(0), ...planSlots(1)]) if (s.on && !s.hit && !s.skipped && s.ws > n && s.ws < n + 36 * 36e5)
       out.push({ id: 'kolf' + s.ws, at: s.ws, title: '🍼 Kolven', body: `Tijd om te kolven (${hhmm(s.ws)}–${hhmm(s.we)})`, tag: 'kolf', to: 'kolf' });
-    for (const m of meds()) { if (m.remind === false) continue; const i = medInfo(m); for (const at of (i.nexts || (i.next != null ? [i.next] : []))) if (at > n && at < n + 36 * 36e5)
-      out.push({ id: 'med' + m.id + at, at, title: '💊 Medicatie', body: `Tijd voor ${m.name}${m.dose ? ' (' + m.dose + ')' : ''}`, tag: 'med' + m.id.slice(-6), to: 'med' }); }
+    const feedAt = {};
+    for (const m of meds()) { if (m.remind === false) continue; const i = medInfo(m), what = `${m.name}${m.dose ? ' (' + m.dose + ')' : ''}`;
+      for (const at of (i.nexts || (i.next != null ? [i.next] : []))) if (at > n && at < n + 36 * 36e5) {
+        if (medMode(m) === 'feed') (feedAt[at] = feedAt[at] || []).push(what);
+        else out.push({ id: 'med' + m.id + at, at, title: '💊 Medicatie', body: `Tijd voor ${what}`, tag: 'med' + m.id.slice(-6), to: 'med' }); } }
+    for (const at of Object.keys(feedAt)) out.push({ id: 'feed' + at, at: +at, title: '🍼 Bij de voeding', body: `Bij de voeding van ${hhmm(+at)}: ${listNl(feedAt[at])}`, tag: 'feed' + hhmm(+at).replace(':', ''), to: 'med' });
     const ud = ukDevs(); if (ud.length) { const td = ukItems().filter(x => x.todo), body = 'Tijd om uit te koken' + (td.length ? ': ' + td.map(x => x.name).join(', ') : '');
       for (const at of ukInfo().nexts) if (at < n + 36 * 36e5) out.push({ id: 'uk' + at, at, title: '♨️ Uitkoken', body, tag: 'uitkook', to: ud }); }
   }
@@ -4087,14 +4199,14 @@ function renderPush() {
    Voor de geboorte: de vier bekende tabs. Daarna: wat je elke dag gebruikt staat direct in de balk, de rest onder Meer. */
 const NAV_BORN = [['home', '🧭', 'Start'], ['kolf', '🍼', 'Kolven'], ['med', '💊', 'Medicatie'], ['log', '📓', 'Logboek'], ['meer', '☰', 'Meer']];
 const NAV_PRE = [['nu', '🧭', 'Wat nu?'], ['lijst', '📦', 'Kopen'], ['sits', '🎒', 'Paklijsten'], ['tips', '💡', 'Tips']];
-const navOn = () => (ui.tab !== 'nu' ? 'meer' : !ui.fase ? 'home' : ['kolf', 'med'].includes(ui.fase) ? ui.fase : ['log', 'groei', 'foto'].includes(ui.fase) ? 'log' : ui.fase === 'meer' || ui.fase === 'uk' ? 'meer' : 'home');
+const navOn = () => (ui.tab !== 'nu' ? 'meer' : !ui.fase ? 'home' : ['kolf', 'med'].includes(ui.fase) ? ui.fase : ['log', 'groei', 'foto'].includes(ui.fase) ? 'log' : ui.fase === 'meer' || ui.fase === 'uk' || ui.fase === 'bv' ? 'meer' : 'home');
 function renderNav() {
   const b = !!born(), on = b ? navOn() : ui.tab, el = $('nav.bottom'); if (!el) return;
   const html = (b ? NAV_BORN : NAV_PRE).map(([v, e, l]) => `<button class="tabbtn${v === on ? ' on' : ''}" data-act="${b ? 'nav' : 'tab'}" data-v="${v}" ${v === on ? 'aria-current="page"' : ''}>${e}<span>${l}</span></button>`).join('');
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; el.classList.toggle('five', b); }
 }
 function navTo(v) {
-  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'uk', 'log', 'groei', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
+  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'uk', 'bv', 'log', 'groei', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
   const same = vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit }) === vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit, ...ch });
   go(ch); if (same) window.scrollTo({ top: 0 }); if (v === 'foto') fotoUpload(true);
 }
@@ -4104,6 +4216,7 @@ function meerHTML() {
     <p class="subhead">Hier vind je elk onderdeel van de app. Wat je elke dag gebruikt staat ook in de balk onderaan.</p>
     <h3 class="pkh">Elke dag</h3>
     ${mrow('kolf', '🍼', 'Kolflijst', 'noteren, timer, dagritme en grafiek')}
+    ${mrow('bv', '🤱', 'Aan de borst', 'hoeveel hij aan de borst drinkt')}
     ${mrow('med', '💊', 'Medicatie', 'innames afvinken en herinneringen')}
     ${mrow('uk', '♨️', 'Uitkoken', 'wat, wanneer voor het laatst en een herinnering')}
     ${mrow('log', '📓', 'Logboek', 'notities, gewicht en lengte, exporteren')}
@@ -4475,7 +4588,7 @@ document.addEventListener('click', e => {
     case 'edit': openItem(id); break;
     case 'add':
       if (ui.tab === 'tips') openTip();
-      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase === 'uk') openUkLog(); else if (ui.fase === 'log') openLog(); else if (ui.fase === 'groei') { openLog(); const wf = $('#logForm [name=w]'); if (wf) { wf.scrollIntoView({ block: 'center' }); wf.focus(); } } else if (ui.fase === 'foto') $('#fotoIn').click(); else if (ui.fase) openNote(null, ui.fase); }
+      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase === 'uk') openUkLog(); else if (ui.fase === 'bv') openBv(); else if (ui.fase === 'log') openLog(); else if (ui.fase === 'groei') { openLog(); const wf = $('#logForm [name=w]'); if (wf) { wf.scrollIntoView({ block: 'center' }); wf.focus(); } } else if (ui.fase === 'foto') $('#fotoIn').click(); else if (ui.fase) openNote(null, ui.fase); }
       else if (ui.tab === 'sits') ui.sit ? openNote(null, ui.sit) : openSit();
       else openItem();
       break;
@@ -4488,6 +4601,11 @@ document.addEventListener('click', e => {
     case 'kolf': go({ tab: 'nu', fase: 'kolf' }); break;
     case 'med': go({ tab: 'nu', fase: 'med' }); break;
     case 'uk': go({ tab: 'nu', fase: 'uk' }); break;
+    case 'bv': go({ tab: 'nu', fase: 'bv' }); break;
+    case 'bvadd': openBv(); break;
+    case 'bvedit': openBv(id); break;
+    case 'bvcopy': copyBv(); break;
+    case 'bvdel': { const bid = el.closest('form').dataset.id, x = state.notes[bid]; if (x && confirm('Deze keer verwijderen?')) { state.notes[bid] = { ...x, del: true, upd: newer(x) }; $('#dlg').close(); commit(); } break; }
     case 'ukdone': ukDone(); break;
     case 'uklog': openUkLog(); break;
     case 'uklogedit': openUkLog(id); break;
@@ -4531,6 +4649,7 @@ document.addEventListener('click', e => {
     case 'mededit': openMed(id); break;
     case 'medtake': takeMed(id); break;
     case 'medtakeat': openMedLog(null, id); break;
+    case 'medfeed': { const m = state.notes[id]; if (!m) break; if (state.notes[v]) openMedLog(v); else if (medSlots(m).some(q => q.t === +v && now() >= q.hi)) openMedLog(null, id, +v); else takeMed(id); break; }
     case 'medslot': { if (state.notes[v]) openMedLog(v); else openMedLog(null, id, +v); break; }
     case 'medtimeadd': { const box = $('#medTimes'); if (box && box.children.length < 12) { const k = box.children.length + 1; box.insertAdjacentHTML('beforeend', `<input name="tm" type="time" aria-label="Tijdstip ${k}">`); box.lastElementChild.focus(); } else toast('Maximaal 12 tijdstippen per dag'); break; }
     case 'medlogedit': openMedLog(id); break;
@@ -4593,6 +4712,7 @@ $('#dlg').addEventListener('submit', e => {
   const f = e.target, d = new FormData(f);
   if (f.id === 'exportForm') { openReport({ from: d.get('from') || '', to: d.get('to') || '', notes: !!d.get('notes'), charts: !!d.get('charts'), names: !!d.get('names'), fotos: !!d.get('fotos') }); }
   else if (f.id === 'logForm') { if (saveLog(f, d)) { $('#dlg').close(); commit(); toast('Opgeslagen in het logboek'); } }
+  else if (f.id === 'bvForm') { const edit = !!f.dataset.id; if (saveBv(f, d)) { $('#dlg').close(); toast(edit ? 'Aangepast' : '✓ Genoteerd'); } }
   else if (f.id === 'ukItemForm') { const x = state.notes[f.dataset.id], nm = (d.get('name') || '').trim().slice(0, 40); if (x && nm) { state.notes[x.id] = { ...x, name: nm, upd: newer(x) }; $('#dlg').close(); commit(); } }
   else if (f.id === 'ukLogForm') { const edit = !!f.dataset.id; if (saveUkLog(f, d)) { $('#dlg').close(); toast(edit ? 'Aangepast' : '✓ Uitgekookt genoteerd'); } }
   else if (f.id === 'ukForm') { if (saveUkCfg(f, d)) { $('#dlg').close(); toast('Herinnering opgeslagen: ' + ukSched(ukCfg())); } }
@@ -4708,7 +4828,7 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { medInfo, meds, seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
+window.BabyApp = { bvLogs, medInfo, meds, seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
 setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); ukTick(); } }, 30000);
 fotoGC().then(() => setTimeout(() => fotoUpload(), 2500));
 if (pushMine()) pushCfg();
@@ -4720,7 +4840,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 setInterval(applyTheme, 60000);
 document.addEventListener('change', e => { if (e.target.id === 'medSein') { setMedSein(e.target.checked); toast(e.target.checked ? 'Seintje aan op dit toestel' : 'Seintje uit op dit toestel'); } });
 // "x min geleden" op de kolflijst en het startscherm actueel houden
-setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || ui.fase === 'med' || ui.fase === 'uk' || (!ui.fase && born()))) renderNu(); }, 60000);
+setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || ui.fase === 'med' || ui.fase === 'uk' || ui.fase === 'bv' || (!ui.fase && born()))) renderNu(); }, 60000);
 
 /* ───────── Start ───────── */
 // Installeerbaar op Android. Op iPhone bewust niet: daar zou de lijstcode uit de link verloren gaan.
