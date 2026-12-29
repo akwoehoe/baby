@@ -911,6 +911,59 @@ button.mslot{cursor:pointer}
 .weekbtns{gap:10px;margin:12px 0 6px}
 .weekbtns .btn{flex:1}
 
+/* ============ v0.40: scherm Verzorgen, ook breed voor een tablet ============ */
+.zorgtile{border-color:var(--pow-line);box-shadow:0 0 0 3px color-mix(in srgb,var(--pow-a) 18%,transparent),var(--shadow)}
+.zhead .sithead{margin-top:8px}
+.zorg{display:grid;grid-template-columns:1fr;gap:0 14px}
+.zorg form{display:contents}
+.ztiles{grid-template-columns:1fr 1fr 1fr;margin-bottom:14px}
+.ztiles .tile{padding:11px;min-width:0}
+.ztiles .tile b{font-size:17px;overflow-wrap:anywhere}
+.ztiles .tile small{overflow-wrap:anywhere}
+.ztiles .tile.due{border-color:var(--orange);box-shadow:0 0 0 3px color-mix(in srgb,var(--orange) 22%,transparent),var(--shadow)}
+.zcard h3{margin-bottom:10px}
+.ztog{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ztg{padding:16px 8px;font-size:17px;border-radius:16px;border-width:2px}
+.ztg.on{background:var(--orange-soft);border-color:var(--orange)}
+.ztg.on::after{content:" ✓"}
+.zrow{display:grid;grid-template-columns:minmax(52px,1fr) 52px minmax(70px,110px) 52px;gap:8px;align-items:center;margin-bottom:8px;font-weight:800}
+.zrow input{width:100%;text-align:center;font-size:18px;font-weight:800;padding:11px 4px;margin:0}
+.zstep{height:48px;padding:0;font-size:24px;line-height:1;border-radius:14px}
+.zmed{display:flex;align-items:center;gap:12px;padding:12px;border:1.5px solid var(--line2);border-radius:14px;margin-bottom:8px;cursor:pointer}
+.zmed input{width:26px;height:26px;flex:none;margin:0}
+.zmed .zb{display:flex;flex-direction:column;gap:2px;min-width:0}
+.zmed .zb small{color:var(--muted);font-size:13px}
+.zmed.now{border-color:var(--orange)}
+.zmed.done{background:var(--ok);border-color:transparent;cursor:default}
+.zmed .zcheck{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800}
+.zmed:has(input:checked){background:var(--orange-soft);border-color:var(--orange)}
+.znone{margin:2px 0 8px}
+.zwhen{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14.5px;margin-bottom:8px}
+.zwhen .btn{padding:8px 12px;font-size:14px}
+.zsave{padding:18px;font-size:19px;margin-top:0}
+.zdev h3{font-size:15px}
+.zdev .switch{margin-bottom:10px}
+@media (min-width:900px){
+  main:has(.zorg){max-width:1240px}
+  main:has(.zorg) .subhead{display:none}
+  .zhead{display:flex;align-items:center;gap:16px;margin-bottom:10px}
+  .zhead .back{margin:0}
+  .zhead .sithead{margin:0}
+  .zorg{grid-template-columns:minmax(230px,.8fr) 1.15fr 1.15fr;grid-template-rows:auto 1fr;gap:0 16px;align-items:start}
+  .zorg #zorgStatus{grid-column:1;grid-row:1;grid-template-columns:1fr}
+  .zorg .zdev{grid-column:1;grid-row:2}
+  .zorg .zc2{grid-column:2;grid-row:1/3}
+  .zorg .zc3{grid-column:3;grid-row:1/3}
+  .ztg{padding:22px 8px;font-size:19px}
+  .zstep{height:56px}
+  .zrow{grid-template-columns:minmax(60px,1fr) 60px minmax(80px,120px) 60px}
+  .zrow input{padding:14px 4px;font-size:20px}
+  .zsave{padding:22px;font-size:21px}
+}
+#toast{width:max-content}
+.zdev .switch input{width:22px;height:22px;flex:none;margin:0}
+@media (max-width:899px){ .ztiles{grid-template-columns:1fr 1fr} .ztiles .zmedtile{grid-column:1/-1} }
+
 /* ============ Seizoenen en feestdagen: gemaakt door seasons.py, niet met de hand aanpassen ============ */
 html[data-season=lente]{--paper:#FDF5F8;--bg-a:#E8F0FF;--bg-b:#FDEFF4;--card2:#F7EDF6;--line:#EBDDE9;--line2:#D5C3D6;--muted:#5D6883;--orange:#F08FB3;--orange-d:#D45E8A;--orange-soft:#FFE2EC;--pow-a:#FFB9CF;--pow-b:#F08FB3;--pow-line:#D45E8A;--pow-ink:#4A1228;--pow-glow:rgba(212,94,138,0.4);--blue:#4878D0;--blue-soft:#DAE4F6;--lav:#A58BD6;--lav-soft:#EDE8F7;--hero-a:#CFE0FF;--hero-b:#FBE6EF;--hero-r1:rgba(240,143,179,0.42);--hero-r2:rgba(136,177,240,0.34)}
 html[data-theme=dark][data-season=lente]{--paper:#151226;--bg-a:#1B1832;--bg-b:#16101E;--card:#231F3D;--card2:#2D284E;--line:#393361;--line2:#4C457D;--chip:#393361;--muted:#A5AECB;--orange-d:#F08FB3;--orange-soft:#4E324B;--blue:#658ED8;--blue-soft:#2B3558;--lav:#A58BD6;--lav-soft:#3D3457;--hero-a:#352E61;--hero-b:#231F3D;--hero-r1:rgba(240,143,179,0.34);--hero-r2:rgba(136,177,240,0.26)}
@@ -1675,7 +1728,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.39.0', BUILD = '28 december 2026';
+const VERSION = '0.40.0', BUILD = '29 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1844,7 +1897,7 @@ function render() {
   const keep = ['#nuBody', '#sitBody'].map(sel => { const i = $(sel + ' #noteIn'); return i && (i.value || document.activeElement === i) ? { sel, v: i.value, f: document.activeElement === i } : null; });
   renderHero(); renderFilters(); renderList(); renderNu(); renderSits(); renderTips(); renderSettings();
   keep.forEach(k => { const i = k && $(k.sel + ' #noteIn'); if (i) { i.value = k.v; if (k.f) i.focus({ preventScroll: true }); } });
-  renderNav(); updFab();
+  renderNav(); updFab(); zorgWakeSync();
 }
 
 /* ───────── De baby is geboren ─────────
@@ -1905,7 +1958,7 @@ function saveBorn(d) {
   return true;
 }
 
-const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || (ui.tab === 'nu' && (!ui.fase || ui.fase === 'meer' || ui.fase === 'week')); };
+const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || (ui.tab === 'nu' && (!ui.fase || ui.fase === 'meer' || ui.fase === 'week' || ui.fase === 'zorg')); };
 
 /* Hele kalenderdagen tot de uitgerekende datum (vandaag = 0), los van het tijdstip op de dag. */
 function daysToDue() {
@@ -2749,6 +2802,105 @@ async function copyBv() {
     byDay[k].slice().reverse().map(x => `  ${hhmm(x.at)}  ${bvTxt(x)}${bvMeta(x) ? ' (' + bvMeta(x) + ')' : ''}${x.text ? ' – ' + x.text : ''}`).join('\n'); }).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('Overzicht gekopieerd.'); } catch { prompt('Kopieer het overzicht:', txt); }
 }
+
+/* ───────── Verzorgen ─────────
+   Eén scherm voor na het verschonen of voeden: luier, voeding, medicijn, meting en een notitie in één keer vastleggen. Elke regel komt op
+   de plek waar hij anders ook komt (luiers, voeding, medicatie, logboek), met hetzelfde tijdstip. De app vult niets vooraf in: "zoals
+   vorige keer" is een knop die je zelf aantikt. Op een breed scherm (tablet) staan status en invullen naast elkaar.
+   Het formulier wordt niet opnieuw getekend als er een wijziging van de ander binnenkomt: alleen de status en de medicijnen verversen,
+   zodat wat je aan het invullen bent blijft staan. */
+function zorgMedList() {
+  const n = now();
+  return meds().map(m => { const i = medInfo(m);
+    if (medTimed(m)) { const cur = medSlots(m).find(x => n >= x.lo && n < x.hi); if (!cur) return null;
+      return cur.log ? { m, kind: 'done', t: cur.log.at } : cur.t <= n ? { m, kind: 'now', t: cur.t } : cur.t - n <= 36e5 ? { m, kind: 'soon', t: cur.t } : null; }
+    return i.due && !(m.max24 && i.c24 >= m.max24) ? { m, kind: 'now', t: i.next } : null; }).filter(Boolean);
+}
+function zorgMedsHTML() {
+  const l = zorgMedList(), nm = m => `${esc(m.name)}${m.dose ? ' · ' + esc(m.dose) : ''}`;
+  return (l.map(x => x.kind === 'done'
+    ? `<div class="zmed done"><span class="zcheck">✓</span><span class="zb"><b>${nm(x.m)}</b><small>${medMode(x.m) === 'feed' ? 'gegeven' : 'genoteerd'} om ${whenTxt(x.t)}</small></span></div>`
+    : `<label class="zmed ${x.kind}"><input type="checkbox" data-zmed="${esc(x.m.id)}" ${ui.zorgMeds && ui.zorgMeds[x.m.id] ? 'checked' : ''}><span class="zb"><b>${nm(x.m)}</b><small>${x.kind === 'now' ? 'nu aan de beurt (sinds ' + whenTxt(x.t) + ')' : 'om ' + hhmm(x.t)}</small></span></label>`).join('')
+    || '<p class="hint znone">Nu niets aan de beurt.</p>') + '<button type="button" class="btn addrow" data-act="nav" data-v="med">Alle medicatie ›</button>';
+}
+function zorgStatusHTML() {
+  const bl = bvLogs(), ll = luLogs(), tk = kShift(0), fd = feedSum(bl.filter(x => kAuto(x.at) === tk)), ld = luDay(ll.filter(x => kAuto(x.at) === tk));
+  const due = zorgMedList().filter(x => x.kind === 'now');
+  return `<div class="tile static"><small>Laatste voeding</small><b>${bl[0] ? bvTxt(bl[0]) : '–'}</b><small>${bl[0] ? whenTxt(bl[0].at) + ' · ' + ago(bl[0].at) : 'nog niets genoteerd'}</small>${fd.n ? `<small>vandaag ${fd.tot} ml in ${fd.n}×</small>` : ''}</div>
+    <div class="tile static"><small>Laatste luier</small><b>${ll[0] ? luTxt(ll[0]) : '–'}</b><small>${ll[0] ? whenTxt(ll[0].at) + ' · ' + ago(ll[0].at) : 'nog niets genoteerd'}</small>${ld.n ? `<small>vandaag ${ld.n} · plas ${ld.plas} · poep ${ld.poep}</small>` : ''}</div>
+    <div class="tile static zmedtile${due.length ? ' due' : ''}"><small>Medicatie</small><b>${due.length ? due.length + ' aan de beurt' : 'Niets aan de beurt'}</b>${due.length ? `<small>${due.map(x => esc(x.m.name)).join(', ')}</small>` : ''}</div>`;
+}
+function zorgHTML() {
+  const last = bvLogs().find(x => x.so != null || x.fl != null), ms = MEAS.filter(m => measOn(m[0]));
+  const F = { w: ['Gewicht (gram)', 'numeric'], len: ['Lengte (cm)', 'decimal'], head: ['Hoofdomtrek (cm)', 'decimal'], temp: ['Temperatuur (°C)', 'decimal'] };
+  const ml = (k, label) => `<div class="zrow"><span>${label}</span><button type="button" class="btn zstep" data-act="zorgstep" data-v="${k}:-5" aria-label="${label}: 5 ml minder">−</button>
+    <input name="${k}" type="number" inputmode="numeric" min="0" max="500" step="1" placeholder="ml" aria-label="${label} in ml"><button type="button" class="btn zstep" data-act="zorgstep" data-v="${k}:5" aria-label="${label}: 5 ml meer">＋</button></div>`;
+  return `<div class="zhead"><button class="btn back" data-act="faseback">← Start</button><h2 class="sithead"><span>🧸</span> Verzorgen</h2></div>
+    <p class="subhead">Leg na het verschonen of voeden alles in één keer vast. Vink aan en vul in wat van toepassing is; de rest laat je leeg.</p>
+    <div class="zorg">
+      <div class="tiles ztiles" id="zorgStatus">${zorgStatusHTML()}</div>
+      <form id="zorgForm" autocomplete="off">
+        <div class="zc zc2">
+          <div class="card zcard"><h3>🧷 Luier</h3><div class="ztog"><button type="button" class="btn ztg" data-act="zorgtog" data-v="plas" aria-pressed="false">💧 Plas</button><button type="button" class="btn ztg" data-act="zorgtog" data-v="poep" aria-pressed="false">💩 Poep</button></div></div>
+          <div class="card zcard"><h3>🤱 Voeding</h3>${ml('so', 'Sonde')}${ml('fl', 'Fles')}${ml('ml', 'Borst')}
+            ${last ? `<button type="button" class="btn addrow" data-act="zorglast">↺ Zoals vorige keer: ${feedParts(0, last.fl, last.so)} ml</button>` : ''}
+            <p class="hint">Per borst invullen of alleen de duur noteren kan bij Voeding.</p></div>
+        </div>
+        <div class="zc zc3">
+          <div class="card zcard"><h3>💊 Medicatie</h3><div id="zorgMeds">${zorgMedsHTML()}</div></div>
+          ${ms.length ? `<div class="card zcard"><h3>⚖️ Meten</h3><div class="${ms.length === 1 ? 'grid1' : 'grid2'}">${ms.map(([k]) => `<label class="f">${F[k][0]}<input name="${k}" type="text" inputmode="${F[k][1]}" autocomplete="off"></label>`).join('')}</div></div>` : ''}
+          <div class="card zcard"><label class="f">Notitie voor het logboek (mag leeg)<input name="text" type="text" maxlength="300" autocomplete="off"></label>
+            <div class="zwhen"><span>🕒 Tijdstip: <b id="zorgNow">nu</b></span><button type="button" class="btn" data-act="zorgat">Ander tijdstip</button></div>
+            <label class="f zorgat" hidden>Wanneer<input name="at" type="datetime-local"></label></div>
+          <button class="btn pow bigadd zsave" type="submit">✓ Opslaan</button>
+        </div>
+      </form>
+      <div class="card zdev"><h3>📱 Dit toestel</h3>
+        ${wakeCan() ? `<label class="switch"><input type="checkbox" id="zorgWake" ${localStorage.getItem('bp:zorgwake') === '1' ? 'checked' : ''}> Scherm aan houden op dit scherm</label>` : ''}
+        <label class="switch"><input type="checkbox" id="zorgStart" ${localStorage.getItem('bp:startzorg') === '1' ? 'checked' : ''}> De app hier laten openen</label>
+        <p class="hint">Handig voor een tablet in de babykamer. Geldt alleen voor dit toestel; seintjes en meldingen stel je ook per toestel in.</p></div>
+    </div>`;
+}
+function zorgRefresh() { const a = $('#zorgStatus'), b = $('#zorgMeds'); if (a) a.innerHTML = zorgStatusHTML(); if (b) b.innerHTML = zorgMedsHTML(); }
+function zorgSave(f) {
+  const d = new FormData(f), t = now(), custom = !f.querySelector('.zorgat').hidden, at = custom ? new Date(d.get('at')).getTime() : t;
+  if (!at) { toast('Vul het tijdstip in'); return; }
+  if (at > t + 5 * 6e4) { toast('Dat tijdstip ligt in de toekomst'); return; }
+  const num = k => { const v = String(d.get(k) || '').trim(); return v === '' ? null : Math.round(+v.replace(',', '.')); }, okv = v => v == null || (v >= 0 && v <= 500);
+  const so = num('so'), fl = num('fl'), ml = num('ml');
+  if (!okv(so) || !okv(fl) || !okv(ml)) { toast('Vul een aantal ml tussen 0 en 500 in'); return; }
+  const on = k => f.querySelector(`.ztg[data-v=${k}]`).getAttribute('aria-pressed') === 'true', plas = on('plas'), poep = on('poep');
+  const medIds = [...f.querySelectorAll('[data-zmed]:checked')].map(e => e.dataset.zmed).filter(id => state.notes[id] && !state.notes[id].del);
+  const pos = k => { if (!f.elements[k]) return null; const v = numNL(d.get(k)); return v != null && v > 0 ? v : null; };
+  if (pos('temp') != null && (pos('temp') < 30 || pos('temp') > 45)) { toast('Vul de temperatuur in graden in, bijvoorbeeld 36,8'); return; }
+  const mtxt = [pos('w') != null ? 'Gewicht ' + fmtG(Math.round(pos('w'))) : '', pos('len') != null ? 'lengte ' + fmtCm(pos('len')) : '', pos('head') != null ? 'hoofdomtrek ' + fmtCm(pos('head')) : '', pos('temp') != null ? 'temperatuur ' + fmtT(pos('temp')) : ''].filter(Boolean).join(', ');
+  const text = (d.get('text') || '').trim(), feed = so != null || fl != null || ml != null;
+  if (!plas && !poep && !feed && !medIds.length && !mtxt && !text) { toast('Vink of vul eerst iets in'); return; }
+  const made = [], bits = [], add = rec => { const id = uid(); state.notes[id] = { ...stamp(), ...rec, id, at, upd: t }; made.push(id); return state.notes[id]; };
+  if (plas || poep) bits.push(luTxt(add({ sit: LU, kind: 'luier', plas, poep, text: '' })).toLowerCase());
+  if (feed) { const x = add({ sit: BV, kind: 'bv', ml, l: null, r: null, fl, so, min: 0, side: '', text: '' }); bits.push(`${feedTot(x)} ml voeding`); }
+  for (const id of medIds) { const m = state.notes[id]; add({ sit: MEDLOG, kind: 'log', med: id, name: m.name, dose: m.dose || '' }); bits.push(m.name); }
+  if (mtxt || text) { add({ sit: LOG, kind: 'log', addedAt: t, text: text || mtxt, w: pos('w') != null ? Math.round(pos('w')) : null, len: pos('len'), head: pos('head'), temp: pos('temp') }); bits.push(mtxt ? mtxt.toLowerCase() : 'notitie'); if (mtxt && text) bits.push('notitie'); }
+  ui.zorgMeds = {}; ui.zorgFresh = true; commit();
+  toast(`✓ Genoteerd om ${hhmm(at)}: ${bits.join(' · ')}`, () => { for (const id of made) state.notes[id] = { ...state.notes[id], del: true, upd: newer(state.notes[id]) }; ui.zorgFresh = false; commit(); });
+}
+document.addEventListener('submit', e => { if (e.target.id !== 'zorgForm') return; e.preventDefault(); zorgSave(e.target); });
+document.addEventListener('change', e => { const el = e.target;
+  if (el.dataset && el.dataset.zmed) { ui.zorgMeds = ui.zorgMeds || {}; ui.zorgMeds[el.dataset.zmed] = el.checked; }
+  else if (el.id === 'zorgWake') { localStorage.setItem('bp:zorgwake', el.checked ? '1' : '0'); zorgWakeSync().then(() => toast(el.checked ? (zorgWakeErr ? 'Dit toestel laat de app het scherm niet aan houden (bijvoorbeeld door energiebesparing)' : 'Het scherm blijft aan zolang dit scherm open staat') : 'Scherm gaat weer vanzelf uit')); }
+  else if (el.id === 'zorgStart') { localStorage.setItem('bp:startzorg', el.checked ? '1' : '0'); toast(el.checked ? 'De app opent op dit toestel voortaan op Verzorgen' : 'De app opent op dit toestel weer op Start'); } });
+/* Scherm aan houden op het scherm Verzorgen: een eigen slot, los van dat van de kolftimer. */
+let zorgLock = null, zorgWakeErr = false, zorgWakeBusy = false;
+const zorgWakeWant = () => ui.tab === 'nu' && ui.fase === 'zorg' && localStorage.getItem('bp:zorgwake') === '1';
+async function zorgWakeSync() {
+  const drop = () => { if (zorgLock) { try { zorgLock.release(); } catch {} zorgLock = null; } };
+  if (!zorgWakeWant()) { drop(); return; }
+  if (zorgLock || zorgWakeBusy || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+  zorgWakeBusy = true; // twee aanvragen tegelijk zouden een slot opleveren dat nooit meer wordt vrijgegeven
+  try { zorgLock = await navigator.wakeLock.request('screen'); zorgWakeErr = false; zorgLock.addEventListener('release', () => { zorgLock = null; }); } catch { zorgWakeErr = true; }
+  zorgWakeBusy = false; if (!zorgWakeWant()) drop();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') zorgWakeSync(); });
 
 /* ───────── Luiers ─────────
    Tellen hoeveel natte luiers en poepluiers er per dag zijn. Eén tik noteert de luier van nu; de tijd aanpassen kan daarna.
@@ -4011,6 +4163,7 @@ function renderNu() {
   if (ui.fase === 'med') { el.innerHTML = medHTML(); return; }
   if (ui.fase === 'uk') { el.innerHTML = ukHTML(); return; }
   if (ui.fase === 'bv') { el.innerHTML = bvHTML(); return; }
+  if (ui.fase === 'zorg') { if (!ui.zorgFresh && el.querySelector('#zorgForm')) zorgRefresh(); else { ui.zorgFresh = false; el.innerHTML = zorgHTML(); } return; }
   if (ui.fase === 'lu') { el.innerHTML = luHTML(); return; }
   if (ui.fase === 'week') { el.innerHTML = weekHTML(); return; }
   if (ui.fase === 'log') { el.innerHTML = logHTML(); return; }
@@ -4037,6 +4190,7 @@ function renderNu() {
     ${ai ? '' : '<button class="btn addrow bornbtn" data-act="born">👶 De baby is geboren</button>'}
     ${ai ? '<h3 class="pkh todayh">Vandaag</h3>' : ''}
     <div class="tiles">
+      ${ai ? '<button class="tile wide zorgtile" data-act="zorg"><span class="em">🧸</span><span class="tw"><b>Verzorgen</b><small>luier, voeding en medicijn in één keer vastleggen</small></span><span class="plus">›</span></button>' : ''}
       ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide${ktimer() ? ' duetile' : ''}" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst${ktimer() ? ` · ⏱ ${tPaused(ktimer()) ? '⏸ ' : ''}<span data-ktimer="1">${tClock(ktimer())}</span>` : ''}</b>
         <small>${k.last ? `vandaag ${k.n >= kolfPlan().goal ? k.n + '× (minimum gehaald ✓)' : k.n + ' van ' + kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${(() => { const nx = nextPump(); return nx ? '<br>volgende: ' + nextTxt(nx) : ''; })()}</small></span><span class="plus">›</span></button>
         <div class="tileact"><button class="btn pow" data-act="kolfadd">＋ Kolfsessie noteren</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="kolf" aria-label="Kolfsessie inspreken">🎤</button>' : ''}</div>`; })() : ''}
@@ -4421,7 +4575,7 @@ function renderNav() {
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; el.classList.toggle('five', b); }
 }
 function navTo(v) {
-  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'uk', 'bv', 'lu', 'week', 'log', 'groei', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
+  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'uk', 'bv', 'lu', 'week', 'zorg', 'log', 'groei', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
   const same = vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit }) === vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit, ...ch });
   go(ch); if (same) window.scrollTo({ top: 0 }); if (v === 'foto') fotoUpload(true);
 }
@@ -4430,6 +4584,7 @@ function meerHTML() {
   return `<h2 class="sithead"><span>☰</span> Alles op een rij</h2>
     <p class="subhead">Hier vind je elk onderdeel van de app. Wat je elke dag gebruikt staat ook in de balk onderaan.</p>
     <h3 class="pkh">Elke dag</h3>
+    ${born() ? mrow('zorg', '🧸', 'Verzorgen', 'luier, voeding en medicijn in één keer') : ''}
     ${mrow('kolf', '🍼', 'Kolflijst', 'noteren, timer, dagritme en grafiek')}
     ${mrow('bv', '🤱', 'Voeding', 'aan de borst, fles en sonde, per keer')}
     ${mrow('lu', '🧷', 'Luiers', 'plas en poep per dag tellen')}
@@ -4820,6 +4975,11 @@ document.addEventListener('click', e => {
     case 'uk': go({ tab: 'nu', fase: 'uk' }); break;
     case 'bv': go({ tab: 'nu', fase: 'bv' }); break;
     case 'bvadd': openBv(); break;
+    case 'zorg': go({ tab: 'nu', fase: 'zorg' }); break;
+    case 'zorgtog': { const o = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', o ? 'true' : 'false'); el.classList.toggle('on', o); break; }
+    case 'zorgstep': { const [k, dv] = v.split(':'), inp = $(`#zorgForm [name=${k}]`); if (!inp) break; const nv = Math.max(0, Math.min(500, (Math.round(+inp.value) || 0) + (+dv))); inp.value = nv === 0 && +dv < 0 ? '' : nv; break; }
+    case 'zorglast': { const last = bvLogs().find(x => x.so != null || x.fl != null); if (!last) break; $('#zorgForm [name=so]').value = last.so != null ? last.so : ''; $('#zorgForm [name=fl]').value = last.fl != null ? last.fl : ''; toast('Ingevuld zoals vorige keer. Kijk of het klopt en tik op Opslaan.'); break; }
+    case 'zorgat': { const w = $('#zorgForm .zorgat'), showIt = w.hidden; w.hidden = !showIt; if (showIt) w.querySelector('input').value = locISO(now()); $('#zorgNow').textContent = showIt ? 'zelf gekozen' : 'nu'; el.textContent = showIt ? 'Toch nu' : 'Ander tijdstip'; break; }
     case 'lu': go({ tab: 'nu', fase: 'lu' }); break;
     case 'luquick': luAdd(v.includes('p'), v.includes('o')); break;
     case 'luadd': openLu(); break;
@@ -5056,7 +5216,7 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { isHome, setHome, weekText, luLogs, luAdd, measOn, setMeas, bvLogs, medInfo, meds, seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
+window.BabyApp = { zorgMedList, isHome, setHome, weekText, luLogs, luAdd, measOn, setMeas, bvLogs, medInfo, meds, seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
 setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); ukTick(); } }, 30000);
 fotoGC().then(() => setTimeout(() => fotoUpload(), 2500));
 if (pushMine()) pushCfg();
@@ -5068,7 +5228,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 setInterval(applyTheme, 60000);
 document.addEventListener('change', e => { if (e.target.id === 'medSein') { setMedSein(e.target.checked); toast(e.target.checked ? 'Seintje aan op dit toestel' : 'Seintje uit op dit toestel'); } });
 // "x min geleden" op de kolflijst en het startscherm actueel houden
-setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || ui.fase === 'med' || ui.fase === 'uk' || ui.fase === 'bv' || ui.fase === 'lu' || (!ui.fase && born()))) renderNu(); }, 60000);
+setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || ui.fase === 'med' || ui.fase === 'uk' || ui.fase === 'bv' || ui.fase === 'lu' || ui.fase === 'zorg' || (!ui.fase && born()))) renderNu(); zorgWakeSync(); }, 60000);
 
 /* ───────── Start ───────── */
 // Installeerbaar op Android. Op iPhone bewust niet: daar zou de lijstcode uit de link verloren gaan.
@@ -5082,6 +5242,7 @@ applyTheme();
 { const m0 = me(); if (m0) saveMe(m0.name, m0.ini); else showMe(); } // zet Amir/Mandy altijd op AK/MJ
 setNet(net);
 { const st = history.state; if (st && TABS.includes(st.tab)) { ui.tab = st.tab; ui.fase = st.fase || null; ui.sit = st.sit || null; }
+  else if (localStorage.getItem('bp:startzorg') === '1' && born() && me()) { ui.tab = 'nu'; ui.fase = 'zorg'; }
   try { history.replaceState({ ...viewOf(), from: st && st.from }, ''); } catch {} }
 showTab();
 render();
