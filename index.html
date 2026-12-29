@@ -964,6 +964,22 @@ button.mslot{cursor:pointer}
 .zdev .switch input{width:22px;height:22px;flex:none;margin:0}
 @media (max-width:899px){ .ztiles{grid-template-columns:1fr 1fr} .ztiles .zmedtile{grid-column:1/-1} }
 
+/* ============ v0.41: voedingsplan ============ */
+.fpcard{margin-top:12px}
+.fphead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fphead h3{margin:0}
+.fphead .btn{padding:8px 12px;font-size:14px}
+.fpmain{font-size:18px;font-weight:800;margin:10px 0 6px}
+.fpper{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 8px}
+.fpper span{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border:1px solid var(--line2);border-radius:10px;font-size:12.5px;color:var(--muted)}
+.fpper span b{color:var(--ink);font-size:14px}
+.fpnote{margin:4px 0;font-size:14.5px}
+.fpgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.fpgrid .f{margin:0;text-align:center;font-size:13px}
+.fpgrid .f input{text-align:center;padding:9px 2px}
+.zplan{margin:-2px 0 12px;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,var(--pow-a) 10%,transparent);font-size:14.5px;line-height:1.4}
+@media (min-width:900px){ .zplan{font-size:16px} }
+
 /* ============ Seizoenen en feestdagen: gemaakt door seasons.py, niet met de hand aanpassen ============ */
 html[data-season=lente]{--paper:#FDF5F8;--bg-a:#E8F0FF;--bg-b:#FDEFF4;--card2:#F7EDF6;--line:#EBDDE9;--line2:#D5C3D6;--muted:#5D6883;--orange:#F08FB3;--orange-d:#D45E8A;--orange-soft:#FFE2EC;--pow-a:#FFB9CF;--pow-b:#F08FB3;--pow-line:#D45E8A;--pow-ink:#4A1228;--pow-glow:rgba(212,94,138,0.4);--blue:#4878D0;--blue-soft:#DAE4F6;--lav:#A58BD6;--lav-soft:#EDE8F7;--hero-a:#CFE0FF;--hero-b:#FBE6EF;--hero-r1:rgba(240,143,179,0.42);--hero-r2:rgba(136,177,240,0.34)}
 html[data-theme=dark][data-season=lente]{--paper:#151226;--bg-a:#1B1832;--bg-b:#16101E;--card:#231F3D;--card2:#2D284E;--line:#393361;--line2:#4C457D;--chip:#393361;--muted:#A5AECB;--orange-d:#F08FB3;--orange-soft:#4E324B;--blue:#658ED8;--blue-soft:#2B3558;--lav:#A58BD6;--lav-soft:#3D3457;--hero-a:#352E61;--hero-b:#231F3D;--hero-r1:rgba(240,143,179,0.34);--hero-r2:rgba(136,177,240,0.26)}
@@ -1728,7 +1744,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.40.0', BUILD = '29 december 2026';
+const VERSION = '0.41.0', BUILD = '29 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2741,6 +2757,12 @@ function bvHTML() {
   logs.forEach(x => (byDay[kAuto(x.at)] = byDay[kAuto(x.at)] || []).push(x));
   const fs = k => feedSum(byDay[k] || []), sum = k => fs(k).tot, cnt = k => (byDay[k] || []).length, last = logs[0] || null;
   const parts = k => { const d = fs(k); return d.mixed ? feedParts(d.b, d.f, d.so) : ''; };
+  const fp = feedPlan(), fpd = fp ? fpDay(fp) : 0;
+  const planCard = fp ? `<div class="card fpcard"><div class="fphead"><h3>📋 Voedingsplan</h3><button class="btn" data-act="fpedit">Aanpassen</button></div>
+    <p class="fpmain">${fpTxt(fp)}</p>${fpPer(fp) ? `<div class="fpper">${fpMoments().map(m => `<span>${mm(m)}<b>${fpAt(fp, m)} ml</b></span>`).join('')}</div>` : ''}
+    ${fp.note ? `<p class="fpnote">${esc(fp.note)}</p>` : ''}
+    <p class="hint">Door jullie ingevuld${fp.since ? ' op ' + fmtDate(fp.since) : ''}. De app zet het plan alleen naast wat er genoteerd is.</p></div>`
+    : '<button class="btn addrow" data-act="fpedit">📋 Voedingsplan invullen (wat er per voeding is afgesproken)</button>';
   const lr = k => { const d = (byDay[k] || []).filter(bvSided); return d.length ? `${feedSum(byDay[k] || []).mixed ? 'aan de borst ' : ''}links ${d.reduce((s, x) => s + bvL(x), 0)} · rechts ${d.reduce((s, x) => s + bvR(x), 0)}` : ''; };
   const days = [...Array(7)].map((_, i) => kShift(i - 6)), tot = days.map(sum), mx = Math.max(1, ...tot);
   const chart = logs.length ? `<div class="card bvchart"><h3>📈 Per dag, laatste 7 dagen</h3><div class="kchart">${days.map((k, i) =>
@@ -2752,10 +2774,11 @@ function bvHTML() {
     <h2 class="sithead"><span>🤱</span> Voeding</h2>
     <p class="subhead">Noteer per voeding wat hij drinkt: aan de borst (bijvoorbeeld na het wegen voor en na de voeding), uit de fles en via de sonde. De app telt alleen op. Jullie zien allebei dezelfde lijst.</p>
     <div class="tiles">
-      <div class="tile static"><b>${sum(tk)} ml vandaag</b><small>${cnt(tk) ? (fs(tk).mixed ? cnt(tk) + (cnt(tk) === 1 ? ' voeding' : ' voedingen') : cnt(tk) + ' keer aan de borst') : 'nog niets genoteerd'}</small>${parts(tk) ? `<small>${parts(tk)}</small>` : ''}${lr(tk) ? `<small>${lr(tk)}</small>` : ''}${cnt(kShift(-1)) ? `<small>gisteren ${sum(kShift(-1))} ml in ${cnt(kShift(-1))} keer</small>` : ''}</div>
+      <div class="tile static"><b>${sum(tk)} ml vandaag</b><small>${cnt(tk) ? (fs(tk).mixed ? cnt(tk) + (cnt(tk) === 1 ? ' voeding' : ' voedingen') : cnt(tk) + ' keer aan de borst') : 'nog niets genoteerd'}</small>${parts(tk) ? `<small>${parts(tk)}</small>` : ''}${lr(tk) ? `<small>${lr(tk)}</small>` : ''}${fpd ? `<small>plan vandaag ${fpd} ml</small>` : ''}${cnt(kShift(-1)) ? `<small>gisteren ${sum(kShift(-1))} ml in ${cnt(kShift(-1))} keer</small>` : ''}</div>
       <div class="tile static"><b>${last ? bvTxt(last) : '–'}</b><small>${last ? 'laatste keer · ' + whenTxt(last.at) : 'laatste keer'}</small>${last ? `<small>${ago(last.at)}</small>` : ''}</div>
     </div>
     <button class="btn pow bigadd" data-act="bvadd">＋ Voeding noteren</button>
+    ${planCard}
     ${chart}
     ${Object.keys(byDay).sort().reverse().map(k => `<h3 class="pkh">${kLabel(k)} · ${cnt(k)}× · ${sum(k)} ml${parts(k) || lr(k) ? ` <small class="pkx">${[parts(k), lr(k)].filter(Boolean).join(' · ')}</small>` : ''}</h3>` + byDay[k].map(row).join('')).join('') || '<div class="empty">Nog niets genoteerd.</div>'}
     ${logs.length ? '<p class="hint">De productie per borst, kolven en aan de borst samen, staat bij Kolven → Verloop. Fles en sonde tellen daar niet in mee.</p>' : ''}
@@ -2803,6 +2826,58 @@ async function copyBv() {
   try { await navigator.clipboard.writeText(txt); toast('Overzicht gekopieerd.'); } catch { prompt('Kopieer het overzicht:', txt); }
 }
 
+/* ───────── Voedingsplan ─────────
+   Wat met het ziekenhuis, de kinderarts of het consultatiebureau is afgesproken: hoeveel ml per voeding en hoe vaak per dag. Jullie vullen
+   het zelf in; de app zet het alleen naast wat er genoteerd is. Geen advies, geen oordeel, en niets wordt aan de hand van het plan vooraf
+   ingevuld. Het plan geldt voor nu: bij eerdere dagen staat het er niet bij, omdat het toen anders kan zijn geweest.
+   checks.feedplan = { ml, n, per: { <minuut van het moment in het ritme>: ml }, note, since } */
+const feedPlan = () => { const r = state.checks.feedplan; return r && !r.del && (r.ml > 0 || (r.per && Object.keys(r.per).length)) ? r : null; };
+const fpMoments = () => kolfPlan().times.slice().sort((a, b) => a - b);
+const fpPer = p => !!(p && p.per && Object.keys(p.per).length);
+const fpAt = (p, min) => (p.per && p.per[min] != null ? p.per[min] : p.ml || 0);
+const fpN = p => (fpPer(p) ? fpMoments().length : p.n || 0);
+const fpDay = p => (fpPer(p) ? fpMoments().reduce((t, m) => t + fpAt(p, m), 0) : (p.ml || 0) * (p.n || 0));
+const fpNear = t => { const d = new Date(t), cur = d.getHours() * 60 + d.getMinutes(), ms = fpMoments(), dist = x => Math.min(Math.abs(x - cur), 1440 - Math.abs(x - cur)); return ms.length ? ms.reduce((b, m) => (dist(m) < dist(b) ? m : b), ms[0]) : null; };
+const fpNow = (p, t) => { if (!fpPer(p)) return { ml: p.ml || 0, at: null }; const m = fpNear(t); return { ml: m == null ? p.ml || 0 : fpAt(p, m), at: m }; };
+const fpTxt = p => (fpPer(p) ? `${fpN(p)} voedingen, samen ${fpDay(p)} ml per dag` : p.n ? `${p.n} × ${p.ml} ml = ${fpDay(p)} ml per dag` : `${p.ml} ml per voeding`);
+function openFeedPlan() {
+  const p = feedPlan(), ms = fpMoments();
+  $('#dlg').innerHTML = `<form id="fpForm"><h3>📋 Voedingsplan</h3>
+    <p class="hint">Vul in wat met het ziekenhuis, de kinderarts of het consultatiebureau is afgesproken. De app adviseert niet; hij zet jullie plan alleen naast wat er genoteerd is.</p>
+    <div class="grid2">
+      <label class="f">Per voeding (ml)<input name="ml" type="number" inputmode="numeric" min="1" max="500" step="1" value="${p && p.ml ? p.ml : ''}"></label>
+      <label class="f">Voedingen per dag<input name="n" type="number" inputmode="numeric" min="1" max="24" step="1" value="${p ? p.n || '' : ms.length}"></label>
+    </div>
+    <label class="switch"><input type="checkbox" name="perOn" id="fpPerOn" ${fpPer(p) ? 'checked' : ''}> De hoeveelheid verschilt per voedingsmoment</label>
+    <div id="fpPerBox" ${fpPer(p) ? '' : 'hidden'}><div class="fpgrid">${ms.map(m => `<label class="f"><span>${mm(m)}</span><input name="per_${m}" type="number" inputmode="numeric" min="0" max="500" step="1" placeholder="ml" value="${p && p.per && p.per[m] != null ? p.per[m] : ''}" aria-label="ml bij ${mm(m)}"></label>`).join('')}</div>
+      <p class="hint">De momenten komen uit jullie ritme (Kolven → Ritme instellen). Een leeg vak telt als de hoeveelheid per voeding hierboven. Het aantal per dag is dan het aantal momenten.</p></div>
+    <label class="f">Notitie (mag leeg)<input name="note" type="text" maxlength="160" value="${esc(p ? p.note || '' : '')}" placeholder="Bijvoorbeeld: afgesproken bij het ontslag, tot de volgende controle" autocomplete="off"></label>
+    <div class="actions">${p ? '<button type="button" class="btn danger left" data-act="fpdel">Plan weghalen</button>' : ''}<button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  showDlg();
+}
+function saveFeedPlan(f, d) {
+  const num = k => { const v = String(d.get(k) || '').trim(); return v === '' ? null : Math.round(+v.replace(',', '.')); };
+  const ml = num('ml'), n = num('n'), perOn = !!d.get('perOn'), ms = fpMoments(), per = {};
+  if (perOn) for (const m of ms) { const v = num('per_' + m); if (v != null) per[m] = v; }
+  if ([ml, ...Object.values(per)].some(v => v != null && !(v >= 0 && v <= 500)) || (n != null && !(n >= 1 && n <= 24))) { toast('Vul een aantal ml tussen 0 en 500 in, en 1 tot 24 voedingen per dag'); return false; }
+  const hasPer = Object.keys(per).length > 0;
+  if (!(ml > 0) && !(hasPer && ms.every(m => per[m] != null))) { toast(perOn ? 'Vul de hoeveelheid per voeding in, of bij elk moment een aantal ml' : 'Vul de hoeveelheid per voeding in'); return false; }
+  const r = state.checks.feedplan, same = r && !r.del && r.ml === ml && (r.n || null) === n && JSON.stringify(r.per || {}) === JSON.stringify(per);
+  state.checks.feedplan = { ...(r || {}), id: 'feedplan', del: false, ml: ml > 0 ? ml : null, n, per, note: (d.get('note') || '').trim(), since: same && r.since ? r.since : now(), upd: newer(r), ...stamp() };
+  commit(); return true;
+}
+document.addEventListener('change', e => { if (e.target.id === 'fpPerOn') { const b = $('#fpPerBox'); if (b) b.hidden = !e.target.checked; } });
+/* Op Verzorgen: het plan naast wat er nu is ingevuld. Alleen getallen, geen oordeel. */
+function zorgPlanTxt() {
+  const el = $('#zorgPlan'), f = $('#zorgForm'), p = feedPlan(); if (!el || !f) return;
+  if (!p) { el.hidden = true; return; }
+  const cw = f.querySelector('.zorgat'), t = cw && !cw.hidden ? new Date(f.elements.at.value).getTime() || now() : now(), pn = fpNow(p, t);
+  const v = k => { const x = Math.round(+String(f.elements[k].value || '').replace(',', '.')); return x > 0 ? x : 0; }, tot = v('so') + v('fl') + v('ml'), any = ['so', 'fl', 'ml'].some(k => String(f.elements[k].value).trim() !== '');
+  el.hidden = false;
+  el.innerHTML = `📋 Plan${pn.at != null ? ' bij ' + mm(pn.at) : ''}: <b>${pn.ml} ml</b>${pn.at == null ? ' per voeding' : ''}${any && pn.ml ? ` · ingevuld ${tot} ml · ${tot === pn.ml ? 'gelijk aan het plan' : tot < pn.ml ? `nog ${pn.ml - tot} ml tot het plan` : `${tot - pn.ml} ml meer dan het plan`}` : ''}`;
+}
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#zorgForm')) zorgPlanTxt(); });
+
 /* ───────── Verzorgen ─────────
    Eén scherm voor na het verschonen of voeden: luier, voeding, medicijn, meting en een notitie in één keer vastleggen. Elke regel komt op
    de plek waar hij anders ook komt (luiers, voeding, medicatie, logboek), met hetzelfde tijdstip. De app vult niets vooraf in: "zoals
@@ -2826,7 +2901,7 @@ function zorgMedsHTML() {
 function zorgStatusHTML() {
   const bl = bvLogs(), ll = luLogs(), tk = kShift(0), fd = feedSum(bl.filter(x => kAuto(x.at) === tk)), ld = luDay(ll.filter(x => kAuto(x.at) === tk));
   const due = zorgMedList().filter(x => x.kind === 'now');
-  return `<div class="tile static"><small>Laatste voeding</small><b>${bl[0] ? bvTxt(bl[0]) : '–'}</b><small>${bl[0] ? whenTxt(bl[0].at) + ' · ' + ago(bl[0].at) : 'nog niets genoteerd'}</small>${fd.n ? `<small>vandaag ${fd.tot} ml in ${fd.n}×</small>` : ''}</div>
+  return `<div class="tile static"><small>Laatste voeding</small><b>${bl[0] ? bvTxt(bl[0]) : '–'}</b><small>${bl[0] ? whenTxt(bl[0].at) + ' · ' + ago(bl[0].at) : 'nog niets genoteerd'}</small>${fd.n || (feedPlan() && fpDay(feedPlan())) ? `<small>${fd.n ? `vandaag ${fd.tot} ml in ${fd.n}×` : 'vandaag nog niets'}${feedPlan() && fpDay(feedPlan()) ? ' · plan ' + fpDay(feedPlan()) + ' ml' : ''}</small>` : ''}</div>
     <div class="tile static"><small>Laatste luier</small><b>${ll[0] ? luTxt(ll[0]) : '–'}</b><small>${ll[0] ? whenTxt(ll[0].at) + ' · ' + ago(ll[0].at) : 'nog niets genoteerd'}</small>${ld.n ? `<small>vandaag ${ld.n} · plas ${ld.plas} · poep ${ld.poep}</small>` : ''}</div>
     <div class="tile static zmedtile${due.length ? ' due' : ''}"><small>Medicatie</small><b>${due.length ? due.length + ' aan de beurt' : 'Niets aan de beurt'}</b>${due.length ? `<small>${due.map(x => esc(x.m.name)).join(', ')}</small>` : ''}</div>`;
 }
@@ -2842,7 +2917,7 @@ function zorgHTML() {
       <form id="zorgForm" autocomplete="off">
         <div class="zc zc2">
           <div class="card zcard"><h3>🧷 Luier</h3><div class="ztog"><button type="button" class="btn ztg" data-act="zorgtog" data-v="plas" aria-pressed="false">💧 Plas</button><button type="button" class="btn ztg" data-act="zorgtog" data-v="poep" aria-pressed="false">💩 Poep</button></div></div>
-          <div class="card zcard"><h3>🤱 Voeding</h3>${ml('so', 'Sonde')}${ml('fl', 'Fles')}${ml('ml', 'Borst')}
+          <div class="card zcard"><h3>🤱 Voeding</h3><p class="zplan" id="zorgPlan" hidden></p>${ml('so', 'Sonde')}${ml('fl', 'Fles')}${ml('ml', 'Borst')}
             ${last ? `<button type="button" class="btn addrow" data-act="zorglast">↺ Zoals vorige keer: ${feedParts(0, last.fl, last.so)} ml</button>` : ''}
             <p class="hint">Per borst invullen of alleen de duur noteren kan bij Voeding.</p></div>
         </div>
@@ -2861,7 +2936,7 @@ function zorgHTML() {
         <p class="hint">Handig voor een tablet in de babykamer. Geldt alleen voor dit toestel; seintjes en meldingen stel je ook per toestel in.</p></div>
     </div>`;
 }
-function zorgRefresh() { const a = $('#zorgStatus'), b = $('#zorgMeds'); if (a) a.innerHTML = zorgStatusHTML(); if (b) b.innerHTML = zorgMedsHTML(); }
+function zorgRefresh() { const a = $('#zorgStatus'), b = $('#zorgMeds'); if (a) a.innerHTML = zorgStatusHTML(); if (b) b.innerHTML = zorgMedsHTML(); zorgPlanTxt(); }
 function zorgSave(f) {
   const d = new FormData(f), t = now(), custom = !f.querySelector('.zorgat').hidden, at = custom ? new Date(d.get('at')).getTime() : t;
   if (!at) { toast('Vul het tijdstip in'); return; }
@@ -2976,7 +3051,7 @@ function weekText() {
   const line = r => { const bits = [r.w != null ? 'gewicht ' + fmtG(r.w) : '', r.f.n ? `voeding ${r.f.tot} ml in ${r.f.n}×${r.f.mixed ? ' (' + feedParts(r.f.b, r.f.f, r.f.so).replace(/ · /g, ', ') + ')' : ''}` : '',
     r.kn ? `gekolfd ${r.kml} ml in ${r.kn}×` : '', r.l.n ? `luiers ${r.l.n} (plas ${r.l.plas}, poep ${r.l.poep})` : ''].filter(Boolean);
     return `${wkDay(r.k)}: ${bits.join(' · ') || 'niets genoteerd'}`; };
-  return `Weekoverzicht ${weekTitle(d.days)}\n` + (ai ? `${ai.name ? ai.name + ', ' : ''}${fmtAge(ai.days)}\n` : '') + '\nPer dag\n' + d.rows.map(line).join('\n') +
+  return `Weekoverzicht ${weekTitle(d.days)}\n` + (ai ? `${ai.name ? ai.name + ', ' : ''}${fmtAge(ai.days)}\n` : '') + (feedPlan() ? `Voedingsplan nu: ${fpTxt(feedPlan())}${feedPlan().note ? ' (' + feedPlan().note + ')' : ''}\n` : '') + '\nPer dag\n' + d.rows.map(line).join('\n') +
     (d.temps.length ? '\n\nTemperatuur\n' + d.temps.map(t => `${wkDay(kAuto(t.at))} ${hhmm(t.at)}: ${fmtT(t.v)}`).join('\n') : '') +
     (d.medRows.length ? '\n\nMedicatie (aantal keer genoteerd)\n' + d.medRows.map(r => `${r.m.name}${r.m.dose ? ' · ' + r.m.dose : ''}: ${d.days.filter(k => r.by[k]).map(k => `${wkDay(k).split(' ').slice(0, 2).join(' ')} ${r.by[k].length}×`).join(', ')}`).join('\n') : '');
 }
@@ -2992,6 +3067,7 @@ function weekHTML() {
     ${d.any ? `<div class="card weekcard"><table class="wtab"><thead><tr><th scope="col">Dag</th>${showW ? '<th scope="col">Gewicht</th>' : ''}<th scope="col">Voeding</th><th scope="col">Gekolfd</th><th scope="col">Luiers</th></tr></thead><tbody>${d.rows.map(tr).join('')}</tbody></table></div>
     ${d.temps.length ? `<div class="card weekcard"><h3>🌡️ Temperatuur</h3><ul class="wlist">${d.temps.map(t => `<li><span>${wkDay(kAuto(t.at))} ${hhmm(t.at)}</span><b>${fmtT(t.v)}</b></li>`).join('')}</ul></div>` : ''}
     ${d.medRows.length ? `<div class="card weekcard"><h3>💊 Medicatie</h3><ul class="wlist">${d.medRows.map(r => `<li><span>${esc(r.m.name)}${r.m.dose ? ' · ' + esc(r.m.dose) : ''}</span><b>${d.days.filter(k => r.by[k]).length} van de 7 dagen genoteerd</b></li>`).join('')}</ul></div>` : ''}
+    ${feedPlan() ? `<div class="card weekcard"><h3>📋 Voedingsplan nu</h3><ul class="wlist"><li><span>${fpTxt(feedPlan())}</span></li></ul>${feedPlan().note ? `<p class="hint">${esc(feedPlan().note)}</p>` : ''}</div>` : ''}
     <div class="row weekbtns"><button class="btn pow" data-act="weekshare">📤 Delen</button><button class="btn" data-act="weekcopy">📋 Kopiëren</button></div>
     <p class="hint">Delen stuurt het overzicht als tekst, bijvoorbeeld via WhatsApp of mail. Wil je het verhaal, de grafieken en de foto's meesturen? Dat kan bij Logboek → Exporteren.</p>`
       : '<div class="empty">In deze week is niets genoteerd.</div>'}`;
@@ -4163,7 +4239,7 @@ function renderNu() {
   if (ui.fase === 'med') { el.innerHTML = medHTML(); return; }
   if (ui.fase === 'uk') { el.innerHTML = ukHTML(); return; }
   if (ui.fase === 'bv') { el.innerHTML = bvHTML(); return; }
-  if (ui.fase === 'zorg') { if (!ui.zorgFresh && el.querySelector('#zorgForm')) zorgRefresh(); else { ui.zorgFresh = false; el.innerHTML = zorgHTML(); } return; }
+  if (ui.fase === 'zorg') { if (!ui.zorgFresh && el.querySelector('#zorgForm')) zorgRefresh(); else { ui.zorgFresh = false; el.innerHTML = zorgHTML(); zorgPlanTxt(); } return; }
   if (ui.fase === 'lu') { el.innerHTML = luHTML(); return; }
   if (ui.fase === 'week') { el.innerHTML = weekHTML(); return; }
   if (ui.fase === 'log') { el.innerHTML = logHTML(); return; }
@@ -4199,7 +4275,7 @@ function renderNu() {
         return `<button class="tile wide${due.length ? ' duetile' : ''}" data-act="med"><span class="em">💊</span><span class="tw"><b>Medicatie</b><small>${line}</small></span><span class="plus">›</span></button>
         ${(() => { const act = ms.filter(x => x.i.due || (medMode(x.m) === 'every' && !medLogs(x.m.id).length)); return act.length ? `<div class="tileact">${act.map(x => `<button class="btn pow" data-act="medtake" data-id="${esc(x.m.id)}">✓ ${esc(x.m.name)} genomen</button>`).join('')}</div>` : ''; })()}`; })() : ''}
       ${ai ? (() => { const l = bvLogs(), tk = kShift(0), td = l.filter(x => kAuto(x.at) === tk), fd = feedSum(td), ml = fd.tot;
-        return `<button class="tile wide" data-act="bv"><span class="em">🤱</span><span class="tw"><b>Voeding</b><small>${td.length ? `vandaag ${ml} ml in ${td.length} keer${fd.mixed ? ' (' + feedParts(fd.b, fd.f, fd.so) + ')' : ''} · laatst ${whenTxt(l[0].at)}` : l.length ? `laatst ${bvTxt(l[0])} · ${whenTxt(l[0].at)}` : 'noteer wat hij drinkt: aan de borst, fles of sonde'}</small></span><span class="plus">›</span></button>
+        return `<button class="tile wide" data-act="bv"><span class="em">🤱</span><span class="tw"><b>Voeding</b><small>${td.length ? `vandaag ${ml} ml in ${td.length} keer${fd.mixed ? ' (' + feedParts(fd.b, fd.f, fd.so) + ')' : ''}${feedPlan() && fpDay(feedPlan()) ? ' · plan ' + fpDay(feedPlan()) + ' ml' : ''} · laatst ${whenTxt(l[0].at)}` : l.length ? `laatst ${bvTxt(l[0])} · ${whenTxt(l[0].at)}` : 'noteer wat hij drinkt: aan de borst, fles of sonde'}</small></span><span class="plus">›</span></button>
         <div class="tileact"><button class="btn" data-act="bvadd">＋ Noteren</button></div>`; })() : ''}
       ${ai ? (() => { const l = luLogs(), tk = kShift(0), d = luDay(l.filter(x => kAuto(x.at) === tk));
         return `<button class="tile wide" data-act="lu"><span class="em">🧷</span><span class="tw"><b>Luiers</b><small>${d.n ? `vandaag ${d.n} · plas ${d.plas} · poep ${d.poep} · laatst ${whenTxt(l[0].at)}` : l.length ? `laatst ${luTxt(l[0]).toLowerCase()} · ${whenTxt(l[0].at)}` : 'tel de natte luiers en de poepluiers per dag'}</small></span><span class="plus">›</span></button>
@@ -4975,11 +5051,13 @@ document.addEventListener('click', e => {
     case 'uk': go({ tab: 'nu', fase: 'uk' }); break;
     case 'bv': go({ tab: 'nu', fase: 'bv' }); break;
     case 'bvadd': openBv(); break;
+    case 'fpedit': openFeedPlan(); break;
+    case 'fpdel': { const r = state.checks.feedplan; if (r && confirm('Het voedingsplan weghalen? Wat er genoteerd is blijft staan.')) { state.checks.feedplan = { ...r, del: true, upd: newer(r), ...stamp() }; $('#dlg').close(); commit(); toast('Voedingsplan weggehaald'); } break; }
     case 'zorg': go({ tab: 'nu', fase: 'zorg' }); break;
     case 'zorgtog': { const o = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', o ? 'true' : 'false'); el.classList.toggle('on', o); break; }
-    case 'zorgstep': { const [k, dv] = v.split(':'), inp = $(`#zorgForm [name=${k}]`); if (!inp) break; const nv = Math.max(0, Math.min(500, (Math.round(+inp.value) || 0) + (+dv))); inp.value = nv === 0 && +dv < 0 ? '' : nv; break; }
-    case 'zorglast': { const last = bvLogs().find(x => x.so != null || x.fl != null); if (!last) break; $('#zorgForm [name=so]').value = last.so != null ? last.so : ''; $('#zorgForm [name=fl]').value = last.fl != null ? last.fl : ''; toast('Ingevuld zoals vorige keer. Kijk of het klopt en tik op Opslaan.'); break; }
-    case 'zorgat': { const w = $('#zorgForm .zorgat'), showIt = w.hidden; w.hidden = !showIt; if (showIt) w.querySelector('input').value = locISO(now()); $('#zorgNow').textContent = showIt ? 'zelf gekozen' : 'nu'; el.textContent = showIt ? 'Toch nu' : 'Ander tijdstip'; break; }
+    case 'zorgstep': { const [k, dv] = v.split(':'), inp = $(`#zorgForm [name=${k}]`); if (!inp) break; const nv = Math.max(0, Math.min(500, (Math.round(+inp.value) || 0) + (+dv))); inp.value = nv === 0 && +dv < 0 ? '' : nv; zorgPlanTxt(); break; }
+    case 'zorglast': { const last = bvLogs().find(x => x.so != null || x.fl != null); if (!last) break; $('#zorgForm [name=so]').value = last.so != null ? last.so : ''; $('#zorgForm [name=fl]').value = last.fl != null ? last.fl : ''; zorgPlanTxt(); toast('Ingevuld zoals vorige keer. Kijk of het klopt en tik op Opslaan.'); break; }
+    case 'zorgat': { const w = $('#zorgForm .zorgat'), showIt = w.hidden; w.hidden = !showIt; if (showIt) w.querySelector('input').value = locISO(now()); $('#zorgNow').textContent = showIt ? 'zelf gekozen' : 'nu'; el.textContent = showIt ? 'Toch nu' : 'Ander tijdstip'; zorgPlanTxt(); break; }
     case 'lu': go({ tab: 'nu', fase: 'lu' }); break;
     case 'luquick': luAdd(v.includes('p'), v.includes('o')); break;
     case 'luadd': openLu(); break;
@@ -5099,6 +5177,7 @@ $('#dlg').addEventListener('submit', e => {
   const f = e.target, d = new FormData(f);
   if (f.id === 'exportForm') { openReport({ from: d.get('from') || '', to: d.get('to') || '', notes: !!d.get('notes'), charts: !!d.get('charts'), names: !!d.get('names'), fotos: !!d.get('fotos') }); }
   else if (f.id === 'logForm') { if (saveLog(f, d)) { $('#dlg').close(); commit(); toast('Opgeslagen in het logboek'); } }
+  else if (f.id === 'fpForm') { if (saveFeedPlan(f, d)) { $('#dlg').close(); toast('✓ Voedingsplan opgeslagen. De ander ziet het ook.'); } }
   else if (f.id === 'luForm') { const edit = !!f.dataset.id; if (saveLu(f, d)) { $('#dlg').close(); toast(edit ? 'Aangepast' : '✓ Genoteerd'); } }
   else if (f.id === 'bvForm') { const edit = !!f.dataset.id; if (saveBv(f, d)) { $('#dlg').close(); toast(edit ? 'Aangepast' : '✓ Genoteerd'); } }
   else if (f.id === 'ukItemForm') { const x = state.notes[f.dataset.id], nm = (d.get('name') || '').trim().slice(0, 40); if (x && nm) { state.notes[x.id] = { ...x, name: nm, upd: newer(x) }; $('#dlg').close(); commit(); } }
@@ -5216,7 +5295,7 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { zorgMedList, isHome, setHome, weekText, luLogs, luAdd, measOn, setMeas, bvLogs, medInfo, meds, seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
+window.BabyApp = { feedPlan, fpDay, zorgMedList, isHome, setHome, weekText, luLogs, luAdd, measOn, setMeas, bvLogs, medInfo, meds, seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
 setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); ukTick(); } }, 30000);
 fotoGC().then(() => setTimeout(() => fotoUpload(), 2500));
 if (pushMine()) pushCfg();
