@@ -1029,6 +1029,29 @@ details.zdev[open]>summary{margin-bottom:12px}
   main:has(.zlog){max-width:900px}
 }
 
+/* ============ v0.44: een heel moment aanpassen in het scherm van Verzorgen ============ */
+.zeditcard{margin-bottom:14px;border-color:var(--orange);box-shadow:0 0 0 3px color-mix(in srgb,var(--orange) 20%,transparent),var(--shadow)}
+.zeditcard small{display:block;font-size:13px;font-weight:800;color:var(--muted)}
+.zeditcard b{display:block;font-size:22px;margin:2px 0 6px}
+.zeditcard p{margin:0;font-size:14px;color:var(--muted);line-height:1.4}
+.zeditbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.zcard textarea{width:100%}
+.zlhead .btn.pow{padding:8px 14px;font-size:14px}
+@media (min-width:900px){ .zorg .zeditcard{grid-column:1;grid-row:1} }
+.zcard label.zmed{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:15px}
+.zdev label.switch{display:flex;align-items:center;gap:10px}
+@media (min-width:900px){
+  .zorg .zc3{grid-column:3;grid-row:1}
+  .zorg .zc4{grid-column:3;grid-row:2/5}
+  .zorg.zediting .zc3{grid-row:1/5}
+  .zorg.zediting .zc4{grid-column:1;grid-row:3/5}
+  .zorg.zediting .zeditcard{margin-bottom:12px;padding-top:12px;padding-bottom:12px}
+  .zorg.zediting .zeditcard p{display:none}
+  .zorg.zediting .zsave{padding:16px;font-size:19px}
+  .zorg.zediting .zeditbtns{grid-template-columns:1fr 1.5fr;margin-top:8px}
+  .zorg.zediting .zeditbtns .btn{padding:10px 6px;font-size:14.5px}
+}
+
 /* ============ Seizoenen en feestdagen: gemaakt door seasons.py, niet met de hand aanpassen ============ */
 html[data-season=lente]{--paper:#FDF5F8;--bg-a:#E8F0FF;--bg-b:#FDEFF4;--card2:#F7EDF6;--line:#EBDDE9;--line2:#D5C3D6;--muted:#5D6883;--orange:#F08FB3;--orange-d:#D45E8A;--orange-soft:#FFE2EC;--pow-a:#FFB9CF;--pow-b:#F08FB3;--pow-line:#D45E8A;--pow-ink:#4A1228;--pow-glow:rgba(212,94,138,0.4);--blue:#4878D0;--blue-soft:#DAE4F6;--lav:#A58BD6;--lav-soft:#EDE8F7;--hero-a:#CFE0FF;--hero-b:#FBE6EF;--hero-r1:rgba(240,143,179,0.42);--hero-r2:rgba(136,177,240,0.34)}
 html[data-theme=dark][data-season=lente]{--paper:#151226;--bg-a:#1B1832;--bg-b:#16101E;--card:#231F3D;--card2:#2D284E;--line:#393361;--line2:#4C457D;--chip:#393361;--muted:#A5AECB;--orange-d:#F08FB3;--orange-soft:#4E324B;--blue:#658ED8;--blue-soft:#2B3558;--lav:#A58BD6;--lav-soft:#3D3457;--hero-a:#352E61;--hero-b:#231F3D;--hero-r1:rgba(240,143,179,0.34);--hero-r2:rgba(136,177,240,0.26)}
@@ -1793,7 +1816,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.43.0', BUILD = '31 december 2026';
+const VERSION = '0.44.0', BUILD = '31 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2956,7 +2979,10 @@ function zorgMedList() {
     return i.due && !(m.max24 && i.c24 >= m.max24) ? { m, kind: 'now', t: i.next } : null; }).filter(Boolean);
 }
 function zorgMedsHTML() {
-  const l = zorgMedList(), nm = m => `${esc(m.name)}${m.dose ? ' · ' + esc(m.dose) : ''}`;
+  const nm = m => `${esc(m.name)}${m.dose ? ' · ' + esc(m.dose) : ''}`;
+  // Een moment aanpassen: alle medicijnen staan er, aangevinkt wat bij dit moment genoteerd is.
+  if (ui.zorgEdit) return meds().map(m => `<label class="zmed"><input type="checkbox" data-zmed="${esc(m.id)}" ${ui.zorgMeds && ui.zorgMeds[m.id] ? 'checked' : ''}><span class="zb"><b>${nm(m)}</b><small>${ui.zorgEdit.meds[m.id] ? 'genoteerd bij dit moment' : 'niet bij dit moment'}</small></span></label>`).join('') || '<p class="hint znone">Er staan geen medicijnen in de lijst.</p>';
+  const l = zorgMedList();
   return (l.map(x => x.kind === 'done'
     ? `<div class="zmed done"><span class="zcheck">✓</span><span class="zb"><b>${nm(x.m)}</b><small>${medMode(x.m) === 'feed' ? 'gegeven' : 'genoteerd'} om ${whenTxt(x.t)}</small></span></div>`
     : `<label class="zmed ${x.kind}"><input type="checkbox" data-zmed="${esc(x.m.id)}" ${ui.zorgMeds && ui.zorgMeds[x.m.id] ? 'checked' : ''}><span class="zb"><b>${nm(x.m)}</b><small>${x.kind === 'now' ? 'nu aan de beurt (sinds ' + whenTxt(x.t) + ')' : 'om ' + hhmm(x.t)}</small></span></label>`).join('')
@@ -2973,16 +2999,19 @@ function zorgStatusHTML() {
 function zorgHTML() {
   // Temperatuur staat hier altijd klaar, tenzij jullie hem bij "Wat meten we?" zelf hebben uitgezet. Na de eerste meting staat hij overal aan.
   const mr = state.checks.measures, tempOff = mr && !mr.del && mr.on && mr.on.temp === false;
-  const last = bvLogs().find(x => x.so != null || x.fl != null), ms = MEAS.filter(m => measOn(m[0]) || (m[0] === 'temp' && !tempOff));
+  const E = ui.zorgEdit || null, elog = E && E.log && state.notes[E.log] ? state.notes[E.log] : null;
+  const last = E ? null : bvLogs().find(x => x.so != null || x.fl != null), ms = MEAS.filter(m => measOn(m[0]) || (m[0] === 'temp' && !tempOff) || (elog && elog[m[0]] != null && elog[m[0]] !== ''));
   const bn = (k, unit, lab, max) => `<input name="${k}" type="number" inputmode="numeric" min="0" max="${max}" step="1" placeholder="${unit}" aria-label="${lab}">`;
   const F = { w: ['Gewicht (gram)', 'numeric'], len: ['Lengte (cm)', 'decimal'], head: ['Hoofdomtrek (cm)', 'decimal'], temp: ['Temperatuur (°C)', 'decimal'] };
   const ml = (k, label) => `<div class="zrow"><span>${label}</span><button type="button" class="btn zstep" data-act="zorgstep" data-v="${k}:-5" aria-label="${label}: 5 ml minder">−</button>
     <input name="${k}" type="number" inputmode="numeric" min="0" max="500" step="1" placeholder="ml" aria-label="${label} in ml"><button type="button" class="btn zstep" data-act="zorgstep" data-v="${k}:5" aria-label="${label}: 5 ml meer">＋</button></div>`;
-  return `<div class="zhead"><button class="btn back" data-act="faseback">← Start</button><h2 class="sithead"><span>🧸</span> Verzorgen</h2><button class="btn zlbtn zl-w" data-act="zorglog">🕒 Eerder genoteerd</button></div>
+  return `${E ? `<div class="zhead"><button class="btn back" data-act="zorglog">← Eerder genoteerd</button><h2 class="sithead"><span>✏️</span> Moment aanpassen</h2></div>`
+    : `<div class="zhead"><button class="btn back" data-act="faseback">← Start</button><h2 class="sithead"><span>🧸</span> Verzorgen</h2><button class="btn zlbtn zl-w" data-act="zorglog">🕒 Eerder genoteerd</button></div>
     <p class="subhead">Leg na het verschonen of voeden alles in één keer vast. Vink aan en vul in wat van toepassing is; de rest laat je leeg.</p>
-    <button class="btn addrow zlbtn zl-p" data-act="zorglog">🕒 Eerder genoteerd: aanpassen of verwijderen</button>
-    <div class="zorg">
-      <div class="tiles ztiles" id="zorgStatus">${zorgStatusHTML()}</div>
+    <button class="btn addrow zlbtn zl-p" data-act="zorglog">🕒 Eerder genoteerd: aanpassen of verwijderen</button>`}
+    <div class="zorg${E ? ' zediting' : ''}">
+      ${E ? `<div class="card zeditcard"><small>Je past aan</small><b>${kLabel(kAuto(E.at))} · ${hhmm(E.at)}</b><p>Verbeter wat er staat of vul iets bij. Wat je leegmaakt of uitvinkt, wordt bij dit moment weggehaald.</p></div>`
+        : `<div class="tiles ztiles" id="zorgStatus">${zorgStatusHTML()}</div>`}
       <form id="zorgForm" autocomplete="off">
         <div class="zc zc1">
           <div class="card zcard"><h3>🧷 Luier</h3><div class="ztog"><button type="button" class="btn ztg" data-act="zorgtog" data-v="plas" aria-pressed="false">💧 Plas</button><button type="button" class="btn ztg" data-act="zorgtog" data-v="poep" aria-pressed="false">💩 Poep</button></div></div>
@@ -2999,43 +3028,101 @@ function zorgHTML() {
         <div class="zc zc3">
           <div class="card zcard"><h3>💊 Medicatie</h3><div id="zorgMeds">${zorgMedsHTML()}</div></div>
           ${ms.length ? `<div class="card zcard"><h3>⚖️ Meten</h3><div class="${ms.length === 1 ? 'grid1' : 'grid2'}">${ms.map(([k]) => `<label class="f">${F[k][0]}<input name="${k}" type="text" inputmode="${F[k][1]}" autocomplete="off"></label>`).join('')}</div></div>` : ''}
-          <div class="card zcard"><label class="f">Notitie voor het logboek (mag leeg)<input name="text" type="text" maxlength="300" autocomplete="off"></label>
-            <div class="zwhen"><span>🕒 Tijdstip: <b id="zorgNow">nu</b></span><button type="button" class="btn" data-act="zorgat">Ander tijdstip</button></div>
-            <label class="f zorgat" hidden>Wanneer<input name="at" type="datetime-local"></label></div>
-          <button class="btn pow bigadd zsave" type="submit">✓ Opslaan</button>
+        </div>
+        <div class="zc zc4">
+          <div class="card zcard"><label class="f">Notitie voor het logboek (mag leeg)${E ? '<textarea name="text" rows="2" maxlength="2000"></textarea>' : '<input name="text" type="text" maxlength="300" autocomplete="off">'}</label>
+            ${E ? '' : '<div class="zwhen"><span>🕒 Tijdstip: <b id="zorgNow">nu</b></span><button type="button" class="btn" data-act="zorgat">Ander tijdstip</button></div>'}
+            <label class="f zorgat" ${E ? '' : 'hidden'}>${E ? 'Tijdstip van dit moment' : 'Wanneer'}<input name="at" type="datetime-local"></label></div>
+          <button class="btn pow bigadd zsave" type="submit">${E ? '✓ Wijzigingen opslaan' : '✓ Opslaan'}</button>
+          ${E ? '<div class="zeditbtns"><button type="button" class="btn" data-act="zorglog">Annuleren</button><button type="button" class="btn danger" data-act="zorgeditdel">Moment verwijderen</button></div>' : ''}
         </div>
       </form>
-      <details class="card zdev"><summary>📱 Instellingen voor dit toestel</summary>
+      ${E ? '<!--' : ''}<details class="card zdev"><summary>📱 Instellingen voor dit toestel</summary>
         ${wakeCan() ? `<label class="switch"><input type="checkbox" id="zorgWake" ${localStorage.getItem('bp:zorgwake') === '1' ? 'checked' : ''}> Scherm aan houden op dit scherm</label>` : ''}
         <label class="switch"><input type="checkbox" id="zorgStart" ${localStorage.getItem('bp:startzorg') === '1' ? 'checked' : ''}> De app hier laten openen</label>
-        <p class="hint">Handig voor een tablet in de babykamer. Geldt alleen voor dit toestel; seintjes en meldingen stel je ook per toestel in.</p></details>
+        <p class="hint">Handig voor een tablet in de babykamer. Geldt alleen voor dit toestel; seintjes en meldingen stel je ook per toestel in.</p></details>${E ? '-->' : ''}
     </div>`;
 }
 function zorgRefresh() { const a = $('#zorgStatus'), b = $('#zorgMeds'); if (a) a.innerHTML = zorgStatusHTML(); if (b) b.innerHTML = zorgMedsHTML(); zorgPlanTxt(); }
-function zorgSave(f) {
+/* Het formulier uitlezen en controleren; geeft null (met een melding) als er iets niet klopt. */
+function zorgRead(f, old) {
   const d = new FormData(f), t = now(), custom = !f.querySelector('.zorgat').hidden, at = custom ? new Date(d.get('at')).getTime() : t;
-  if (!at) { toast('Vul het tijdstip in'); return; }
-  if (at > t + 5 * 6e4) { toast('Dat tijdstip ligt in de toekomst'); return; }
+  if (!at) { toast('Vul het tijdstip in'); return null; }
+  if (at > t + 5 * 6e4) { toast('Dat tijdstip ligt in de toekomst'); return null; }
   const num = k => { const v = String(d.get(k) || '').trim(); return v === '' ? null : Math.round(+v.replace(',', '.')); }, okv = v => v == null || (v >= 0 && v <= 500);
   const so = num('so'), fl = num('fl'), bl = num('l'), br = num('r'), btot = num('ml'), mn = k => Math.round(+d.get(k)) || 0;
-  if (![so, fl, bl, br, btot].every(okv)) { toast('Vul een aantal ml tussen 0 en 500 in'); return; }
-  if (mn('lmin') > 180 || mn('rmin') > 180 || mn('lmin') < 0 || mn('rmin') < 0) { toast('Vul een duur tussen 0 en 180 minuten in'); return; }
-  const br8 = bvBreast(bl, br, btot, mn('lmin'), mn('rmin'), 0); if (br8.err) { toast(br8.err); return; }
-  const ml = br8.ml;
-  const on = k => f.querySelector(`.ztg[data-v=${k}]`).getAttribute('aria-pressed') === 'true', plas = on('plas'), poep = on('poep');
-  const medIds = [...f.querySelectorAll('[data-zmed]:checked')].map(e => e.dataset.zmed).filter(id => state.notes[id] && !state.notes[id].del);
+  if (![so, fl, bl, br, btot].every(okv)) { toast('Vul een aantal ml tussen 0 en 500 in'); return null; }
+  if (mn('lmin') > 180 || mn('rmin') > 180 || mn('lmin') < 0 || mn('rmin') < 0) { toast('Vul een duur tussen 0 en 180 minuten in'); return null; }
+  // Een hele duur zonder verdeling per borst (ingevuld op de pagina Voeding) staat niet in dit formulier: die blijft bij aanpassen behouden.
+  const br8 = bvBreast(bl, br, btot, mn('lmin'), mn('rmin'), old && !bvPerMin(old) ? old.min || 0 : 0); if (br8.err) { toast(br8.err); return null; }
+  if (old && old.l == null && bl == null && br == null && !br8.lmin && !br8.rmin) br8.side = old.side || '';
+  const on = k => f.querySelector(`.ztg[data-v=${k}]`).getAttribute('aria-pressed') === 'true';
   const pos = k => { if (!f.elements[k]) return null; const v = numNL(d.get(k)); return v != null && v > 0 ? v : null; };
-  if (pos('temp') != null && (pos('temp') < 30 || pos('temp') > 45)) { toast('Vul de temperatuur in graden in, bijvoorbeeld 36,8'); return; }
+  if (pos('temp') != null && (pos('temp') < 30 || pos('temp') > 45)) { toast('Vul de temperatuur in graden in, bijvoorbeeld 36,8'); return null; }
   const mtxt = [pos('w') != null ? 'Gewicht ' + fmtG(Math.round(pos('w'))) : '', pos('len') != null ? 'lengte ' + fmtCm(pos('len')) : '', pos('head') != null ? 'hoofdomtrek ' + fmtCm(pos('head')) : '', pos('temp') != null ? 'temperatuur ' + fmtT(pos('temp')) : ''].filter(Boolean).join(', ');
-  const text = (d.get('text') || '').trim(), feed = so != null || fl != null || ml != null || br8.min > 0;
+  return { at, t, so, fl, br8, ml: br8.ml, plas: on('plas'), poep: on('poep'), mtxt, text: (d.get('text') || '').trim(), feed: so != null || fl != null || br8.ml != null || br8.min > 0,
+    meas: { w: pos('w') != null ? Math.round(pos('w')) : null, len: pos('len'), head: pos('head'), temp: pos('temp') },
+    medOn: Object.fromEntries([...f.querySelectorAll('[data-zmed]')].map(e => [e.dataset.zmed, e.checked])) };
+}
+function zorgSave(f) {
+  if (ui.zorgEdit) return zorgSaveEdit(f);
+  const v = zorgRead(f); if (!v) return;
+  const { at, t, so, fl, br8, plas, poep, mtxt, text, feed } = v, medIds = Object.keys(v.medOn).filter(id => v.medOn[id] && state.notes[id] && !state.notes[id].del);
   if (!plas && !poep && !feed && !medIds.length && !mtxt && !text) { toast('Vink of vul eerst iets in'); return; }
   const made = [], bits = [], add = rec => { const id = uid(); state.notes[id] = { ...stamp(), ...rec, id, at, upd: t }; made.push(id); return state.notes[id]; };
   if (plas || poep) bits.push(luTxt(add({ sit: LU, kind: 'luier', plas, poep, text: '' })).toLowerCase());
   if (feed) { const x = add({ sit: BV, kind: 'bv', ...br8, fl, so, text: '' }); bits.push(x.ml != null || bvFeed(x) ? `${feedTot(x)} ml voeding${x.min ? ' (' + x.min + ' min aan de borst)' : ''}` : `${x.min} min aan de borst`); }
   for (const id of medIds) { const m = state.notes[id]; add({ sit: MEDLOG, kind: 'log', med: id, name: m.name, dose: m.dose || '' }); bits.push(m.name); }
-  if (mtxt || text) { add({ sit: LOG, kind: 'log', addedAt: t, text: text || mtxt, w: pos('w') != null ? Math.round(pos('w')) : null, len: pos('len'), head: pos('head'), temp: pos('temp') }); bits.push(mtxt ? mtxt.toLowerCase() : 'notitie'); if (mtxt && text) bits.push('notitie'); }
+  if (mtxt || text) { add({ sit: LOG, kind: 'log', addedAt: t, text: text || mtxt, ...v.meas }); bits.push(mtxt ? mtxt.toLowerCase() : 'notitie'); if (mtxt && text) bits.push('notitie'); }
   ui.zorgMeds = {}; ui.zorgFresh = true; commit();
   toast(`✓ Genoteerd om ${hhmm(at)}: ${bits.join(' · ')}`, () => { for (const id of made) state.notes[id] = { ...state.notes[id], del: true, upd: newer(state.notes[id]) }; ui.zorgFresh = false; commit(); });
+}
+/* ── Een heel moment aanpassen in het formulier van Verzorgen ──
+   ui.zorgEdit = { k, at, ids: alle regels van het moment, lu, bv, log: de regel per soort die in het formulier staat, meds: { medicijn: inname } }.
+   Opslaan werkt de bestaande regels bij, maakt nieuwe voor wat erbij is ingevuld en haalt weg wat is leeggemaakt. Staan er van één soort
+   twee regels in dezelfde minuut, dan staat de eerste in het formulier; de andere blijft zoals hij is en schuift alleen mee met de tijd. */
+const ZL_AUTO = /^((gewicht|lengte|hoofdomtrek|temperatuur) [\d.,]+ (g|cm|°c)(, )?)+$/i;
+function zorgEditOpen(k) {
+  const g = zorgMoments().find(x => String(x.k) === String(k)); if (!g) return;
+  const first = sit => { const x = g.items.find(y => y.sit === sit); return x ? x.id : null; }, medIds = {};
+  g.items.filter(x => x.sit === MEDLOG).forEach(x => { if (!(x.med in medIds)) medIds[x.med] = x.id; });
+  ui.zorgEdit = { k: g.k, at: g.at, ids: g.items.map(x => x.id), lu: first(LU), bv: first(BV), log: first(LOG), meds: medIds };
+  ui.zorgMeds = Object.fromEntries(Object.keys(medIds).map(id => [id, true])); ui.zorgFresh = true; go({ tab: 'nu', fase: 'zorg' });
+}
+function zorgEditFill() {
+  const E = ui.zorgEdit, f = $('#zorgForm'); if (!E || !f) return;
+  const get = id => (id && state.notes[id] && !state.notes[id].del ? state.notes[id] : null), lu = get(E.lu), bv = get(E.bv), lg = get(E.log);
+  const set = (k, v) => { if (f.elements[k]) f.elements[k].value = v == null || v === 0 && k.endsWith('min') ? '' : v; }, nl = v => (v == null || v === '' ? '' : String(v).replace('.', ','));
+  for (const k of ['plas', 'poep']) { const b = f.querySelector(`.ztg[data-v=${k}]`), o = !!(lu && lu[k]); b.setAttribute('aria-pressed', o ? 'true' : 'false'); b.classList.toggle('on', o); }
+  if (bv) { set('so', bv.so); set('fl', bv.fl); if ((bv.l || 0) > 0 || (bv.r || 0) > 0) { set('l', bv.l || ''); set('r', bv.r || ''); } else set('ml', bv.ml); set('lmin', bv.lmin || 0); set('rmin', bv.rmin || 0); }
+  if (lg) { for (const k of ['w', 'len', 'head', 'temp']) if (f.elements[k]) f.elements[k].value = nl(lg[k]); f.elements.text.value = ZL_AUTO.test((lg.text || '').trim()) ? '' : lg.text || ''; }
+  f.elements.at.value = locISO(E.at);
+}
+function zorgSaveEdit(f) {
+  const E = ui.zorgEdit, get = id => (id && state.notes[id] && !state.notes[id].del ? state.notes[id] : null);
+  const v = zorgRead(f, get(E.bv)); if (!v) return;
+  const { at, t } = v, wantMeds = Object.keys(v.medOn).filter(id => v.medOn[id]);
+  const others = E.ids.filter(id => ![E.lu, E.bv, E.log, ...Object.values(E.meds)].includes(id) && get(id)).length;
+  const lgOld = get(E.log), keepLog = lgOld && fotosOf(lgOld.id).length > 0;
+  if (!v.plas && !v.poep && !v.feed && !wantMeds.length && !v.mtxt && !v.text && !others && !keepLog && !confirm('Er staat niets meer bij dit moment. Het hele moment verwijderen?')) return;
+  for (const id of E.ids) { const x = get(id); if (x && x.at !== at) state.notes[id] = { ...x, at, upd: newer(x) }; }
+  const put = (old, rec) => { if (old) state.notes[old.id] = { ...state.notes[old.id], ...rec, upd: newer(state.notes[old.id]) }; else { const id = uid(); state.notes[id] = { ...stamp(), text: '', ...rec, id, at, upd: t }; } };
+  const drop = old => { if (old) state.notes[old.id] = { ...state.notes[old.id], del: true, upd: newer(state.notes[old.id]) }; };
+  const lu = get(E.lu), bv = get(E.bv), lg = get(E.log);
+  if (v.plas || v.poep) put(lu, { sit: LU, kind: 'luier', plas: v.plas, poep: v.poep }); else drop(lu);
+  if (v.feed) put(bv, { sit: BV, kind: 'bv', ...v.br8, fl: v.fl, so: v.so }); else drop(bv);
+  for (const m of meds()) { const old = get(E.meds[m.id]), want = !!v.medOn[m.id]; if (want && !old) put(null, { sit: MEDLOG, kind: 'log', med: m.id, name: m.name, dose: m.dose || '' }); else if (!want && old) drop(old); }
+  if (v.mtxt || v.text) put(lg, { sit: LOG, kind: 'log', text: v.text || v.mtxt, ...v.meas, ...(lg ? {} : { addedAt: t }) });
+  else if (lg && keepLog) put(lg, { w: null, len: null, head: null, temp: null });   // er hangen foto's aan: de notitie blijft
+  else drop(lg);
+  ui.zorgEdit = null; ui.zorgMeds = {}; commit(); go({ tab: 'nu', fase: 'zorglog' }); toast(`✓ Moment van ${hhmm(at)} aangepast`);
+}
+function zorgEditDel() {
+  const E = ui.zorgEdit; if (!E) return; const ids = E.ids.filter(id => state.notes[id] && !state.notes[id].del);
+  if (!confirm(`Alles van dit moment verwijderen (${ids.length} ${ids.length === 1 ? 'regel' : 'regels'})?`)) return;
+  for (const id of ids) state.notes[id] = { ...state.notes[id], del: true, upd: newer(state.notes[id]) };
+  ui.zorgEdit = null; ui.zorgMeds = {}; commit(); go({ tab: 'nu', fase: 'zorglog' });
+  toast('Moment verwijderd', () => { for (const id of ids) state.notes[id] = { ...state.notes[id], del: false, upd: newer(state.notes[id]) }; commit(); });
 }
 document.addEventListener('submit', e => { if (e.target.id !== 'zorgForm') return; e.preventDefault(); zorgSave(e.target); });
 document.addEventListener('change', e => { const el = e.target;
@@ -3057,8 +3144,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ───────── Eerder genoteerd ─────────
    Alles van de laatste dagen per moment bij elkaar: luier, voeding, medicijn, meting en notitie. Verzorgen slaat een moment op als losse
-   regels met hetzelfde tijdstip; hier staan ze weer samen. Een tik op een regel opent die regel om hem aan te passen of te verwijderen,
-   "Tijd aanpassen" verzet alle regels van dat moment tegelijk. */
+   regels met hetzelfde tijdstip; hier staan ze weer samen. "Aanpassen" opent het hele moment in het formulier van Verzorgen (zie
+   zorgEditOpen); een tik op een regel opent alleen die regel in zijn eigen venster. */
 const ZL_DAYS = 7;
 function zorgMoments() {
   const since = now() - ZL_DAYS * 864e5, ord = { [LU]: 0, [BV]: 1, [MEDLOG]: 2, [LOG]: 3 }, out = [];
@@ -3074,33 +3161,17 @@ function zorgLogHTML() {
     else if (x.sit === BV) { em = '🤱'; act = 'bvedit'; main = bvTxt(x); sub = [bvMeta(x), x.text].filter(Boolean).join(' · '); }
     else if (x.sit === MEDLOG) { em = '💊'; act = 'medlogedit'; main = x.name + (x.dose ? ' · ' + x.dose : ''); }
     else { em = '📓'; act = 'logedit'; const mt = [x.w ? fmtG(x.w) : '', x.len ? fmtCm(x.len) : '', x.head ? 'hoofd ' + fmtCm(x.head) : '', x.temp ? fmtT(x.temp) : ''].filter(Boolean).join(' · ');
-      const auto = /^((gewicht|lengte|hoofdomtrek|temperatuur) [\d.,]+ (g|cm|°c)(, )?)+$/i.test((x.text || '').trim());
+      const auto = ZL_AUTO.test((x.text || '').trim());
       main = mt || 'Notitie'; sub = auto ? '' : clip(x.text || ''); }
     return `<button class="zlrow" data-act="${act}" data-id="${esc(x.id)}"><span class="em">${em}</span><span class="zb"><b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${x.byn ? `<small class="zby">${esc(x.byn)}</small>` : ''}<span class="plus">›</span></button>`; };
   let day = '';
   return `<button class="btn back" data-act="zorg">← Verzorgen</button>
     <h2 class="sithead"><span>🕒</span> Eerder genoteerd</h2>
-    <p class="subhead">De laatste ${ZL_DAYS} dagen, per moment bij elkaar. Tik op een regel om hem aan te passen of te verwijderen. Met “Tijd aanpassen” verzet je alles van dat moment tegelijk.</p>
+    <p class="subhead">De laatste ${ZL_DAYS} dagen, per moment bij elkaar. “Aanpassen” opent het hele moment in het scherm van Verzorgen: verbeter wat er stond, vul iets bij (bijvoorbeeld de temperatuur) of verzet de tijd. Een tik op één regel opent alleen die regel.</p>
     <div class="zlog">${gs.map(g => { const k = kAuto(g.at), h = k !== day ? `<h3 class="pkh">${kLabel(k)}</h3>` : ''; day = k;
-      return `${h}<div class="card zlcard"><div class="zlhead"><b>${hhmm(g.at)}</b><button class="btn" data-act="zlogtime" data-v="${g.k}">🕒 Tijd aanpassen</button></div>${g.items.map(row).join('')}</div>`; }).join('') || '<div class="empty">Nog niets genoteerd in de laatste dagen.</div>'}</div>
+      return `${h}<div class="card zlcard"><div class="zlhead"><b>${hhmm(g.at)}</b><button class="btn pow" data-act="zorgedit" data-v="${g.k}">✏️ Aanpassen</button></div>${g.items.map(row).join('')}</div>`; }).join('') || '<div class="empty">Nog niets genoteerd in de laatste dagen.</div>'}</div>
     <p class="hint">Kolfsessies staan hier niet bij; die pas je aan bij Kolven. Ouder dan ${ZL_DAYS} dagen: zie Voeding, Luiers, Medicatie of het Logboek.</p>`;
 }
-function openZlTime(k) {
-  const g = zorgMoments().find(x => String(x.k) === String(k)); if (!g) return;
-  $('#dlg').innerHTML = `<form id="zlForm" data-k="${g.k}"><h3>🕒 Tijdstip aanpassen</h3>
-    <p class="hint">${g.items.length === 1 ? 'De regel van dit moment krijgt' : `Alle ${g.items.length} regels van dit moment krijgen`} het nieuwe tijdstip.</p>
-    <label class="f">Wanneer<input name="at" type="datetime-local" required value="${locISO(g.at)}"></label>
-    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
-  showDlg();
-}
-function saveZlTime(f, d) {
-  const at = new Date(d.get('at')).getTime(); if (!at) return false;
-  if (at > now() + 5 * 6e4) { toast('Dat tijdstip ligt in de toekomst'); return false; }
-  const g = zorgMoments().find(x => String(x.k) === f.dataset.k); if (!g) return true;
-  for (const x of g.items) state.notes[x.id] = { ...state.notes[x.id], at, upd: newer(state.notes[x.id]) };
-  commit(); return true;
-}
-
 /* ───────── Luiers ─────────
    Tellen hoeveel natte luiers en poepluiers er per dag zijn. Eén tik noteert de luier van nu; de tijd aanpassen kan daarna.
    De app telt alleen op, zonder oordeel. */
@@ -4363,7 +4434,7 @@ function renderNu() {
   if (ui.fase === 'med') { el.innerHTML = medHTML(); return; }
   if (ui.fase === 'uk') { el.innerHTML = ukHTML(); return; }
   if (ui.fase === 'bv') { el.innerHTML = bvHTML(); return; }
-  if (ui.fase === 'zorg') { if (!ui.zorgFresh && el.querySelector('#zorgForm')) zorgRefresh(); else { ui.zorgFresh = false; el.innerHTML = zorgHTML(); zorgPlanTxt(); } return; }
+  if (ui.fase === 'zorg') { if (!ui.zorgFresh && el.querySelector('#zorgForm')) zorgRefresh(); else { ui.zorgFresh = false; el.innerHTML = zorgHTML(); zorgEditFill(); zorgPlanTxt(); } return; }
   if (ui.fase === 'zorglog') { el.innerHTML = zorgLogHTML(); return; }
   if (ui.fase === 'lu') { el.innerHTML = luHTML(); return; }
   if (ui.fase === 'week') { el.innerHTML = weekHTML(); return; }
@@ -5178,9 +5249,10 @@ document.addEventListener('click', e => {
     case 'bvadd': openBv(); break;
     case 'fpedit': openFeedPlan(); break;
     case 'fpdel': { const r = state.checks.feedplan; if (r && confirm('Het voedingsplan weghalen? Wat er genoteerd is blijft staan.')) { state.checks.feedplan = { ...r, del: true, upd: newer(r), ...stamp() }; $('#dlg').close(); commit(); toast('Voedingsplan weggehaald'); } break; }
-    case 'zorg': go({ tab: 'nu', fase: 'zorg' }); break;
-    case 'zorglog': go({ tab: 'nu', fase: 'zorglog' }); break;
-    case 'zlogtime': openZlTime(v); break;
+    case 'zorg': if (ui.zorgEdit) { ui.zorgEdit = null; ui.zorgMeds = {}; } ui.zorgFresh = true; go({ tab: 'nu', fase: 'zorg' }); break;
+    case 'zorglog': if (ui.zorgEdit) { ui.zorgEdit = null; ui.zorgMeds = {}; } go({ tab: 'nu', fase: 'zorglog' }); break;
+    case 'zorgedit': zorgEditOpen(v); break;
+    case 'zorgeditdel': zorgEditDel(); break;
     case 'zorgtog': { const o = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', o ? 'true' : 'false'); el.classList.toggle('on', o); break; }
     case 'zorgstep': { const [k, dv] = v.split(':'), inp = $(`#zorgForm [name=${k}]`); if (!inp) break; const nv = Math.max(0, Math.min(500, (Math.round(+inp.value) || 0) + (+dv))); inp.value = nv === 0 && +dv < 0 ? '' : nv; zorgPlanTxt(); break; }
     case 'zorglast': { const last = bvLogs().find(x => x.so != null || x.fl != null); if (!last) break; $('#zorgForm [name=so]').value = last.so != null ? last.so : ''; $('#zorgForm [name=fl]').value = last.fl != null ? last.fl : ''; zorgPlanTxt(); toast('Ingevuld zoals vorige keer. Kijk of het klopt en tik op Opslaan.'); break; }
@@ -5304,7 +5376,6 @@ $('#dlg').addEventListener('submit', e => {
   const f = e.target, d = new FormData(f);
   if (f.id === 'exportForm') { openReport({ from: d.get('from') || '', to: d.get('to') || '', notes: !!d.get('notes'), charts: !!d.get('charts'), names: !!d.get('names'), fotos: !!d.get('fotos') }); }
   else if (f.id === 'logForm') { if (saveLog(f, d)) { $('#dlg').close(); commit(); toast('Opgeslagen in het logboek'); } }
-  else if (f.id === 'zlForm') { if (saveZlTime(f, d)) { $('#dlg').close(); toast('Tijdstip aangepast'); } }
   else if (f.id === 'fpForm') { if (saveFeedPlan(f, d)) { $('#dlg').close(); toast('✓ Voedingsplan opgeslagen. De ander ziet het ook.'); } }
   else if (f.id === 'luForm') { const edit = !!f.dataset.id; if (saveLu(f, d)) { $('#dlg').close(); toast(edit ? 'Aangepast' : '✓ Genoteerd'); } }
   else if (f.id === 'bvForm') { const edit = !!f.dataset.id; if (saveBv(f, d)) { $('#dlg').close(); toast(edit ? 'Aangepast' : '✓ Genoteerd'); } }
