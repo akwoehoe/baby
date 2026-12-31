@@ -1009,6 +1009,26 @@ details.zdev[open]>summary{margin-bottom:12px}
   .zc2 .hint{display:none}
 }
 
+/* ============ v0.43: eerder genoteerd, per moment aanpassen ============ */
+.zl-w{display:none}
+.zl-p{margin:0 0 14px}
+.zlcard{padding:10px 12px;margin-bottom:10px}
+.zlhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.zlhead b{font-size:19px;font-variant-numeric:tabular-nums}
+.zlhead .btn{padding:7px 11px;font-size:13.5px}
+.zlrow{display:flex;align-items:center;gap:11px;width:100%;padding:11px 4px;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:52px}
+.zlrow .em{font-size:20px;flex:none;width:26px;text-align:center}
+.zlrow .zb{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.zlrow .zb b{overflow-wrap:anywhere}
+.zlrow .zb small{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.zlrow .zby{color:var(--muted);font-size:12px;flex:none}
+.zlrow .plus{flex:none;color:var(--muted);font-size:20px}
+@media (min-width:900px){
+  .zl-w{display:inline-flex;margin-left:auto}
+  .zl-p{display:none}
+  main:has(.zlog){max-width:900px}
+}
+
 /* ============ Seizoenen en feestdagen: gemaakt door seasons.py, niet met de hand aanpassen ============ */
 html[data-season=lente]{--paper:#FDF5F8;--bg-a:#E8F0FF;--bg-b:#FDEFF4;--card2:#F7EDF6;--line:#EBDDE9;--line2:#D5C3D6;--muted:#5D6883;--orange:#F08FB3;--orange-d:#D45E8A;--orange-soft:#FFE2EC;--pow-a:#FFB9CF;--pow-b:#F08FB3;--pow-line:#D45E8A;--pow-ink:#4A1228;--pow-glow:rgba(212,94,138,0.4);--blue:#4878D0;--blue-soft:#DAE4F6;--lav:#A58BD6;--lav-soft:#EDE8F7;--hero-a:#CFE0FF;--hero-b:#FBE6EF;--hero-r1:rgba(240,143,179,0.42);--hero-r2:rgba(136,177,240,0.34)}
 html[data-theme=dark][data-season=lente]{--paper:#151226;--bg-a:#1B1832;--bg-b:#16101E;--card:#231F3D;--card2:#2D284E;--line:#393361;--line2:#4C457D;--chip:#393361;--muted:#A5AECB;--orange-d:#F08FB3;--orange-soft:#4E324B;--blue:#658ED8;--blue-soft:#2B3558;--lav:#A58BD6;--lav-soft:#3D3457;--hero-a:#352E61;--hero-b:#231F3D;--hero-r1:rgba(240,143,179,0.34);--hero-r2:rgba(136,177,240,0.26)}
@@ -1773,7 +1793,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.42.0', BUILD = '30 december 2026';
+const VERSION = '0.43.0', BUILD = '31 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2003,7 +2023,7 @@ function saveBorn(d) {
   return true;
 }
 
-const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || (ui.tab === 'nu' && (!ui.fase || ui.fase === 'meer' || ui.fase === 'week' || ui.fase === 'zorg')); };
+const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || (ui.tab === 'nu' && (!ui.fase || ui.fase === 'meer' || ui.fase === 'week' || ui.fase === 'zorg' || ui.fase === 'zorglog')); };
 
 /* Hele kalenderdagen tot de uitgerekende datum (vandaag = 0), los van het tijdstip op de dag. */
 function daysToDue() {
@@ -2958,8 +2978,9 @@ function zorgHTML() {
   const F = { w: ['Gewicht (gram)', 'numeric'], len: ['Lengte (cm)', 'decimal'], head: ['Hoofdomtrek (cm)', 'decimal'], temp: ['Temperatuur (°C)', 'decimal'] };
   const ml = (k, label) => `<div class="zrow"><span>${label}</span><button type="button" class="btn zstep" data-act="zorgstep" data-v="${k}:-5" aria-label="${label}: 5 ml minder">−</button>
     <input name="${k}" type="number" inputmode="numeric" min="0" max="500" step="1" placeholder="ml" aria-label="${label} in ml"><button type="button" class="btn zstep" data-act="zorgstep" data-v="${k}:5" aria-label="${label}: 5 ml meer">＋</button></div>`;
-  return `<div class="zhead"><button class="btn back" data-act="faseback">← Start</button><h2 class="sithead"><span>🧸</span> Verzorgen</h2></div>
+  return `<div class="zhead"><button class="btn back" data-act="faseback">← Start</button><h2 class="sithead"><span>🧸</span> Verzorgen</h2><button class="btn zlbtn zl-w" data-act="zorglog">🕒 Eerder genoteerd</button></div>
     <p class="subhead">Leg na het verschonen of voeden alles in één keer vast. Vink aan en vul in wat van toepassing is; de rest laat je leeg.</p>
+    <button class="btn addrow zlbtn zl-p" data-act="zorglog">🕒 Eerder genoteerd: aanpassen of verwijderen</button>
     <div class="zorg">
       <div class="tiles ztiles" id="zorgStatus">${zorgStatusHTML()}</div>
       <form id="zorgForm" autocomplete="off">
@@ -3033,6 +3054,52 @@ async function zorgWakeSync() {
   zorgWakeBusy = false; if (!zorgWakeWant()) drop();
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') zorgWakeSync(); });
+
+/* ───────── Eerder genoteerd ─────────
+   Alles van de laatste dagen per moment bij elkaar: luier, voeding, medicijn, meting en notitie. Verzorgen slaat een moment op als losse
+   regels met hetzelfde tijdstip; hier staan ze weer samen. Een tik op een regel opent die regel om hem aan te passen of te verwijderen,
+   "Tijd aanpassen" verzet alle regels van dat moment tegelijk. */
+const ZL_DAYS = 7;
+function zorgMoments() {
+  const since = now() - ZL_DAYS * 864e5, ord = { [LU]: 0, [BV]: 1, [MEDLOG]: 2, [LOG]: 3 }, out = [];
+  const all = [...luLogs(), ...bvLogs(), ...medLogs(), ...live('notes').filter(n => n.sit === LOG && n.at)].filter(x => x.at >= since).sort((a, b) => b.at - a.at);
+  for (const x of all) { const k = Math.floor(x.at / 6e4), g = out[out.length - 1]; if (g && g.k === k) g.items.push(x); else out.push({ k, at: x.at, items: [x] }); }
+  out.forEach(g => g.items.sort((a, b) => ord[a.sit] - ord[b.sit]));
+  return out;
+}
+function zorgLogHTML() {
+  const gs = zorgMoments(), clip = t => (t.length > 110 ? t.slice(0, 108).trimEnd() + '…' : t);
+  const row = x => { let em, act, main, sub = '';
+    if (x.sit === LU) { em = '🧷'; act = 'luedit'; main = luTxt(x); sub = x.text || ''; }
+    else if (x.sit === BV) { em = '🤱'; act = 'bvedit'; main = bvTxt(x); sub = [bvMeta(x), x.text].filter(Boolean).join(' · '); }
+    else if (x.sit === MEDLOG) { em = '💊'; act = 'medlogedit'; main = x.name + (x.dose ? ' · ' + x.dose : ''); }
+    else { em = '📓'; act = 'logedit'; const mt = [x.w ? fmtG(x.w) : '', x.len ? fmtCm(x.len) : '', x.head ? 'hoofd ' + fmtCm(x.head) : '', x.temp ? fmtT(x.temp) : ''].filter(Boolean).join(' · ');
+      const auto = /^((gewicht|lengte|hoofdomtrek|temperatuur) [\d.,]+ (g|cm|°c)(, )?)+$/i.test((x.text || '').trim());
+      main = mt || 'Notitie'; sub = auto ? '' : clip(x.text || ''); }
+    return `<button class="zlrow" data-act="${act}" data-id="${esc(x.id)}"><span class="em">${em}</span><span class="zb"><b>${esc(main)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${x.byn ? `<small class="zby">${esc(x.byn)}</small>` : ''}<span class="plus">›</span></button>`; };
+  let day = '';
+  return `<button class="btn back" data-act="zorg">← Verzorgen</button>
+    <h2 class="sithead"><span>🕒</span> Eerder genoteerd</h2>
+    <p class="subhead">De laatste ${ZL_DAYS} dagen, per moment bij elkaar. Tik op een regel om hem aan te passen of te verwijderen. Met “Tijd aanpassen” verzet je alles van dat moment tegelijk.</p>
+    <div class="zlog">${gs.map(g => { const k = kAuto(g.at), h = k !== day ? `<h3 class="pkh">${kLabel(k)}</h3>` : ''; day = k;
+      return `${h}<div class="card zlcard"><div class="zlhead"><b>${hhmm(g.at)}</b><button class="btn" data-act="zlogtime" data-v="${g.k}">🕒 Tijd aanpassen</button></div>${g.items.map(row).join('')}</div>`; }).join('') || '<div class="empty">Nog niets genoteerd in de laatste dagen.</div>'}</div>
+    <p class="hint">Kolfsessies staan hier niet bij; die pas je aan bij Kolven. Ouder dan ${ZL_DAYS} dagen: zie Voeding, Luiers, Medicatie of het Logboek.</p>`;
+}
+function openZlTime(k) {
+  const g = zorgMoments().find(x => String(x.k) === String(k)); if (!g) return;
+  $('#dlg').innerHTML = `<form id="zlForm" data-k="${g.k}"><h3>🕒 Tijdstip aanpassen</h3>
+    <p class="hint">${g.items.length === 1 ? 'De regel van dit moment krijgt' : `Alle ${g.items.length} regels van dit moment krijgen`} het nieuwe tijdstip.</p>
+    <label class="f">Wanneer<input name="at" type="datetime-local" required value="${locISO(g.at)}"></label>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  showDlg();
+}
+function saveZlTime(f, d) {
+  const at = new Date(d.get('at')).getTime(); if (!at) return false;
+  if (at > now() + 5 * 6e4) { toast('Dat tijdstip ligt in de toekomst'); return false; }
+  const g = zorgMoments().find(x => String(x.k) === f.dataset.k); if (!g) return true;
+  for (const x of g.items) state.notes[x.id] = { ...state.notes[x.id], at, upd: newer(state.notes[x.id]) };
+  commit(); return true;
+}
 
 /* ───────── Luiers ─────────
    Tellen hoeveel natte luiers en poepluiers er per dag zijn. Eén tik noteert de luier van nu; de tijd aanpassen kan daarna.
@@ -4297,6 +4364,7 @@ function renderNu() {
   if (ui.fase === 'uk') { el.innerHTML = ukHTML(); return; }
   if (ui.fase === 'bv') { el.innerHTML = bvHTML(); return; }
   if (ui.fase === 'zorg') { if (!ui.zorgFresh && el.querySelector('#zorgForm')) zorgRefresh(); else { ui.zorgFresh = false; el.innerHTML = zorgHTML(); zorgPlanTxt(); } return; }
+  if (ui.fase === 'zorglog') { el.innerHTML = zorgLogHTML(); return; }
   if (ui.fase === 'lu') { el.innerHTML = luHTML(); return; }
   if (ui.fase === 'week') { el.innerHTML = weekHTML(); return; }
   if (ui.fase === 'log') { el.innerHTML = logHTML(); return; }
@@ -4708,7 +4776,7 @@ function renderNav() {
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; el.classList.toggle('five', b); }
 }
 function navTo(v) {
-  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'uk', 'bv', 'lu', 'week', 'zorg', 'log', 'groei', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
+  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'uk', 'bv', 'lu', 'week', 'zorg', 'zorglog', 'log', 'groei', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
   const same = vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit }) === vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit, ...ch });
   go(ch); if (same) window.scrollTo({ top: 0 }); if (v === 'foto') fotoUpload(true);
 }
@@ -5111,6 +5179,8 @@ document.addEventListener('click', e => {
     case 'fpedit': openFeedPlan(); break;
     case 'fpdel': { const r = state.checks.feedplan; if (r && confirm('Het voedingsplan weghalen? Wat er genoteerd is blijft staan.')) { state.checks.feedplan = { ...r, del: true, upd: newer(r), ...stamp() }; $('#dlg').close(); commit(); toast('Voedingsplan weggehaald'); } break; }
     case 'zorg': go({ tab: 'nu', fase: 'zorg' }); break;
+    case 'zorglog': go({ tab: 'nu', fase: 'zorglog' }); break;
+    case 'zlogtime': openZlTime(v); break;
     case 'zorgtog': { const o = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', o ? 'true' : 'false'); el.classList.toggle('on', o); break; }
     case 'zorgstep': { const [k, dv] = v.split(':'), inp = $(`#zorgForm [name=${k}]`); if (!inp) break; const nv = Math.max(0, Math.min(500, (Math.round(+inp.value) || 0) + (+dv))); inp.value = nv === 0 && +dv < 0 ? '' : nv; zorgPlanTxt(); break; }
     case 'zorglast': { const last = bvLogs().find(x => x.so != null || x.fl != null); if (!last) break; $('#zorgForm [name=so]').value = last.so != null ? last.so : ''; $('#zorgForm [name=fl]').value = last.fl != null ? last.fl : ''; zorgPlanTxt(); toast('Ingevuld zoals vorige keer. Kijk of het klopt en tik op Opslaan.'); break; }
@@ -5234,6 +5304,7 @@ $('#dlg').addEventListener('submit', e => {
   const f = e.target, d = new FormData(f);
   if (f.id === 'exportForm') { openReport({ from: d.get('from') || '', to: d.get('to') || '', notes: !!d.get('notes'), charts: !!d.get('charts'), names: !!d.get('names'), fotos: !!d.get('fotos') }); }
   else if (f.id === 'logForm') { if (saveLog(f, d)) { $('#dlg').close(); commit(); toast('Opgeslagen in het logboek'); } }
+  else if (f.id === 'zlForm') { if (saveZlTime(f, d)) { $('#dlg').close(); toast('Tijdstip aangepast'); } }
   else if (f.id === 'fpForm') { if (saveFeedPlan(f, d)) { $('#dlg').close(); toast('✓ Voedingsplan opgeslagen. De ander ziet het ook.'); } }
   else if (f.id === 'luForm') { const edit = !!f.dataset.id; if (saveLu(f, d)) { $('#dlg').close(); toast(edit ? 'Aangepast' : '✓ Genoteerd'); } }
   else if (f.id === 'bvForm') { const edit = !!f.dataset.id; if (saveBv(f, d)) { $('#dlg').close(); toast(edit ? 'Aangepast' : '✓ Genoteerd'); } }
