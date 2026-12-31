@@ -1,6 +1,6 @@
 // Baby Power-Up – zorgt dat de app ook zonder bereik opent.
 // Haalt altijd eerst de nieuwste versie op; lukt dat niet (snel genoeg), dan komt de bewaarde versie.
-const CACHE = "baby-v48";
+const CACHE = "baby-v49";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
@@ -45,11 +45,16 @@ self.addEventListener("push", (e) => {
     }
   })());
 });
+// Tik op een melding: de app opent op de pagina waar de melding over gaat (medicatie, kolven, uitkoken, moedermelk).
+// De bestemming wordt bewaard voor een app die nog moet opstarten, en doorgegeven aan een app die al open is.
+const pageOf = (tag) => (/^(med|feed)/.test(tag) ? "med" : /^(kolf|ktimer)/.test(tag) ? "kolf" : tag === "uitkook" ? "uk" : tag === "melk" ? "melk" : "");
 self.addEventListener("notificationclick", (e) => {
+  const go = pageOf(e.notification.tag || "");
   e.notification.close();
   e.waitUntil((async () => {
+    if (go) { try { const c = await caches.open("bp-cfg"); await c.put("/__bp_goto", new Response(JSON.stringify({ go, at: Date.now() }), { headers: { "Content-Type": "application/json" } })); } catch {} }
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of all) if ("focus" in c) return c.focus();
+    for (const c of all) if ("focus" in c) { let w = c; try { w = (await c.focus()) || c; } catch {} try { if (go) w.postMessage({ type: "bp-goto", go }); } catch {} return; }
     if (self.clients.openWindow) return self.clients.openWindow(self.registration.scope);
   })());
 });

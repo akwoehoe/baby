@@ -1052,6 +1052,26 @@ details.zdev[open]>summary{margin-bottom:12px}
   .zorg.zediting .zeditbtns .btn{padding:10px 6px;font-size:14.5px}
 }
 
+/* ============ v0.45: moedermelk bewaren ============ */
+.mkcard{margin-top:12px}
+.mkcard h3{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.mkcard h3 small{font-size:13px;font-weight:700;color:var(--muted)}
+.mkrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.mkrow:first-of-type{border-top:0}
+.mkbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;border:0;background:none;font:inherit;color:inherit;text-align:left;padding:2px 0;cursor:pointer}
+.mkbody b{font-size:15.5px;overflow-wrap:anywhere}
+.mkbody small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.mkbody .mknote{font-style:italic}
+.mkml{font-weight:700;color:var(--muted)}
+.mkbtns{display:flex;flex-direction:column;gap:6px;flex:none}
+.mkbtns .btn{padding:8px 10px;font-size:13.5px;white-space:nowrap}
+.mkrow.soon{background:color-mix(in srgb,var(--orange) 12%,transparent);border-radius:12px;padding:10px 8px;border-top-color:transparent}
+.mkrow.over{background:color-mix(in srgb,var(--orange) 24%,transparent);border-radius:12px;padding:10px 8px;border-top-color:transparent}
+.mkrow.soon .mkbody small,.mkrow.over .mkbody small{color:var(--ink);font-weight:700}
+.mkcfg .hint{margin:8px 0 0}
+details.mkpast>summary{cursor:pointer;font-weight:800;font-size:15px}
+details.mkpast[open]>summary{margin-bottom:8px}
+
 /* ============ Seizoenen en feestdagen: gemaakt door seasons.py, niet met de hand aanpassen ============ */
 html[data-season=lente]{--paper:#FDF5F8;--bg-a:#E8F0FF;--bg-b:#FDEFF4;--card2:#F7EDF6;--line:#EBDDE9;--line2:#D5C3D6;--muted:#5D6883;--orange:#F08FB3;--orange-d:#D45E8A;--orange-soft:#FFE2EC;--pow-a:#FFB9CF;--pow-b:#F08FB3;--pow-line:#D45E8A;--pow-ink:#4A1228;--pow-glow:rgba(212,94,138,0.4);--blue:#4878D0;--blue-soft:#DAE4F6;--lav:#A58BD6;--lav-soft:#EDE8F7;--hero-a:#CFE0FF;--hero-b:#FBE6EF;--hero-r1:rgba(240,143,179,0.42);--hero-r2:rgba(136,177,240,0.34)}
 html[data-theme=dark][data-season=lente]{--paper:#151226;--bg-a:#1B1832;--bg-b:#16101E;--card:#231F3D;--card2:#2D284E;--line:#393361;--line2:#4C457D;--chip:#393361;--muted:#A5AECB;--orange-d:#F08FB3;--orange-soft:#4E324B;--blue:#658ED8;--blue-soft:#2B3558;--lav:#A58BD6;--lav-soft:#3D3457;--hero-a:#352E61;--hero-b:#231F3D;--hero-r1:rgba(240,143,179,0.34);--hero-r2:rgba(136,177,240,0.26)}
@@ -1816,7 +1836,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.44.0', BUILD = '31 december 2026';
+const VERSION = '0.45.0', BUILD = '31 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -3273,6 +3293,159 @@ async function weekShare(copyOnly) {
   try { await navigator.clipboard.writeText(txt); toast('Weekoverzicht gekopieerd. Plak het in WhatsApp of een mail.'); } catch { prompt('Kopieer het overzicht:', txt); }
 }
 
+/* ───────── Moedermelk bewaren ─────────
+   Per flesje bijhouden waar het staat en sinds wanneer: op kamertemperatuur, in de koelkast, in de vriezer, of gebruikt. Met een seintje
+   voordat een flesje de grens op kamertemperatuur bereikt. De grens en het aantal minuten ervoor vullen de ouders zelf in (afgesproken met
+   het ziekenhuis of de lactatiekundige); de app kiest geen bewaartijd en oordeelt niet of melk nog goed is.
+   Notitie `_melk`: { at: neergezet, ml, loc: 'kamer'|'koel'|'vries'|'op'|'weg'|'samen', koelAt, vriesAt, endAt, pool: aantal samengevoegd,
+   into: id van de samengevoegde portie, text }.  checks.melkcfg = { lim: minuten, warn: minuten }.  checks.melksein = { devs }. */
+const MK = '_melk', MK_LOC = { kamer: 'Kamertemperatuur', koel: 'Koelkast', vries: 'Vriezer', op: 'Gebruikt', weg: 'Weggegooid' };
+const mkAll = () => live('notes').filter(n => n.sit === MK && n.at);
+const mkAt = loc => mkAll().filter(x => x.loc === loc).sort((a, b) => a.at - b.at);
+const mkCfg = () => { const r = state.checks.melkcfg; return r && !r.del ? r : {}; };
+const mkLim = () => (mkCfg().lim > 0 ? mkCfg().lim : 0), mkWarn = () => (mkCfg().warn > 0 ? mkCfg().warn : 0);
+const mkLimTxt = () => { const l = mkLim(); return l % 60 === 0 ? `${l / 60} uur` : `${String(Math.round(l / 6) / 10).replace('.', ',')} uur`; };
+const mkDue = x => (mkLim() ? x.at + mkLim() * 6e4 : null);
+const mkMl = x => (x.ml > 0 ? x.ml + ' ml' : '');
+const mkDay = t => (kAuto(t) === kShift(0) ? '' : dnum(t) + ' ');
+const melkSeinOn = () => localStorage.getItem('bp:melksein') === '1';
+const melkDevs = () => { const r = state.checks.melksein; return r && !r.del && r.devs ? Object.keys(r.devs).filter(d => r.devs[d]) : []; };
+function setMelkSein(on) {
+  localStorage.setItem('bp:melksein', on ? '1' : '0');
+  const r = state.checks.melksein || { id: 'melksein', devs: {} };
+  if (!!(r.devs || {})[DEV] !== !!on || r.del) { state.checks.melksein = { ...r, id: 'melksein', del: false, devs: { ...(r.devs || {}), [DEV]: !!on }, upd: newer(r) }; commit(); }
+  if (on && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} }
+}
+/* De twee momenten per flesje op kamertemperatuur: het seintje vooraf en het bereiken van de grens. */
+function mkAlerts() {
+  const lim = mkLim(), w = mkWarn(), out = []; if (!lim) return out;
+  for (const x of mkAt('kamer')) { const due = x.at + lim * 6e4;
+    if (w) out.push({ key: x.id + ':w' + due, at: due - w * 6e4, body: `Het flesje van ${mkDay(x.at)}${hhmm(x.at)} staat om ${hhmm(due)} ${mkLimTxt()} op kamertemperatuur (nog ${durTxt(w * 6e4)})` });
+    out.push({ key: x.id + ':d' + due, at: due, body: `Het flesje van ${mkDay(x.at)}${hhmm(x.at)} staat nu ${mkLimTxt()} op kamertemperatuur` }); }
+  return out;
+}
+function melkTick() {
+  if (!melkSeinOn()) return; const n = now();
+  let fired = {}; try { fired = JSON.parse(localStorage.getItem('bp:melkfired') || '{}'); } catch {}
+  const due = mkAlerts().filter(a => a.at <= n && n < a.at + 30 * 6e4 && !fired[a.key]); if (!due.length) return;
+  for (const k of Object.keys(fired)) if (fired[k] < n - 3 * 864e5) delete fired[k];
+  due.forEach(a => { fired[a.key] = n; }); localStorage.setItem('bp:melkfired', JSON.stringify(fired));
+  const msg = due[due.length - 1].body;
+  toast('🥛 ' + msg);
+  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch {}
+  try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = 600; g.gain.value = 0.08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.5); } catch {}
+  try { if ('Notification' in window && Notification.permission === 'granted') {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification('🥛 Moedermelk', { body: msg, tag: 'melk' })).catch(() => {});
+    else new Notification('🥛 Moedermelk', { body: msg, tag: 'melk' }); } } catch {}
+  if (ui.tab === 'nu' && (ui.fase === 'melk' || !ui.fase)) renderNu();
+}
+const mkRoomTxt = x => { const n = now(), due = mkDue(x); return `staat er ${durTxt(Math.max(0, n - x.at))}` + (due ? (n < due ? ` · tot ${hhmm(due)}, nog ${durTxt(due - n)}` : ` · ${mkLimTxt()} voorbij sinds ${hhmm(due)}`) : ''); };
+const mkState = x => { const n = now(), due = mkDue(x); return !due ? '' : n >= due ? ' over' : n >= due - mkWarn() * 6e4 && mkWarn() ? ' soon' : ''; };
+function melkHTML() {
+  const room = mkAt('kamer'), fr = mkAt('koel').sort((a, b) => (a.koelAt || a.at) - (b.koelAt || b.at)), fz = mkAt('vries').sort((a, b) => a.at - b.at), n = now();
+  const past = mkAll().filter(x => x.loc === 'op' || x.loc === 'weg').sort((a, b) => (b.endAt || b.at) - (a.endAt || a.at)).slice(0, 20);
+  const sumMl = l => { const t = l.reduce((a, x) => a + (x.ml > 0 ? x.ml : 0), 0); return t ? t + ' ml' : ''; };
+  const pooled = x => (x.pool ? `samengevoegd uit ${x.pool} flesjes · oudste van ${mkDay(x.at)}${hhmm(x.at)}` : `neergezet ${mkDay(x.at)}${hhmm(x.at)}`);
+  const row = (x, main, sub, btns, cls) => `<div class="mkrow${cls || ''}" data-id="${esc(x.id)}"><button class="mkbody" data-act="mkedit"><b>${main}${mkMl(x) ? ` <span class="mkml">${mkMl(x)}</span>` : ''}</b><small>${sub}</small>${x.text ? `<small class="mknote">${esc(x.text)}</small>` : ''}</button><div class="mkbtns">${btns}</div></div>`;
+  const b = (act, label) => `<button class="btn" data-act="${act}">${label}</button>`;
+  const lim = mkLim(), cfgTxt = lim ? `Grens op kamertemperatuur: ${mkLimTxt()}${mkWarn() ? ` · seintje ${durTxt(mkWarn() * 6e4)} ervoor` : ''} · ${melkSeinOn() ? 'aan op dit toestel' : 'uit op dit toestel'}` : 'Nog geen grens ingesteld: de app noteert alleen de tijden.';
+  return `<button class="btn back" data-act="faseback">← Start</button>
+    <h2 class="sithead"><span>🥛</span> Moedermelk bewaren</h2>
+    <p class="subhead">Noteer wanneer een flesje is neergezet en wanneer het naar de koelkast of de vriezer gaat. De app houdt de tijden bij en geeft een seintje voor de grens die jullie zelf instellen.</p>
+    <button class="btn pow bigadd" data-act="mknew">＋ Nieuw flesje neergezet</button>
+    <div class="card mkcard"><h3>🌡️ Kamertemperatuur <small>${room.length || 'geen'}${room.length ? (room.length === 1 ? ' flesje' : ' flesjes') : ''}</small></h3>
+      ${room.map(x => row(x, `Neergezet ${mkDay(x.at)}${hhmm(x.at)}`, mkRoomTxt(x), b('mkkoel', '→ Koelkast') + b('mkop', 'Gebruikt'), mkState(x))).join('') || '<p class="hint">Er staat nu niets op kamertemperatuur.</p>'}</div>
+    <div class="card mkcard"><h3>❄️ Koelkast <small>${fr.length || 'geen'}${fr.length ? (fr.length === 1 ? ' flesje' : ' flesjes') : ''}${sumMl(fr) ? ' · ' + sumMl(fr) : ''}</small></h3>
+      ${fr.map(x => row(x, `In de koelkast sinds ${mkDay(x.koelAt || x.at)}${hhmm(x.koelAt || x.at)}`, `${pooled(x)} · ${durTxt(n - (x.koelAt || x.at))} in de koelkast`, b('mkvries', '→ Vriezer') + b('mkop', 'Gebruikt'))).join('') || '<p class="hint">Er staat nu niets in de koelkast.</p>'}
+      ${fr.length > 1 ? `<button class="btn addrow" data-act="mkpool">🫗 Alles in de koelkast samenvoegen (${fr.length} flesjes)</button>` : ''}</div>
+    <div class="card mkcard"><h3>🧊 Vriezer <small>${fz.length || 'geen'}${fz.length ? (fz.length === 1 ? ' portie' : ' porties') : ''}${sumMl(fz) ? ' · ' + sumMl(fz) : ''}</small></h3>
+      ${fz.map(x => row(x, `Ingevroren ${dnum(x.vriesAt || x.at)} ${hhmm(x.vriesAt || x.at)}`, `${x.pool ? `samengevoegd uit ${x.pool} flesjes · oudste van ` : 'neergezet '}${dnum(x.at)} ${hhmm(x.at)}`, b('mkop', 'Gebruikt'))).join('') || '<p class="hint">Er staat nog niets in de vriezer.</p>'}</div>
+    <div class="card mkcard mkcfg"><div class="fphead"><h3>⏰ Seintje</h3><button class="btn" data-act="mkcfg">${lim ? 'Aanpassen' : 'Instellen'}</button></div><p class="hint">${cfgTxt}</p></div>
+    ${past.length ? `<details class="card mkcard mkpast"><summary>🗂️ Eerder: gebruikt of weggegooid (${past.length})</summary>${past.map(x => row(x, `${MK_LOC[x.loc]} ${dnum(x.endAt || x.at)} ${hhmm(x.endAt || x.at)}`, `neergezet ${dnum(x.at)} ${hhmm(x.at)}`, '')).join('')}</details>` : ''}
+    <p class="hint">Tik op een flesje om een tijd te verbeteren, de hoeveelheid in te vullen of het te verwijderen. De app zegt niet of melk nog goed is; hij laat alleen zien hoe lang iets ergens staat.</p>`;
+}
+function openMkNew() {
+  const room = mkAt('kamer');
+  $('#dlg').innerHTML = `<form id="mkNewForm"><h3>🥛 Nieuw flesje neergezet</h3>
+    <label class="f">Wanneer<input name="at" type="datetime-local" required value="${locISO(now())}"></label>
+    <p class="hint">Tel je de tijd vanaf het kolven? Vul dan het tijdstip van het kolven in.</p>
+    <div class="f">Waar staat het<div class="pick"><label><input type="radio" name="loc" value="kamer" checked> Kamertemperatuur</label><label><input type="radio" name="loc" value="koel"> Koelkast</label></div></div>
+    <label class="f">Hoeveel (ml, mag leeg)<input name="ml" type="number" inputmode="numeric" min="0" max="2000" step="1"></label>
+    ${room.length ? `<div class="f">Wat er al stond<div class="ukchecks">${room.map(x => `<label class="switch"><input type="checkbox" name="mv" value="${esc(x.id)}" checked> Flesje van ${mkDay(x.at)}${hhmm(x.at)} gaat nu naar de koelkast</label>`).join('')}</div></div>` : ''}
+    <label class="f">Notitie (mag leeg)<input name="text" type="text" maxlength="120" autocomplete="off"></label>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  showDlg();
+}
+function saveMkNew(f, d) {
+  const at = new Date(d.get('at')).getTime(), t = now(); if (!at) return false;
+  if (at > t + 5 * 6e4) { toast('Dat tijdstip ligt in de toekomst'); return false; }
+  const mlv = Math.round(+d.get('ml')) || 0; if (mlv < 0 || mlv > 2000) { toast('Vul een aantal ml tussen 0 en 2000 in'); return false; }
+  const loc = d.get('loc') === 'koel' ? 'koel' : 'kamer', id = uid(), moved = d.getAll('mv').filter(x => state.notes[x] && state.notes[x].loc === 'kamer');
+  state.notes[id] = { ...stamp(), id, sit: MK, kind: 'melk', at, ml: mlv || null, loc, koelAt: loc === 'koel' ? at : null, vriesAt: null, endAt: null, text: (d.get('text') || '').trim(), upd: t };
+  for (const x of moved) state.notes[x] = { ...state.notes[x], loc: 'koel', koelAt: t, upd: newer(state.notes[x]) };
+  commit(); toast(`✓ Flesje genoteerd${moved.length ? ` · ${moved.length === 1 ? 'het vorige staat' : moved.length + ' flesjes staan'} nu in de koelkast` : ''}`); return true;
+}
+function openMk(id) {
+  const x = state.notes[id]; if (!x) return; const dt = v => (v ? locISO(v) : '');
+  $('#dlg').innerHTML = `<form id="mkForm" data-id="${esc(id)}"><h3>🥛 Flesje aanpassen</h3>
+    <label class="f">Neergezet<input name="at" type="datetime-local" required value="${locISO(x.at)}"></label>
+    <label class="f">Waar is het nu<select name="loc">${Object.keys(MK_LOC).map(k => `<option value="${k}" ${x.loc === k ? 'selected' : ''}>${MK_LOC[k]}</option>`).join('')}</select></label>
+    <div class="grid2"><label class="f">In de koelkast sinds<input name="koelAt" type="datetime-local" value="${dt(x.koelAt)}"></label>
+      <label class="f">Ingevroren op<input name="vriesAt" type="datetime-local" value="${dt(x.vriesAt)}"></label></div>
+    <label class="f">Hoeveel (ml, mag leeg)<input name="ml" type="number" inputmode="numeric" min="0" max="2000" step="1" value="${x.ml > 0 ? x.ml : ''}"></label>
+    <label class="f">Notitie (mag leeg)<input name="text" type="text" maxlength="120" value="${esc(x.text || '')}" autocomplete="off"></label>
+    ${x.pool ? `<p class="hint">Deze portie is samengevoegd uit ${x.pool} flesjes. “Neergezet” is het tijdstip van het oudste flesje.</p>` : ''}
+    <div class="actions"><button type="button" class="btn danger left" data-act="mkdel">Verwijderen</button><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  showDlg();
+}
+function saveMk(f, d) {
+  const x = state.notes[f.dataset.id]; if (!x) return true; const t = now(), tm = k => { const v = d.get(k) ? new Date(d.get(k)).getTime() : null; return v || null; };
+  const at = tm('at'); if (!at) return false;
+  let koelAt = tm('koelAt'), vriesAt = tm('vriesAt'); const loc = MK_LOC[d.get('loc')] ? d.get('loc') : x.loc;
+  if ([at, koelAt, vriesAt].some(v => v && v > t + 5 * 6e4)) { toast('Een tijdstip ligt in de toekomst'); return false; }
+  if ((koelAt && koelAt < at) || (vriesAt && vriesAt < at)) { toast('De koelkast of vriezer kan niet vóór het neerzetten liggen'); return false; }
+  const mlv = Math.round(+d.get('ml')) || 0; if (mlv < 0 || mlv > 2000) { toast('Vul een aantal ml tussen 0 en 2000 in'); return false; }
+  if (loc === 'koel' && !koelAt) koelAt = t; if (loc === 'vries' && !vriesAt) vriesAt = t;
+  const ended = loc === 'op' || loc === 'weg';
+  state.notes[x.id] = { ...x, at, loc, koelAt, vriesAt, endAt: ended ? x.endAt || t : null, ml: mlv || null, text: (d.get('text') || '').trim(), upd: newer(x) };
+  commit(); return true;
+}
+function mkMove(id, loc) {
+  const x = state.notes[id]; if (!x) return; const t = now(), old = { ...x };
+  state.notes[id] = { ...x, loc, ...(loc === 'koel' ? { koelAt: t } : loc === 'vries' ? { vriesAt: t } : { endAt: t }), upd: newer(x) }; commit();
+  toast(loc === 'koel' ? `✓ In de koelkast om ${hhmm(t)}` : loc === 'vries' ? `✓ In de vriezer om ${hhmm(t)}` : '✓ Genoteerd als gebruikt', () => { state.notes[id] = { ...old, upd: newer(state.notes[id]) }; commit(); });
+}
+function mkPool() {
+  const fr = mkAt('koel'); if (fr.length < 2) return;
+  if (!confirm(`De ${fr.length} flesjes in de koelkast samenvoegen tot één portie?`)) return;
+  const t = now(), id = uid(), mls = fr.map(x => x.ml), olds = fr.map(x => ({ ...x }));
+  state.notes[id] = { ...stamp(), id, sit: MK, kind: 'melk', at: Math.min(...fr.map(x => x.at)), ml: mls.every(v => v > 0) ? mls.reduce((a, v) => a + v, 0) : null, loc: 'koel',
+    koelAt: Math.min(...fr.map(x => x.koelAt || x.at)), vriesAt: null, endAt: null, pool: fr.reduce((a, x) => a + (x.pool || 1), 0), poolAt: t, text: '', upd: t };
+  for (const x of fr) state.notes[x.id] = { ...x, loc: 'samen', into: id, upd: newer(x) };
+  commit();
+  toast(`✓ Samengevoegd tot één portie${state.notes[id].ml ? ' van ' + state.notes[id].ml + ' ml' : ''}`, () => { for (const o of olds) state.notes[o.id] = { ...o, upd: newer(state.notes[o.id]) }; state.notes[id] = { ...state.notes[id], del: true, upd: newer(state.notes[id]) }; commit(); });
+}
+function openMkCfg() {
+  const lim = mkLim(), w = mkWarn();
+  $('#dlg').innerHTML = `<form id="mkCfgForm"><h3>⏰ Seintje bij kamertemperatuur</h3>
+    <p class="hint">Vul in wat met het ziekenhuis of de lactatiekundige is afgesproken. De app kiest zelf geen bewaartijd.</p>
+    <div class="grid2"><label class="f">Grens (uren)<input name="lim" type="text" inputmode="decimal" value="${lim ? String(lim / 60).replace('.', ',') : ''}" autocomplete="off"></label>
+      <label class="f">Seintje vooraf (minuten)<input name="warn" type="number" inputmode="numeric" min="0" max="600" step="5" value="${w || ''}"></label></div>
+    <label class="switch"><input type="checkbox" name="sein" ${melkSeinOn() ? 'checked' : ''}> Seintje op dit toestel</label>
+    <p class="hint">Je krijgt een seintje op het ingestelde aantal minuten vóór de grens en nog een keer als de grens bereikt is. De grens geldt voor jullie allebei; het seintje stel je per toestel in. Maak de grens leeg om alleen tijden te noteren.</p>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  showDlg();
+}
+function saveMkCfg(f, d) {
+  const raw = String(d.get('lim') || '').trim(), hrs = raw === '' ? 0 : parseFloat(raw.replace(',', '.')), w = Math.round(+d.get('warn')) || 0;
+  if (raw !== '' && !(hrs >= 0.5 && hrs <= 48)) { toast('Vul de grens in uren in (0,5 tot 48), of laat hem leeg'); return false; }
+  const lim = Math.round(hrs * 60); if (lim && w >= lim) { toast('Het seintje vooraf moet korter zijn dan de grens'); return false; }
+  const o = state.checks.melkcfg || { id: 'melkcfg' };
+  state.checks.melkcfg = { ...o, id: 'melkcfg', del: false, lim, warn: lim ? w : 0, upd: newer(o), ...stamp() }; commit();
+  setMelkSein(!!d.get('sein') && !!lim); return true;
+}
+
 /* ───────── Uitkoken ─────────
    Een lijstje van wat er uitgekookt wordt, wanneer dat voor het laatst is gedaan en een herinnering op zelf gekozen tijden.
    De app telt en herinnert alleen; hoe vaak en hoe lang het moet, spreken de ouders af met de verpleging of kraamzorg. */
@@ -4436,6 +4609,7 @@ function renderNu() {
   if (ui.fase === 'bv') { el.innerHTML = bvHTML(); return; }
   if (ui.fase === 'zorg') { if (!ui.zorgFresh && el.querySelector('#zorgForm')) zorgRefresh(); else { ui.zorgFresh = false; el.innerHTML = zorgHTML(); zorgEditFill(); zorgPlanTxt(); } return; }
   if (ui.fase === 'zorglog') { el.innerHTML = zorgLogHTML(); return; }
+  if (ui.fase === 'melk') { el.innerHTML = melkHTML(); return; }
   if (ui.fase === 'lu') { el.innerHTML = luHTML(); return; }
   if (ui.fase === 'week') { el.innerHTML = weekHTML(); return; }
   if (ui.fase === 'log') { el.innerHTML = logHTML(); return; }
@@ -4476,6 +4650,10 @@ function renderNu() {
       ${ai ? (() => { const l = luLogs(), tk = kShift(0), d = luDay(l.filter(x => kAuto(x.at) === tk));
         return `<button class="tile wide" data-act="lu"><span class="em">🧷</span><span class="tw"><b>Luiers</b><small>${d.n ? `vandaag ${d.n} · plas ${d.plas} · poep ${d.poep} · laatst ${whenTxt(l[0].at)}` : l.length ? `laatst ${luTxt(l[0]).toLowerCase()} · ${whenTxt(l[0].at)}` : 'tel de natte luiers en de poepluiers per dag'}</small></span><span class="plus">›</span></button>
         <div class="tileact lubtns">${luBtns()}</div>`; })() : ''}
+      ${ai ? (() => { const room = mkAt('kamer'), fr = mkAt('koel'), fz = mkAt('vries'), o = room[0], st = room.map(mkState).sort().pop() || '';
+        const line = [o ? `kamertemperatuur sinds ${hhmm(o.at)}: ${mkRoomTxt(o)}${room.length > 1 ? ` (+${room.length - 1})` : ''}` : '', fr.length ? `koelkast ${fr.length}` : '', fz.length ? `vriezer ${fz.length}` : ''].filter(Boolean).join(' · ') || 'noteer wanneer een flesje is neergezet en waar het staat';
+        return `<button class="tile wide${st ? ' duetile' : ''}" data-act="melk"><span class="em">🥛</span><span class="tw"><b>Moedermelk bewaren</b><small>${line}</small></span><span class="plus">›</span></button>
+        <div class="tileact"><button class="btn" data-act="mknew">＋ Nieuw flesje</button></div>`; })() : ''}
       ${ai ? (() => { const i = ukInfo(), td = ukItems().filter(x => x.todo);
         const line = i.due ? `herinnering van ${hhmm(i.due)}: nog doen` : [i.last ? 'laatst ' + whenTxt(i.last.at) : '', i.next ? 'herinnering ' + whenTxt(i.next) : '', td.length ? td.length + (td.length === 1 ? ' ding wacht' : ' dingen wachten') : ''].filter(Boolean).join(' · ') || 'wat moet er uitgekookt, en wanneer was de laatste keer';
         return `<button class="tile wide${i.due ? ' duetile' : ''}" data-act="uk"><span class="em">♨️</span><span class="tw"><b>Uitkoken</b><small>${line}</small></span><span class="plus">›</span></button>
@@ -4808,6 +4986,7 @@ function pushItems() {
     for (const at of Object.keys(feedAt)) out.push({ id: 'feed' + at, at: +at, title: '🍼 Bij de voeding', body: `Bij de voeding van ${hhmm(+at)}: ${listNl(feedAt[at])}`, tag: 'feed' + hhmm(+at).replace(':', ''), to: 'med' });
     const ud = ukDevs(); if (ud.length) { const td = ukItems().filter(x => x.todo), body = 'Tijd om uit te koken' + (td.length ? ': ' + td.map(x => x.name).join(', ') : '');
       for (const at of ukInfo().nexts) if (at < n + 36 * 36e5) out.push({ id: 'uk' + at, at, title: '♨️ Uitkoken', body, tag: 'uitkook', to: ud }); }
+    const md = melkDevs(); if (md.length) for (const a of mkAlerts()) if (a.at > n && a.at < n + 36 * 36e5) out.push({ id: 'mk' + a.key.replace(':', '_'), at: a.at, title: '🥛 Moedermelk', body: a.body, tag: 'melk', to: md });
   }
   return out.sort((a, b) => a.at - b.at).slice(0, 60);
 }
@@ -4840,14 +5019,14 @@ function renderPush() {
    Voor de geboorte: de vier bekende tabs. Daarna: wat je elke dag gebruikt staat direct in de balk, de rest onder Meer. */
 const NAV_BORN = [['home', '🧭', 'Start'], ['kolf', '🍼', 'Kolven'], ['med', '💊', 'Medicatie'], ['log', '📓', 'Logboek'], ['meer', '☰', 'Meer']];
 const NAV_PRE = [['nu', '🧭', 'Wat nu?'], ['lijst', '📦', 'Kopen'], ['sits', '🎒', 'Paklijsten'], ['tips', '💡', 'Tips']];
-const navOn = () => (ui.tab !== 'nu' ? 'meer' : !ui.fase ? 'home' : ['kolf', 'med'].includes(ui.fase) ? ui.fase : ['log', 'groei', 'foto'].includes(ui.fase) ? 'log' : ['meer', 'uk', 'bv', 'lu', 'week'].includes(ui.fase) ? 'meer' : 'home');
+const navOn = () => (ui.tab !== 'nu' ? 'meer' : !ui.fase ? 'home' : ['kolf', 'med'].includes(ui.fase) ? ui.fase : ['log', 'groei', 'foto'].includes(ui.fase) ? 'log' : ['meer', 'uk', 'bv', 'lu', 'week', 'melk'].includes(ui.fase) ? 'meer' : 'home');
 function renderNav() {
   const b = !!born(), on = b ? navOn() : ui.tab, el = $('nav.bottom'); if (!el) return;
   const html = (b ? NAV_BORN : NAV_PRE).map(([v, e, l]) => `<button class="tabbtn${v === on ? ' on' : ''}" data-act="${b ? 'nav' : 'tab'}" data-v="${v}" ${v === on ? 'aria-current="page"' : ''}>${e}<span>${l}</span></button>`).join('');
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; el.classList.toggle('five', b); }
 }
 function navTo(v) {
-  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'uk', 'bv', 'lu', 'week', 'zorg', 'zorglog', 'log', 'groei', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
+  const ch = v === 'home' || v === 'nu' ? { tab: 'nu', fase: null } : ['kolf', 'med', 'uk', 'bv', 'lu', 'week', 'zorg', 'zorglog', 'melk', 'log', 'groei', 'foto', 'meer'].includes(v) ? { tab: 'nu', fase: v } : v === 'sits' ? { tab: 'sits', sit: null } : { tab: v };
   const same = vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit }) === vkey({ tab: ui.tab, fase: ui.fase, sit: ui.sit, ...ch });
   go(ch); if (same) window.scrollTo({ top: 0 }); if (v === 'foto') fotoUpload(true);
 }
@@ -4861,6 +5040,7 @@ function meerHTML() {
     ${mrow('bv', '🤱', 'Voeding', 'aan de borst, fles en sonde, per keer')}
     ${mrow('lu', '🧷', 'Luiers', 'plas en poep per dag tellen')}
     ${mrow('med', '💊', 'Medicatie', 'innames afvinken en herinneringen')}
+    ${mrow('melk', '🥛', 'Moedermelk bewaren', 'kamertemperatuur, koelkast en vriezer, met een seintje')}
     ${mrow('uk', '♨️', 'Uitkoken', 'wat, wanneer voor het laatst en een herinnering')}
     ${mrow('log', '📓', 'Logboek', 'notities, metingen, exporteren')}
     ${mrow('foto', '📷', 'Foto\'s', 'los, als collage of bij een notitie')}
@@ -5232,7 +5412,7 @@ document.addEventListener('click', e => {
     case 'edit': openItem(id); break;
     case 'add':
       if (ui.tab === 'tips') openTip();
-      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase === 'uk') openUkLog(); else if (ui.fase === 'bv') openBv(); else if (ui.fase === 'lu') openLu(); else if (ui.fase === 'log') openLog(); else if (ui.fase === 'groei') { openLog(); const wf = $('#logForm [name=w]'); if (wf) { wf.scrollIntoView({ block: 'center' }); wf.focus(); } } else if (ui.fase === 'foto') $('#fotoIn').click(); else if (ui.fase) openNote(null, ui.fase); }
+      else if (ui.tab === 'nu') { if (ui.fase === 'kolf') openKolf(); else if (ui.fase === 'med') openMed(); else if (ui.fase === 'uk') openUkLog(); else if (ui.fase === 'bv') openBv(); else if (ui.fase === 'lu') openLu(); else if (ui.fase === 'melk') openMkNew(); else if (ui.fase === 'log') openLog(); else if (ui.fase === 'groei') { openLog(); const wf = $('#logForm [name=w]'); if (wf) { wf.scrollIntoView({ block: 'center' }); wf.focus(); } } else if (ui.fase === 'foto') $('#fotoIn').click(); else if (ui.fase) openNote(null, ui.fase); }
       else if (ui.tab === 'sits') ui.sit ? openNote(null, ui.sit) : openSit();
       else openItem();
       break;
@@ -5257,6 +5437,15 @@ document.addEventListener('click', e => {
     case 'zorgstep': { const [k, dv] = v.split(':'), inp = $(`#zorgForm [name=${k}]`); if (!inp) break; const nv = Math.max(0, Math.min(500, (Math.round(+inp.value) || 0) + (+dv))); inp.value = nv === 0 && +dv < 0 ? '' : nv; zorgPlanTxt(); break; }
     case 'zorglast': { const last = bvLogs().find(x => x.so != null || x.fl != null); if (!last) break; $('#zorgForm [name=so]').value = last.so != null ? last.so : ''; $('#zorgForm [name=fl]').value = last.fl != null ? last.fl : ''; zorgPlanTxt(); toast('Ingevuld zoals vorige keer. Kijk of het klopt en tik op Opslaan.'); break; }
     case 'zorgat': { const w = $('#zorgForm .zorgat'), showIt = w.hidden; w.hidden = !showIt; if (showIt) w.querySelector('input').value = locISO(now()); $('#zorgNow').textContent = showIt ? 'zelf gekozen' : 'nu'; el.textContent = showIt ? 'Toch nu' : 'Ander tijdstip'; zorgPlanTxt(); break; }
+    case 'melk': go({ tab: 'nu', fase: 'melk' }); break;
+    case 'mknew': openMkNew(); break;
+    case 'mkedit': openMk(id); break;
+    case 'mkkoel': mkMove(id, 'koel'); break;
+    case 'mkvries': mkMove(id, 'vries'); break;
+    case 'mkop': mkMove(id, 'op'); break;
+    case 'mkpool': mkPool(); break;
+    case 'mkcfg': openMkCfg(); break;
+    case 'mkdel': { const kid = el.closest('form').dataset.id, x = state.notes[kid]; if (x && confirm('Dit flesje verwijderen uit de lijst?')) { state.notes[kid] = { ...x, del: true, upd: newer(x) }; $('#dlg').close(); commit(); } break; }
     case 'lu': go({ tab: 'nu', fase: 'lu' }); break;
     case 'luquick': luAdd(v.includes('p'), v.includes('o')); break;
     case 'luadd': openLu(); break;
@@ -5376,6 +5565,9 @@ $('#dlg').addEventListener('submit', e => {
   const f = e.target, d = new FormData(f);
   if (f.id === 'exportForm') { openReport({ from: d.get('from') || '', to: d.get('to') || '', notes: !!d.get('notes'), charts: !!d.get('charts'), names: !!d.get('names'), fotos: !!d.get('fotos') }); }
   else if (f.id === 'logForm') { if (saveLog(f, d)) { $('#dlg').close(); commit(); toast('Opgeslagen in het logboek'); } }
+  else if (f.id === 'mkNewForm') { if (saveMkNew(f, d)) $('#dlg').close(); }
+  else if (f.id === 'mkForm') { if (saveMk(f, d)) { $('#dlg').close(); toast('Aangepast'); } }
+  else if (f.id === 'mkCfgForm') { if (saveMkCfg(f, d)) { $('#dlg').close(); toast(mkLim() ? `✓ Grens ${mkLimTxt()}${melkSeinOn() ? ', seintje aan op dit toestel' : ', seintje uit op dit toestel'}` : 'Geen grens: de app noteert alleen de tijden'); } }
   else if (f.id === 'fpForm') { if (saveFeedPlan(f, d)) { $('#dlg').close(); toast('✓ Voedingsplan opgeslagen. De ander ziet het ook.'); } }
   else if (f.id === 'luForm') { const edit = !!f.dataset.id; if (saveLu(f, d)) { $('#dlg').close(); toast(edit ? 'Aangepast' : '✓ Genoteerd'); } }
   else if (f.id === 'bvForm') { const edit = !!f.dataset.id; if (saveBv(f, d)) { $('#dlg').close(); toast(edit ? 'Aangepast' : '✓ Genoteerd'); } }
@@ -5494,24 +5686,37 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { feedPlan, fpDay, zorgMedList, isHome, setHome, weekText, luLogs, luAdd, measOn, setMeas, bvLogs, medInfo, meds, seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
-setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); ukTick(); } }, 30000);
+window.BabyApp = { notifGoto, melkTick, mkAlerts, feedPlan, fpDay, zorgMedList, isHome, setHome, weekText, luLogs, luAdd, measOn, setMeas, bvLogs, medInfo, meds, seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
+setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); ukTick(); melkTick(); } }, 30000);
 fotoGC().then(() => setTimeout(() => fotoUpload(), 2500));
 if (pushMine()) pushCfg();
 setTimeout(() => pushPlanSync(), 4000);
 setInterval(() => { if (document.visibilityState === 'visible') pushPlanSync(); }, 60000);
 window.addEventListener('online', () => fotoUpload(true));
 setInterval(() => { if (document.visibilityState !== 'visible') return; if (fotoLocal.size) fotoGC(); if (fotoPending().length || LS.get('bp:fotodel:' + code, []).length) fotoUpload(); }, 30000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); ukTick(); applyTheme(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); ukTick(); melkTick(); applyTheme(); } });
 setInterval(applyTheme, 60000);
 document.addEventListener('change', e => { if (e.target.id === 'medSein') { setMedSein(e.target.checked); toast(e.target.checked ? 'Seintje aan op dit toestel' : 'Seintje uit op dit toestel'); } });
 // "x min geleden" op de kolflijst en het startscherm actueel houden
-setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || ui.fase === 'med' || ui.fase === 'uk' || ui.fase === 'bv' || ui.fase === 'lu' || ui.fase === 'zorg' || (!ui.fase && born()))) renderNu(); zorgWakeSync(); }, 60000);
+setInterval(() => { if (document.visibilityState === 'visible' && ui.tab === 'nu' && !$('#dlg').open && (ui.fase === 'kolf' || ui.fase === 'med' || ui.fase === 'uk' || ui.fase === 'bv' || ui.fase === 'lu' || ui.fase === 'melk' || ui.fase === 'zorg' || (!ui.fase && born()))) renderNu(); zorgWakeSync(); }, 60000);
 
 /* ───────── Start ───────── */
 // Installeerbaar op Android. Op iPhone bewust niet: daar zou de lijstcode uit de link verloren gaan.
 if (!/iPad|iPhone|iPod/.test(navigator.userAgent)) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.json'; document.head.append(l); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+/* Tik op een melding: de serviceworker bewaart waar de melding over ging (en geeft het door als de app al open is). De app gaat dan naar
+   die pagina in plaats van naar Start. Ouder dan twee minuten telt niet meer, zodat een oude tik je later niet ergens anders neerzet. */
+async function notifGoto(direct) {
+  let pg = direct || '';
+  try { const c = await caches.open('bp-cfg'), r = await c.match('/__bp_goto'); if (r) { const j = await r.json(); await c.delete('/__bp_goto'); if (!pg && j && Date.now() - j.at < 2 * 6e4) pg = j.go; } } catch {}
+  if (!['med', 'kolf', 'uk', 'melk'].includes(pg) || !me() || !born()) return;
+  if (ui.tab === 'nu' && ui.fase === pg) return;
+  if (ui.zorgEdit) { ui.zorgEdit = null; ui.zorgMeds = {}; }
+  go({ tab: 'nu', fase: pg });
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'bp-goto') notifGoto(e.data.go); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') notifGoto(); });
+notifGoto();
 seed(); persist();
 $('#dueDate').value = state.meta.due || '';
 document.querySelectorAll('#themePick input').forEach(r => { r.checked = r.value === LS.get('bp:theme', 'auto'); });
