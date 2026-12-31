@@ -1072,6 +1072,12 @@ details.zdev[open]>summary{margin-bottom:12px}
 details.mkpast>summary{cursor:pointer;font-weight:800;font-size:15px}
 details.mkpast[open]>summary{margin-bottom:8px}
 
+/* ============ v0.46: medicatie voor de moeder en voor de baby ============ */
+.medgrp{display:flex;align-items:center;gap:8px;margin:18px 2px 8px;font-size:17px}
+.medgrp span{font-size:20px}
+.medgrp:first-of-type{margin-top:6px}
+.medwho{opacity:.8}
+
 /* ============ Seizoenen en feestdagen: gemaakt door seasons.py, niet met de hand aanpassen ============ */
 html[data-season=lente]{--paper:#FDF5F8;--bg-a:#E8F0FF;--bg-b:#FDEFF4;--card2:#F7EDF6;--line:#EBDDE9;--line2:#D5C3D6;--muted:#5D6883;--orange:#F08FB3;--orange-d:#D45E8A;--orange-soft:#FFE2EC;--pow-a:#FFB9CF;--pow-b:#F08FB3;--pow-line:#D45E8A;--pow-ink:#4A1228;--pow-glow:rgba(212,94,138,0.4);--blue:#4878D0;--blue-soft:#DAE4F6;--lav:#A58BD6;--lav-soft:#EDE8F7;--hero-a:#CFE0FF;--hero-b:#FBE6EF;--hero-r1:rgba(240,143,179,0.42);--hero-r2:rgba(136,177,240,0.34)}
 html[data-theme=dark][data-season=lente]{--paper:#151226;--bg-a:#1B1832;--bg-b:#16101E;--card:#231F3D;--card2:#2D284E;--line:#393361;--line2:#4C457D;--chip:#393361;--muted:#A5AECB;--orange-d:#F08FB3;--orange-soft:#4E324B;--blue:#658ED8;--blue-soft:#2B3558;--lav:#A58BD6;--lav-soft:#3D3457;--hero-a:#352E61;--hero-b:#231F3D;--hero-r1:rgba(240,143,179,0.34);--hero-r2:rgba(136,177,240,0.26)}
@@ -1836,7 +1842,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.45.0', BUILD = '31 december 2026';
+const VERSION = '0.46.0', BUILD = '31 december 2026';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2581,6 +2587,12 @@ function planICS() {
 const newer = rec => Math.max(now(), ((rec && rec.upd) || 0) + 1);
 const MED = '_med', MEDLOG = '_medlog';
 const meds = () => live('notes').filter(n => n.sit === MED).sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
+/* Voor wie een medicijn is: de moeder of de baby (`voor`). Zonder keuze telt het als voor de baby. Op de pagina Medicatie staan ze in twee
+   groepen, die van de moeder bovenaan; Verzorgen, Eerder genoteerd en het weekoverzicht van de baby tonen alleen die van de baby. */
+const medFor = m => (m && m.voor === 'moeder' ? 'moeder' : 'baby');
+const babyMeds = () => meds().filter(m => medFor(m) === 'baby');
+const medGiven = m => medMode(m) === 'feed' || m.voor === 'baby';
+const medLogMom = x => medFor(state.notes[x.med]) === 'moeder';
 const medLogs = id => live('notes').filter(n => n.sit === MEDLOG && n.at && (!id || n.med === id)).sort((a, b) => b.at - a.at);
 const whenTxt = t => (dayKey(t) === dayShift(0) ? '' : dayLabel(dayKey(t)).toLowerCase() + ' ') + hhmm(t);
 const hoursTxt = min => { const h = min / 60; return (Number.isInteger(h) ? h : String(Math.round(h * 100) / 100).replace('.', ',')) + ' uur'; };
@@ -2637,24 +2649,26 @@ function medHTML() {
       <div class="mc-h"><div class="grow"><b>${esc(m.name)}</b>${m.dose ? `<small>${esc(m.dose)}</small>` : ''}<small>${medSched(m)}${m.text ? ' · ' + esc(m.text) : ''}</small></div>
         <button class="btn mini2" data-act="mededit" aria-label="${esc(m.name)} instellen">⚙️</button></div>
       <div class="mc-s">
-        <div><small>${medMode(m) === 'feed' ? 'Laatst gegeven' : 'Laatst ingenomen'}</small><b>${i.last ? whenTxt(i.last.at) : '–'}</b><small>${i.last ? ago(i.last.at) : 'nog niet genoteerd'}</small></div>
+        <div><small>${medGiven(m) ? 'Laatst gegeven' : 'Laatst ingenomen'}</small><b>${i.last ? whenTxt(i.last.at) : '–'}</b><small>${i.last ? ago(i.last.at) : 'nog niet genoteerd'}</small></div>
         <div class="${i.due ? 'now' : ''}"><small>Volgende</small><b>${i.next == null ? '–' : i.due ? 'Nu' : whenTxt(i.next)}</b><small>${i.next == null ? (medMode(m) === 'free' ? 'geen vast schema' : medMode(m) === 'days' ? 'kies eerst de dagen' : medMode(m) === 'times' ? 'kies eerst de tijden' : medMode(m) === 'feed' ? 'kies eerst het voedingsmoment' : 'start bij de eerste inname') : i.due ? 'sinds ' + whenTxt(i.next) : 'over ' + durTxt(i.next - now())}</small></div>
       </div>
       ${medTimed(m) && i.day.length ? `<div class="medslots" aria-label="De momenten van vandaag">${i.day.map(x => { const lbl = hhmm(x.t), txt = x.st === 'done' ? `✓ ${hhmm(x.log.at)}` : x.st === 'now' ? 'nu' : x.st === 'missed' ? 'niet genoteerd' : 'straks';
         return x.st === 'later' ? `<span class="mslot later"><b>${lbl}</b><small>${txt}</small></span>` : `<button type="button" class="mslot ${x.st}" data-act="medslot" data-v="${x.st === 'done' ? esc(x.log.id) : x.t}" aria-label="${lbl}: ${x.st === 'done' ? 'ingenomen om ' + hhmm(x.log.at) + ', aanpassen' : x.st === 'now' ? 'nu aan de beurt, noteren' : 'niet genoteerd, alsnog noteren'}"><b>${lbl}</b><small>${txt}</small></button>`; }).join('')}</div>` : ''}
       <p class="mc-c${over ? ' warn' : ''}">${medTimed(m) ? `${i.took} van ${i.per} vandaag genoteerd` : medMode(m) === 'days' ? `${i.week} van ${i.per} deze week genoteerd${i.took ? ' · vandaag al ingenomen' : ''}` : `${i.c24}× genoteerd in de laatste 24 uur${m.max24 ? ` · jouw maximum is ${m.max24}` : ''}`}</p>
-      <button class="btn pow bigadd" data-act="medtake">${medMode(m) === 'feed' ? '✓ Gegeven, nu' : '✓ Ingenomen, nu'}</button>
+      <button class="btn pow bigadd" data-act="medtake">${medGiven(m) ? '✓ Gegeven, nu' : '✓ Ingenomen, nu'}</button>
       <div class="row medbtns"><button class="btn" data-act="medtakeat">Ander tijdstip</button>
         <button class="btn${m.remind === false ? '' : ' on'}" data-act="medbell" aria-pressed="${m.remind === false ? 'false' : 'true'}">${m.remind === false ? '🔕 Herinnering uit' : '🔔 Herinnering aan'}</button>
         ${i.next != null && (!i.due || medMode(m) === 'days' || medTimed(m)) ? `<button class="btn" data-act="medics">⏰ Wekker${medMode(m) === 'days' ? ' (elke week)' : medTimed(m) ? 's (elke dag)' : ''}</button>` : ''}</div>
     </div>`; };
   const row = x => `<div class="item klog mlog" data-id="${esc(x.id)}"><button class="ktime" data-act="medlogedit" aria-label="Aanpassen">${hhmm(x.at)}</button>
-    <div class="body" data-act="medlogedit"><div class="name">${esc(x.name || 'Medicijn')}${x.dose ? `<span class="ksplit">${esc(x.dose)}</span>` : ''}</div>
+    <div class="body" data-act="medlogedit"><div class="name">${esc(x.name || 'Medicijn')}${x.dose ? `<span class="ksplit">${esc(x.dose)}</span>` : ''}${medLogMom(x) ? '<span class="ksplit medwho">moeder</span>' : ''}</div>
       <div class="meta">${x.by ? who(x.by, x.byn, x.at) : ''}</div>${x.text ? `<div class="note">${esc(x.text)}</div>` : ''}</div></div>`;
   return `<button class="btn back" data-act="faseback">← Start</button>
     <h2 class="sithead"><span>💊</span> Medicatie</h2>
     <p class="subhead">Noteer wat is ingenomen of gegeven en krijg een seintje als het weer tijd is. Het schema vul je zelf in, zoals afgesproken met de arts of apotheek. Jullie zien allebei dezelfde lijst.</p>
-    ${ms.map(card).join('') || '<div class="empty">Nog geen medicijn ingesteld.</div>'}
+    ${(() => { const mom = ms.filter(m => medFor(m) === 'moeder'), baby = ms.filter(m => medFor(m) === 'baby'), ai = ageInfo();
+      if (!mom.length) return ms.map(card).join('') || '<div class="empty">Nog geen medicijn ingesteld.</div>';
+      return `<h3 class="medgrp"><span>🤱</span> Voor de moeder</h3>${mom.map(card).join('')}<h3 class="medgrp"><span>👶</span> Voor ${ai && ai.name ? esc(ai.name) : 'de baby'}</h3>${baby.map(card).join('') || '<p class="hint">Nog geen medicijn voor de baby ingesteld.</p>'}`; })()}
     <button class="btn addrow" data-act="medadd">＋ Medicijn toevoegen</button>
     <label class="switch medsw"><input type="checkbox" id="medSein" ${localStorage.getItem('bp:medsein') === '1' ? 'checked' : ''}> Seintje op dit toestel als het weer tijd is</label>
     <p class="hint">Het seintje geldt per telefoon. Per medicijn zet je de herinnering aan of uit met het belletje; dat geldt voor jullie allebei.</p>
@@ -2666,6 +2680,9 @@ function openMed(id) {
   $('#dlg').innerHTML = `<form id="medForm" data-id="${esc(id || '')}">
     <h3>💊 ${m ? 'Medicijn aanpassen' : 'Medicijn toevoegen'}</h3>
     <label class="f">Naam<input name="name" type="text" required maxlength="60" value="${esc(m ? m.name : '')}" placeholder="Bijvoorbeeld: Paracetamol" autocomplete="off"></label>
+    <div class="f">Voor wie<div class="pick medvoor">
+      <label><input type="radio" name="voor" value="baby" ${medFor(m) === 'baby' ? 'checked' : ''}><span>👶 Baby</span></label>
+      <label><input type="radio" name="voor" value="moeder" ${medFor(m) === 'moeder' ? 'checked' : ''}><span>🤱 Moeder</span></label></div></div>
     <label class="f">Dosering per keer (eigen tekst, zoals op het etiket of afgesproken)<input name="dose" type="text" maxlength="80" value="${esc(m ? m.dose || '' : '')}" autocomplete="off"></label>
     <div class="f">Wanneer neem je het<div class="pick medmode">
       <label><input type="radio" name="mode" value="every" ${!m || medMode(m) === 'every' ? 'checked' : ''}><span>⏱ Om de zoveel uur</span></label>
@@ -2728,7 +2745,7 @@ function saveMed(f, d) {
   if (mode === 'days' && !days.length) { toast('Kies op welke dagen'); return false; }
   const id = f.dataset.id || uid(), old = state.notes[id] || { addedAt: now(), ...stamp() };
   const mx = mode === 'every' ? Math.round(+d.get('max24')) : 0;
-  state.notes[id] = { ...old, id, sit: MED, kind: 'med', name, dose: (d.get('dose') || '').trim(), mode, every: mode === 'every' ? every : old.every || 0, days: mode === 'days' ? days : old.days || [], time: mode === 'days' ? time : old.time || '', times: mode === 'times' ? times : old.times || [], cares: mode === 'feed' ? cares : old.cares || [], max24: mx >= 1 ? mx : 0, text: (d.get('text') || '').trim(), remind: !!d.get('remind'), upd: newer(state.notes[id]) };
+  state.notes[id] = { ...old, id, sit: MED, kind: 'med', name, voor: d.get('voor') === 'moeder' ? 'moeder' : 'baby', dose: (d.get('dose') || '').trim(), mode, every: mode === 'every' ? every : old.every || 0, days: mode === 'days' ? days : old.days || [], time: mode === 'days' ? time : old.time || '', times: mode === 'times' ? times : old.times || [], cares: mode === 'feed' ? cares : old.cares || [], max24: mx >= 1 ? mx : 0, text: (d.get('text') || '').trim(), remind: !!d.get('remind'), upd: newer(state.notes[id]) };
   setMedSein(!!d.get('sein'));
   return true;
 }
@@ -2993,7 +3010,7 @@ document.addEventListener('input', e => { if (e.target.closest && e.target.close
    zodat wat je aan het invullen bent blijft staan. */
 function zorgMedList() {
   const n = now();
-  return meds().map(m => { const i = medInfo(m);
+  return babyMeds().map(m => { const i = medInfo(m);
     if (medTimed(m)) { const cur = medSlots(m).find(x => n >= x.lo && n < x.hi); if (!cur) return null;
       return cur.log ? { m, kind: 'done', t: cur.log.at } : cur.t <= n ? { m, kind: 'now', t: cur.t } : cur.t - n <= 36e5 ? { m, kind: 'soon', t: cur.t } : null; }
     return i.due && !(m.max24 && i.c24 >= m.max24) ? { m, kind: 'now', t: i.next } : null; }).filter(Boolean);
@@ -3001,7 +3018,7 @@ function zorgMedList() {
 function zorgMedsHTML() {
   const nm = m => `${esc(m.name)}${m.dose ? ' · ' + esc(m.dose) : ''}`;
   // Een moment aanpassen: alle medicijnen staan er, aangevinkt wat bij dit moment genoteerd is.
-  if (ui.zorgEdit) return meds().map(m => `<label class="zmed"><input type="checkbox" data-zmed="${esc(m.id)}" ${ui.zorgMeds && ui.zorgMeds[m.id] ? 'checked' : ''}><span class="zb"><b>${nm(m)}</b><small>${ui.zorgEdit.meds[m.id] ? 'genoteerd bij dit moment' : 'niet bij dit moment'}</small></span></label>`).join('') || '<p class="hint znone">Er staan geen medicijnen in de lijst.</p>';
+  if (ui.zorgEdit) return babyMeds().map(m => `<label class="zmed"><input type="checkbox" data-zmed="${esc(m.id)}" ${ui.zorgMeds && ui.zorgMeds[m.id] ? 'checked' : ''}><span class="zb"><b>${nm(m)}</b><small>${ui.zorgEdit.meds[m.id] ? 'genoteerd bij dit moment' : 'niet bij dit moment'}</small></span></label>`).join('') || '<p class="hint znone">Er staan geen medicijnen in de lijst.</p>';
   const l = zorgMedList();
   return (l.map(x => x.kind === 'done'
     ? `<div class="zmed done"><span class="zcheck">✓</span><span class="zb"><b>${nm(x.m)}</b><small>${medMode(x.m) === 'feed' ? 'gegeven' : 'genoteerd'} om ${whenTxt(x.t)}</small></span></div>`
@@ -3131,7 +3148,7 @@ function zorgSaveEdit(f) {
   const lu = get(E.lu), bv = get(E.bv), lg = get(E.log);
   if (v.plas || v.poep) put(lu, { sit: LU, kind: 'luier', plas: v.plas, poep: v.poep }); else drop(lu);
   if (v.feed) put(bv, { sit: BV, kind: 'bv', ...v.br8, fl: v.fl, so: v.so }); else drop(bv);
-  for (const m of meds()) { const old = get(E.meds[m.id]), want = !!v.medOn[m.id]; if (want && !old) put(null, { sit: MEDLOG, kind: 'log', med: m.id, name: m.name, dose: m.dose || '' }); else if (!want && old) drop(old); }
+  for (const m of babyMeds()) { const old = get(E.meds[m.id]), want = !!v.medOn[m.id]; if (want && !old) put(null, { sit: MEDLOG, kind: 'log', med: m.id, name: m.name, dose: m.dose || '' }); else if (!want && old) drop(old); }
   if (v.mtxt || v.text) put(lg, { sit: LOG, kind: 'log', text: v.text || v.mtxt, ...v.meas, ...(lg ? {} : { addedAt: t }) });
   else if (lg && keepLog) put(lg, { w: null, len: null, head: null, temp: null });   // er hangen foto's aan: de notitie blijft
   else drop(lg);
@@ -3169,7 +3186,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const ZL_DAYS = 7;
 function zorgMoments() {
   const since = now() - ZL_DAYS * 864e5, ord = { [LU]: 0, [BV]: 1, [MEDLOG]: 2, [LOG]: 3 }, out = [];
-  const all = [...luLogs(), ...bvLogs(), ...medLogs(), ...live('notes').filter(n => n.sit === LOG && n.at)].filter(x => x.at >= since).sort((a, b) => b.at - a.at);
+  const all = [...luLogs(), ...bvLogs(), ...medLogs().filter(x => !medLogMom(x)), ...live('notes').filter(n => n.sit === LOG && n.at)].filter(x => x.at >= since).sort((a, b) => b.at - a.at);
   for (const x of all) { const k = Math.floor(x.at / 6e4), g = out[out.length - 1]; if (g && g.k === k) g.items.push(x); else out.push({ k, at: x.at, items: [x] }); }
   out.forEach(g => g.items.sort((a, b) => ord[a.sit] - ord[b.sit]));
   return out;
@@ -3259,7 +3276,8 @@ function weekData() {
     return { k, w: w ? w.w : null, f, kn: kl.length, kml: kl.reduce((t, x) => t + kTot(x), 0), l }; });
   const temps = days.flatMap(k => (lg[k] || []).filter(x => mv(x, 'temp') != null).slice().reverse().map(x => ({ at: x.at, v: +x.temp })));
   const medRows = meds().map(m => ({ m, by: grp(medLogs(m.id), byAt) })).filter(r => Object.keys(r.by).length);
-  return { days, rows, temps, medRows, any: rows.some(r => r.w != null || r.f.n || r.kn || r.l.n) || temps.length > 0 || medRows.length > 0 };
+  const momRows = medRows.filter(r => medFor(r.m) === 'moeder'); medRows.splice(0, medRows.length, ...medRows.filter(r => medFor(r.m) === 'baby'));
+  return { days, rows, temps, medRows, momRows, any: rows.some(r => r.w != null || r.f.n || r.kn || r.l.n) || temps.length > 0 || medRows.length > 0 || momRows.length > 0 };
 }
 function weekText() {
   const d = weekData(), ai = ageInfo();
@@ -3268,7 +3286,7 @@ function weekText() {
     return `${wkDay(r.k)}: ${bits.join(' · ') || 'niets genoteerd'}`; };
   return `Weekoverzicht ${weekTitle(d.days)}\n` + (ai ? `${ai.name ? ai.name + ', ' : ''}${fmtAge(ai.days)}\n` : '') + (feedPlan() ? `Voedingsplan nu: ${fpTxt(feedPlan())}${feedPlan().note ? ' (' + feedPlan().note + ')' : ''}\n` : '') + '\nPer dag\n' + d.rows.map(line).join('\n') +
     (d.temps.length ? '\n\nTemperatuur\n' + d.temps.map(t => `${wkDay(kAuto(t.at))} ${hhmm(t.at)}: ${fmtT(t.v)}`).join('\n') : '') +
-    (d.medRows.length ? '\n\nMedicatie (aantal keer genoteerd)\n' + d.medRows.map(r => `${r.m.name}${r.m.dose ? ' · ' + r.m.dose : ''}: ${d.days.filter(k => r.by[k]).map(k => `${wkDay(k).split(' ').slice(0, 2).join(' ')} ${r.by[k].length}×`).join(', ')}`).join('\n') : '');
+    [['Medicatie', d.medRows], ['Medicatie moeder', d.momRows]].map(([ttl, rows]) => (rows.length ? `\n\n${ttl} (aantal keer genoteerd)\n` + rows.map(r => `${r.m.name}${r.m.dose ? ' · ' + r.m.dose : ''}: ${d.days.filter(k => r.by[k]).map(k => `${wkDay(k).split(' ').slice(0, 2).join(' ')} ${r.by[k].length}×`).join(', ')}`).join('\n') : '')).join('');
 }
 function weekHTML() {
   const d = weekData(), back = ui.weekBack || 0, showW = measOn('w') || d.rows.some(r => r.w != null);
@@ -3281,7 +3299,7 @@ function weekHTML() {
     <div class="weeknav"><button class="btn" data-act="weekgo" data-v="1" aria-label="Een week eerder">‹</button><b>${weekTitle(d.days)}</b><button class="btn" data-act="weekgo" data-v="-1" aria-label="Een week later" ${back ? '' : 'disabled'}>›</button></div>
     ${d.any ? `<div class="card weekcard"><table class="wtab"><thead><tr><th scope="col">Dag</th>${showW ? '<th scope="col">Gewicht</th>' : ''}<th scope="col">Voeding</th><th scope="col">Gekolfd</th><th scope="col">Luiers</th></tr></thead><tbody>${d.rows.map(tr).join('')}</tbody></table></div>
     ${d.temps.length ? `<div class="card weekcard"><h3>🌡️ Temperatuur</h3><ul class="wlist">${d.temps.map(t => `<li><span>${wkDay(kAuto(t.at))} ${hhmm(t.at)}</span><b>${fmtT(t.v)}</b></li>`).join('')}</ul></div>` : ''}
-    ${d.medRows.length ? `<div class="card weekcard"><h3>💊 Medicatie</h3><ul class="wlist">${d.medRows.map(r => `<li><span>${esc(r.m.name)}${r.m.dose ? ' · ' + esc(r.m.dose) : ''}</span><b>${d.days.filter(k => r.by[k]).length} van de 7 dagen genoteerd</b></li>`).join('')}</ul></div>` : ''}
+    ${[['💊 Medicatie', d.medRows], ['🤱 Medicatie moeder', d.momRows]].map(([ttl, rows]) => (rows.length ? `<div class="card weekcard"><h3>${ttl}</h3><ul class="wlist">${rows.map(r => `<li><span>${esc(r.m.name)}${r.m.dose ? ' · ' + esc(r.m.dose) : ''}</span><b>${d.days.filter(k => r.by[k]).length} van de 7 dagen genoteerd</b></li>`).join('')}</ul></div>` : '')).join('')}
     ${feedPlan() ? `<div class="card weekcard"><h3>📋 Voedingsplan nu</h3><ul class="wlist"><li><span>${fpTxt(feedPlan())}</span></li></ul>${feedPlan().note ? `<p class="hint">${esc(feedPlan().note)}</p>` : ''}</div>` : ''}
     <div class="row weekbtns"><button class="btn pow" data-act="weekshare">📤 Delen</button><button class="btn" data-act="weekcopy">📋 Kopiëren</button></div>
     <p class="hint">Delen stuurt het overzicht als tekst, bijvoorbeeld via WhatsApp of mail. Wil je het verhaal, de grafieken en de foto's meesturen? Dat kan bij Logboek → Exporteren.</p>`
