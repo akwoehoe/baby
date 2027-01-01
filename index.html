@@ -1072,6 +1072,11 @@ details.zdev[open]>summary{margin-bottom:12px}
 details.mkpast>summary{cursor:pointer;font-weight:800;font-size:15px}
 details.mkpast[open]>summary{margin-bottom:8px}
 
+/* ============ v0.50: timer meteen starten, ook vanaf Start ============ */
+.tquick{display:flex;gap:8px;align-items:stretch;margin:0 0 4px}
+.tquick .timerstart{flex:1;margin:0}
+.tquick .tset{flex:none;width:52px;font-size:20px;padding:0;justify-content:center}
+.tquickhint{margin:0 0 10px}
 /* ============ v0.49: alles een tegel met eigen volgorde, pagina Grafieken, minuten per borst, wegen voor en na ============ */
 .stseg{margin:0 0 10px}
 .starr{display:flex;flex-direction:column;gap:4px;flex:none}
@@ -1892,7 +1897,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.49.0', BUILD = '1 januari 2027';
+const VERSION = '0.50.0', BUILD = '1 januari 2027';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -3809,7 +3814,8 @@ const timerHTML = () => { const t = ktimer(); return t
       ${wakeCan() ? `<label class="switch twake"><input type="checkbox" id="timerWake" ${wakeWant(t) ? 'checked' : ''}> Scherm aan houden zolang de timer loopt</label>${wakeWant(t) && wakeErr ? '<small class="tnote">Deze telefoon staat dat nu niet toe (bijvoorbeeld door energiebesparing).</small>' : ''}` : ''}
       ${tNoteHTML(t)}
       <div class="tfoot"><small>gestart om ${hhmm(t.start)}${t.by ? ' door ' + esc(t.by) : ''}</small><button type="button" class="tlink" data-act="timerclear">Timer wissen</button></div></div>`
-  : '<button class="btn addrow timerstart" data-act="timerstart">⏱ Timer starten (als je wilt)</button>'; };
+  : `<div class="tquick"><button class="btn addrow timerstart" data-act="timerquick">⏱ Timer nu starten</button><button class="btn tset" data-act="timerstart" aria-label="Timer instellen">⚙️</button></div>
+    <p class="hint tquickhint">Start meteen zoals de vorige keer: ${timerQuickTxt()}. Met ⚙️ kies je iets anders.</p>`; };
 function timerAdjust(v) {
   const t0 = ktimer(); if (!t0) return; const el = tEl(t0), cur = t0.mins > 0 ? t0.mins : 0; let m;
   if (v === 'off') { if (t0.mode === 'down' || !cur) return; m = 0; }
@@ -3856,12 +3862,23 @@ function startTimer(f, d) {
   if (mode === 'down' && !(mins > 0)) { toast('Vul in vanaf hoeveel minuten hij moet aftellen'); return false; }
   if (mins > 180) { toast('Maximaal 180 minuten'); return false; }
   LS.set('bp:timerpref', { ...timerPref(), mode, mins: mins || '', wake });
+  timerGo(mode, mins, wake);
+  return true;
+}
+function timerGo(mode, mins, wake) {
   setTimer(true, { mode, mins });
   localStorage.setItem('bp:timerown', String(state.checks.ktimer.start)); localStorage.removeItem('bp:timersig');
   if (mins) { sigPrime(); if ('Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} } }
   wakeErr = false;
   if (wake) { localStorage.setItem('bp:timerwake', String(state.checks.ktimer.start)); wakeOn(); }
-  return true;
+}
+/* Meteen starten, zonder venster: met de instellingen van de vorige keer op dit toestel (oplopend of aflopend, minuten, scherm aan). */
+const timerQuickTxt = () => { const p = timerPref(), m = Math.round(+p.mins) || 0; return m > 0 ? (p.mode === 'down' ? `telt af vanaf ${m} min` : `telt op, seintje na ${m} min`) : 'telt op vanaf 0'; };
+function timerQuick() {
+  if (ktimer()) { toast('De timer loopt al'); return; }
+  const p = timerPref(), mins = Math.min(180, Math.round(+p.mins) || 0), mode = p.mode === 'down' && mins > 0 ? 'down' : 'up';
+  timerGo(mode, mins, !!p.wake && wakeCan()); commit();
+  toast(`⏱ Timer loopt: ${timerQuickTxt()}`, () => { setTimer(false); commit(); });
 }
 /* Seintje als de ingestelde minuten bereikt zijn: één keer, op het toestel dat de timer startte. */
 function timerTick() {
@@ -4894,7 +4911,9 @@ function startTilesHTML() {
   { const k = kolfStats(), nx = nextPump();
     T.kolf = { act: 'kolf', due: !!ktimer(), title: `Kolflijst${ktimer() ? ` · ⏱ ${tPaused(ktimer()) ? '⏸ ' : ''}<span data-ktimer="1">${tClock(ktimer())}</span>` : ''}`,
       line: `${k.last ? `vandaag ${k.n >= kolfPlan().goal ? k.n + '× (minimum gehaald ✓)' : k.n + ' van ' + kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${nx ? '<br>volgende: ' + nextTxt(nx) : ''}`,
-      extra: `<div class="tileact"><button class="btn pow" data-act="kolfadd">＋ Kolfsessie noteren</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="kolf" aria-label="Kolfsessie inspreken">🎤</button>' : ''}</div>` }; }
+      extra: ktimer()
+        ? `<div class="tileact">${tPaused(ktimer()) ? '<button class="btn" data-act="timerresume">▶️ Verder</button>' : '<button class="btn" data-act="timerpause">⏸ Pauze</button>'}<button class="btn pow" data-act="timerstop">Stop en noteer</button></div>`
+        : `<div class="tileact"><button class="btn pow" data-act="kolfadd">＋ Noteren</button><button class="btn tgo" data-act="timerquick" aria-label="Timer nu starten">⏱ Timer</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="kolf" aria-label="Kolfsessie inspreken">🎤</button>' : ''}</div>` }; }
   { const ms = meds().map(m => ({ m, i: medInfo(m) })), due = ms.filter(x => x.i.due && x.m.remind !== false), nx = ms.filter(x => x.i.next != null && !x.i.due).sort((a, b) => a.i.next - b.i.next)[0];
     const act = ms.filter(x => x.i.due || (medMode(x.m) === 'every' && !medLogs(x.m.id).length));
     T.med = { act: 'med', due: !!due.length,
@@ -5862,6 +5881,7 @@ document.addEventListener('click', e => {
     case 'rpprint': printReport(); break;
     case 'logdel': { const lid = el.closest('form').dataset.id; if (state.notes[lid] && confirm('Deze notitie verwijderen?')) { state.notes[lid] = { ...state.notes[lid], del: true, upd: newer(state.notes[lid]) }; $('#dlg').close(); commit(); } break; }
     case 'timerstart': openTimer(); break;
+    case 'timerquick': timerQuick(); break;
     case 'timerclear': if (confirm('De timer wissen zonder te noteren?')) { setTimer(false); commit(); } break;
     case 'timerstop': { const t = ktimer(); if (t) { const use = timerPref().noteAt === 'end' ? 'end' : 'start', end = now(), mn = ms => Math.max(0, Math.round(ms / 6e4)), lm = mn(tSide(t, 'l')), rm = mn(tSide(t, 'r'));
       openKolf(null, use === 'end' ? end : t.start, Math.max(1, mn(tEl(t))), { start: t.start, end, use, lmin: lm, rmin: rm, split: lm !== rm, paused: end - t.start - tEl(t) >= 6e4 ? mn(end - t.start - tEl(t)) : 0 }); } break; }
