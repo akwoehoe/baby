@@ -1072,6 +1072,18 @@ details.zdev[open]>summary{margin-bottom:12px}
 details.mkpast>summary{cursor:pointer;font-weight:800;font-size:15px}
 details.mkpast[open]>summary{margin-bottom:8px}
 
+/* ============ v0.47: ik ga weg (paklijst snel openen), plusknop niet meer over de inhoud ============ */
+.gorow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.gorow .em{font-size:26px;flex:none;width:34px;text-align:center}
+.gorow .gb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.gorow .gb b{overflow-wrap:anywhere}
+.gorow .gb small{font-size:12.5px;color:var(--muted)}
+.gorow .gbtns{display:flex;flex-direction:column;gap:6px;flex:none}
+.gorow .gbtns .btn{padding:8px 12px;font-size:14px;white-space:nowrap}
+.goweg{padding:18px}
+.goweg .hint{margin:0 0 12px}
+.goweg .addrow{margin-top:10px;width:100%}
+body:has(#fab:not([hidden])) main{padding-bottom:88px}
 /* ============ v0.46: medicatie voor de moeder en voor de baby ============ */
 .medgrp{display:flex;align-items:center;gap:8px;margin:18px 2px 8px;font-size:17px}
 .medgrp span{font-size:20px}
@@ -1842,7 +1854,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.46.0', BUILD = '31 december 2026';
+const VERSION = '0.47.0', BUILD = '1 januari 2027';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -2072,7 +2084,7 @@ function saveBorn(d) {
   return true;
 }
 
-const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || (ui.tab === 'nu' && (!ui.fase || ui.fase === 'meer' || ui.fase === 'week' || ui.fase === 'zorg' || ui.fase === 'zorglog')); };
+const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || ui.tab === 'sits' || (ui.tab === 'nu' && (!ui.fase || ui.fase === 'meer' || ui.fase === 'week' || ui.fase === 'zorg' || ui.fase === 'zorglog')); };
 
 /* Hele kalenderdagen tot de uitgerekende datum (vandaag = 0), los van het tijdstip op de dag. */
 function daysToDue() {
@@ -2321,7 +2333,7 @@ function detailHTML(sit) {
     top = `<div class="row sitactions">
         <button class="btn" data-act="resetsit">↺ Nieuwe keer (vinkjes leeg)</button>
         <button class="btn" data-act="editsit">✏️ Naam</button></div>
-      <p class="hint">Dit is jullie vaste lijst. Tik op het vakje om af te vinken. Volgende keer maak je met “Nieuwe keer” de vinkjes weer leeg.</p>`;
+      <p class="hint">Dit is jullie vaste lijst. Tik op het vakje om af te vinken. Volgende keer maak je met “Nieuwe keer” de vinkjes weer leeg. Snel openen kan ook via “Ik ga weg” op Start.</p>`;
   }
   const missingTxt = ph ? `${p.missing} ${p.missing === 1 ? 'ding' : 'dingen'} nog te regelen of kopen` : `${p.missing} ${p.missing === 1 ? 'ding hebben' : 'dingen hebben'} we nog niet binnen`;
   return `
@@ -4655,6 +4667,8 @@ function renderNu() {
     ${ai ? '<h3 class="pkh todayh">Vandaag</h3>' : ''}
     <div class="tiles">
       ${ai ? '<button class="tile wide zorgtile" data-act="zorg"><span class="em">🧸</span><span class="tw"><b>Verzorgen</b><small>luier, voeding en medicijn in één keer vastleggen</small></span><span class="plus">›</span></button>' : ''}
+      ${ai ? (() => { const l = goSits()[0], t = l ? sitLastUse(l.id) : 0;
+        return `<button class="tile wide" data-act="goweg"><span class="em">🎒</span><span class="tw"><b>Ik ga weg</b><small>${t ? `paklijst afvinken · laatst: ${esc(l.naam)}, ${fmtDate(t)}` : 'kies een paklijst en vink af wat mee moet'}</small></span><span class="plus">›</span></button>`; })() : ''}
       ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide${ktimer() ? ' duetile' : ''}" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst${ktimer() ? ` · ⏱ ${tPaused(ktimer()) ? '⏸ ' : ''}<span data-ktimer="1">${tClock(ktimer())}</span>` : ''}</b>
         <small>${k.last ? `vandaag ${k.n >= kolfPlan().goal ? k.n + '× (minimum gehaald ✓)' : k.n + ' van ' + kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${(() => { const nx = nextPump(); return nx ? '<br>volgende: ' + nextTxt(nx) : ''; })()}</small></span><span class="plus">›</span></button>
         <div class="tileact"><button class="btn pow" data-act="kolfadd">＋ Kolfsessie noteren</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="kolf" aria-label="Kolfsessie inspreken">🎤</button>' : ''}</div>`; })() : ''}
@@ -4699,6 +4713,42 @@ function renderNu() {
 }
 
 function setCheck(sit, id, done) { state.checks[ckey(sit, id)] = { id: ckey(sit, id), done, upd: now(), ...(done ? stamp() : {}) }; }
+/* ───────── Ik ga weg ─────────
+   Snel een paklijst openen om af te vinken op het moment dat je vertrekt. De paklijsten zijn vaste lijsten die je elke keer opnieuw
+   afvinkt; "Opnieuw" maakt de vinkjes leeg (ook voor de ander) en opent de lijst, "Verder" opent hem zoals hij stond. */
+const sitLastUse = id => Object.values(state.checks).reduce((m, c) => (c && c.id && c.id.startsWith(id + ':') && c.upd > m ? c.upd : m), 0);
+const goSits = () => { const all = activeSits(), hosp = isHome() ? all.filter(x => HOSP_SITS.includes(x.id)) : [];
+  return all.filter(x => !hosp.includes(x)).map((x, i) => ({ x, i, t: sitLastUse(x.id) })).sort((a, b) => b.t - a.t || a.i - b.i).map(o => o.x); };
+/* Venster dicht en pas daarna verder: het sluiten haalt eerst zijn eigen stap uit de browsergeschiedenis weg,
+   zodat "terug" vanaf de paklijst in één keer op Start uitkomt. */
+function afterDlg(fn) {
+  const d = $('#dlg'); if (!d.open) return fn();
+  const had = history.state && history.state.dlg; let ran = false;
+  const run = () => { if (!ran) { ran = true; fn(); } };
+  d.close(); if (!had) return run();
+  addEventListener('popstate', () => setTimeout(run, 0), { once: true });
+  setTimeout(run, 600);
+}
+function openGo() {
+  const list = goSits();
+  $('#dlg').innerHTML = `<div class="goweg"><h3>🎒 Ik ga weg</h3>
+    <p class="hint">Kies de paklijst voor nu. “Opnieuw” maakt de vinkjes leeg, zodat je alles weer afvinkt. De lijst zelf blijft bewaard voor de volgende keer.</p>
+    ${list.map(x => { const pr = sitProgress(x.id), t = sitLastUse(x.id);
+      const info = !pr.total ? 'nog leeg' : pr.done ? `${pr.done} van ${pr.total} afgevinkt${pr.last ? ' · ' + fmtDate(pr.last) : ''}` : `${pr.total} punten${t ? ' · laatst gebruikt ' + fmtDate(t) : ''}`;
+      return `<div class="gorow"><span class="em">${x.emoji}</span><span class="gb"><b>${esc(x.naam)}</b><small>${info}</small></span>
+        <span class="gbtns">${pr.done ? `<button type="button" class="btn" data-act="gosopen" data-v="${esc(x.id)}">Verder</button><button type="button" class="btn pow" data-act="gosfresh" data-v="${esc(x.id)}">Opnieuw</button>` : `<button type="button" class="btn pow" data-act="gosopen" data-v="${esc(x.id)}">Openen</button>`}</span></div>`; }).join('') || '<div class="empty">Er zijn nog geen paklijsten.</div>'}
+    <button type="button" class="btn addrow" data-act="gosnew">＋ Nieuwe paklijst maken</button>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Sluiten</button></div></div>`;
+  showDlg();
+}
+function goFresh(sitId) {
+  const { items, todos, vragen } = rowsFor(sitId), marked = [...items, ...todos, ...vragen].filter(r => isDone(sitId, r.id));
+  marked.forEach(r => setCheck(sitId, r.id, false));
+  if (marked.length) commit();
+  go({ tab: 'sits', sit: sitId });
+  if (marked.length) toast('Vinkjes leeg: vink af wat mee gaat', () => { marked.forEach(r => setCheck(sitId, r.id, true)); commit(); });
+}
+
 function resetSit(sitId) {
   const { items, todos, vragen } = rowsFor(sitId);
   const all = [...items, ...todos, ...vragen];
@@ -5564,6 +5614,10 @@ document.addEventListener('click', e => {
     case 'picker': openPicker(cur()); break;
     case 'editsit': openSit(ui.sit); break;
     case 'addsit': openSit(); break;
+    case 'goweg': openGo(); break;
+    case 'gosopen': afterDlg(() => go({ tab: 'sits', sit: v })); break;
+    case 'gosfresh': afterDlg(() => goFresh(v)); break;
+    case 'gosnew': openSit(); break; // zelfde venster, andere inhoud
     case 'closedlg': $('#dlg').close(); break;
     case 'draftdrop': draftDrop(); break;
     case 'delitem': if (confirm('Dit item verwijderen?')) { const k = $('#itemForm').dataset.id; upsertItem({ ...state.items[k], del: true }); $('#dlg').close(); } break;
@@ -5612,7 +5666,8 @@ $('#dlg').addEventListener('submit', e => {
   } else if (f.id === 'sitForm') {
     const id = f.dataset.id || uid(), old = state.sits[id] || {};
     state.sits[id] = { ...old, id, naam: d.get('naam').trim(), emoji: d.get('emoji').trim() || '🎒', verb: d.get('verb') || 'Meenemen', upd: now() };
-    commit(); $('#dlg').close();
+    commit();
+    if (f.dataset.id) $('#dlg').close(); else afterDlg(() => go({ tab: 'sits', sit: id })); // nieuwe lijst: meteen open om te vullen
   } else if (f.id === 'pickForm') {
     const sitId = f.dataset.sit, picked = new Set(d.getAll('pick'));
     for (const i of activeItems()) {
