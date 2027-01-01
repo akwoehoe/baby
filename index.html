@@ -1072,6 +1072,24 @@ details.zdev[open]>summary{margin-bottom:12px}
 details.mkpast>summary{cursor:pointer;font-weight:800;font-size:15px}
 details.mkpast[open]>summary{margin-bottom:8px}
 
+/* ============ v0.48: Start op gebruik, flesje terugzetten of weghalen, zelf iets om mee te nemen ============ */
+.tile.mini{min-width:0;padding:11px 12px;gap:2px}
+.tile.mini .em{font-size:22px}
+.tile.mini b{font-size:15px;overflow-wrap:anywhere}
+.tile.mini small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.3}
+.tilesub{grid-column:1/-1;margin:8px 0 0}
+.stcfgbtn{grid-column:1/-1;margin-top:2px}
+.strow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.strow .em{font-size:24px;flex:none;width:32px;text-align:center}
+.strow .gb{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.strow .gb small{font-size:12.5px;color:var(--muted)}
+dialog .strow label.stck{display:flex;flex-direction:column;align-items:center;gap:3px;flex:none;width:52px;font-size:11.5px;font-weight:700;color:var(--muted);margin:0;cursor:pointer}
+.strow .stck input{width:22px;height:22px;margin:0}
+.mkfix{display:flex;gap:6px;justify-content:flex-end}
+.mkfix .btn{flex:1;justify-content:center;padding:6px 8px;font-size:13px;opacity:.85}
+.mkfix .btn[data-act=mkrm]{flex:none}
+.pkh small{font-weight:700;opacity:.8}
+#packForm{margin:2px 0 10px}
 /* ============ v0.47: ik ga weg (paklijst snel openen), plusknop niet meer over de inhoud ============ */
 .gorow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .gorow .em{font-size:26px;flex:none;width:34px;text-align:center}
@@ -1854,7 +1872,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-const VERSION = '0.47.0', BUILD = '1 januari 2027';
+const VERSION = '0.48.0', BUILD = '1 januari 2027';
 
 /* ───────── Wie ben ik (per toestel) + initialen ───────── */
 const me = () => LS.get('bp:me', null);
@@ -1997,7 +2015,7 @@ const accAllBtn = (prefix, ids, allOpen) =>
 
 /* ───────── Statistieken ───────── */
 function stats() {
-  const its = activeItems();
+  const its = shopItems();
   const must = its.filter(i => i.prio === 'must');
   const per = ORBS.map(c => {
     const m = must.filter(i => i.cat === c.id);
@@ -2020,9 +2038,9 @@ function tier(p) {
 /* ───────── Render ───────── */
 function render() {
   // Wat je aan het typen bent mag niet verdwijnen als er net een wijziging van de ander binnenkomt.
-  const keep = ['#nuBody', '#sitBody'].map(sel => { const i = $(sel + ' #noteIn'); return i && (i.value || document.activeElement === i) ? { sel, v: i.value, f: document.activeElement === i } : null; });
+  const keep = ['#nuBody #noteIn', '#sitBody #noteIn', '#sitBody #packIn'].map(sel => { const i = $(sel); return i && (i.value || document.activeElement === i) ? { sel, v: i.value, f: document.activeElement === i } : null; });
   renderHero(); renderFilters(); renderList(); renderNu(); renderSits(); renderTips(); renderSettings();
-  keep.forEach(k => { const i = k && $(k.sel + ' #noteIn'); if (i) { i.value = k.v; if (k.f) i.focus({ preventScroll: true }); } });
+  keep.forEach(k => { const i = k && $(k.sel); if (i) { i.value = k.v; if (k.f) i.focus({ preventScroll: true }); } });
   renderNav(); updFab(); zorgWakeSync();
 }
 
@@ -2084,7 +2102,7 @@ function saveBorn(d) {
   return true;
 }
 
-const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || ui.tab === 'sits' || (ui.tab === 'nu' && (!ui.fase || ui.fase === 'meer' || ui.fase === 'week' || ui.fase === 'zorg' || ui.fase === 'zorglog')); };
+const updFab = () => { $('#fab').hidden = ui.tab === 'instellingen' || ui.tab === 'sits' || (ui.tab === 'nu' && (!ui.fase || ui.fase === 'meer' || ui.fase === 'melk' || ui.fase === 'week' || ui.fase === 'zorg' || ui.fase === 'zorglog')); };
 
 /* Hele kalenderdagen tot de uitgerekende datum (vandaag = 0), los van het tijdstip op de dag. */
 function daysToDue() {
@@ -2120,7 +2138,7 @@ function renderHero() {
 }
 
 function renderFilters() {
-  const its = activeItems();
+  const its = shopItems();
   const n = k => k === 'alle' ? its.length : its.filter(i => i.status === k).length;
   $('#statusSeg').innerHTML = [['alle', 'Alles'], ['nodig', 'Nog nodig'], ['binnen', 'Binnen'], ['wens', 'Wensen']]
     .map(([k, l]) => `<button class="seg ${ui.status === k ? 'on' : ''}" data-act="status" data-v="${k}">${l} <b>${n(k)}</b></button>`).join('');
@@ -2133,7 +2151,7 @@ function renderList() {
   const s = stats();
   const q = ui.q.trim().toLowerCase();
   const filtered = !!q || ui.status !== 'alle' || ui.cat !== 'alle' || ui.must; // met een filter staan de groepen standaard open
-  const its = activeItems().filter(i =>
+  const its = shopItems().filter(i =>
     (ui.status === 'alle' || i.status === ui.status) &&
     (ui.cat === 'alle' || i.cat === ui.cat) &&
     (!ui.must || i.prio === 'must') &&
@@ -2247,6 +2265,34 @@ function setPin(id) {
   if (id) toast(`📍 Jullie zijn nu bij “${state.sits[id].naam}”. De ander ziet dat ook.${HOME_PINS.includes(id) && isHome() ? ' De app staat nu in de thuis-stand.' : ''}`);
 }
 
+/* ───────── Zelf iets op de paklijst (Meenemen) ─────────
+   Een eigen ding om mee te nemen wordt een item dat alleen op paklijsten staat (pack: true): het telt niet mee bij Kopen.
+   De categorie wordt geraden uit de naam; tik op het item om hem te veranderen. */
+const PACK_GUESS = [
+  ['slapen', /slaap|bedje|campingbed|reisbed|deken|laken|matras|fopspeen|babyfoon|nachtlamp|inbaker|pyjama|knuffeldoek|wieg/],
+  ['voeding', /fles|speen|melk|voeding|kolf|borst|zoogcompres|tepel|slab|spuugdoek|poeder|thermos|doseer|lepel|beker|snack|\beten\b|drinken|water|fruit|koek|lunch|brood|boterham|koffie|thee|koeltas|koelelement|potje|hapje/],
+  ['verzorging', /luier|doekje|hydrofiel|billen|creme|zalf|verschoon|aankleedkussen|thermometer|nagel|medicijn|medicatie|vitamine|paracetamol|zonnebrand|handgel|tissue|zakdoek|tandenborstel|tandpasta|shampoo|zeep|deodorant|washand|handdoek|pleister|borstel|\bkam\b|maandverband|kraamverband|druppel|neusspray|zoutoplossing|badje|scheer|lenzen/],
+  ['kleding', /romper|broek|sok|muts|\bjas|pakje|shirt|trui|vest|kleren|kleding|schoen|slof|ondergoed|\bbh\b|handschoen|sjaal|badpak|zwem|setje|outfit|jurk|legging|maillot|boxpak|regenpak|\bpet(je)?\b|hoed/],
+  ['regelen', /verzekering|formulier|brief|afspraak|papier|groeiboek|zorgpas|verwijs|recept|document|paspoort|id-?kaart|identiteit|rijbewijs|polis/],
+  ['spelen', /speelgoed|speeltje|boek|knuffel|rammelaar|speelkleed|bijtring|muziek|spelletje/],
+];
+const packNorm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const guessCat = name => { const n = packNorm(name), hit = PACK_GUESS.find(([, re]) => re.test(n)); return hit ? hit[0] : 'onderweg'; };
+const shopItems = () => activeItems().filter(i => !i.pack || i.status !== 'binnen');
+function packAdd(sitId, name) {
+  const ex = activeItems().find(i => packNorm(i.name) === packNorm(name)), catTxt = id => { const c = CATS.find(x => x.id === id) || CATS[CATS.length - 1]; return `${c.emoji} ${c.naam}`; };
+  if (ex) {
+    if ((ex.sit || []).includes(sitId)) { toast('Staat al op deze lijst 👍'); return; }
+    const old = { ...ex }; state.items[ex.id] = { ...ex, sit: [...(ex.sit || []), sitId], upd: now() }; commit();
+    toast(`✓ ${ex.name} stond al in jullie spullen: nu ook hier, bij ${catTxt(ex.cat)}`, () => { state.items[ex.id] = { ...old, upd: now() }; commit(); });
+    return;
+  }
+  const id = uid(), cat = guessCat(name);
+  state.items[id] = { id, name, cat, status: 'binnen', prio: 'handig', qty: 1, price: null, note: '', url: '', sit: [sitId], pack: true, addedBy: me()?.ini, addedAt: now(), upd: now() };
+  commit();
+  toast(`✓ Toegevoegd bij ${catTxt(cat)}`, () => { state.items[id] = { ...state.items[id], del: true, upd: now() + 1 }; commit(); });
+}
+
 function rowHTML(sitId, r, isItem) {
   const d = isDone(sitId, r.id), ck = state.checks[ckey(sitId, r.id)];
   return `<div class="item st-${d ? 'binnen' : 'nodig'}" data-id="${esc(r.id)}" data-sit="${esc(sitId)}">
@@ -2286,9 +2332,12 @@ function detailHTML(sit) {
   const itemsDoneN = ph ? items.filter(i => i.status === 'binnen').length : doneOf(items);
   const pickBtn = `<button class="btn addrow" data-act="picker">＋ Iets uit de lijst toevoegen</button>`;
   const noteForm = `<form id="noteForm" class="quick addrow" autocomplete="off">
-      <input id="noteIn" type="text" placeholder="${ph ? 'Zelf iets toevoegen…' : 'Zelf iets toevoegen (bijv. sleutels, powerbank…)'}" maxlength="300">
+      <input id="noteIn" type="text" placeholder="${ph ? 'Zelf iets toevoegen…' : 'Iets om niet te vergeten (bijv. kachel uit, oppas bellen…)'}" maxlength="300">
       <button class="btn pow" type="submit">＋</button></form>`;
-  const secItems = acc(k('items'), true, `<span class="grow">${L.items}</span>${cnt(itemsDoneN, items.length)}`, itemsBody + pickBtn);
+  const packForm = ph ? '' : `<form id="packForm" class="quick addrow" autocomplete="off">
+      <input id="packIn" type="text" placeholder="Zelf iets om mee te nemen (bijv. sleutels, powerbank…)" maxlength="120" aria-label="Zelf iets om mee te nemen">
+      <button class="btn pow" type="submit" aria-label="Toevoegen bij ${esc(sit.verb || 'Meenemen')}">＋</button></form>`;
+  const secItems = acc(k('items'), true, `<span class="grow">${L.items}</span>${cnt(itemsDoneN, items.length)}`, packForm + itemsBody + pickBtn);
   const secTodo = acc(k('todo'), true, `<span class="grow">${L.todo}</span>${cnt(doneOf(todos), todos.length)}`,
     todos.map(n => rowHTML(sit.id, n, false)).join('') + noteForm);
   const secVraag = vragen.length ? acc(k('vraag'), true, `<span class="grow">${L.vraag}</span>${cnt(doneOf(vragen), vragen.length)}`, vragen.map(n => rowHTML(sit.id, n, false)).join('')) : '';
@@ -2333,7 +2382,7 @@ function detailHTML(sit) {
     top = `<div class="row sitactions">
         <button class="btn" data-act="resetsit">↺ Nieuwe keer (vinkjes leeg)</button>
         <button class="btn" data-act="editsit">✏️ Naam</button></div>
-      <p class="hint">Dit is jullie vaste lijst. Tik op het vakje om af te vinken. Volgende keer maak je met “Nieuwe keer” de vinkjes weer leeg. Snel openen kan ook via “Ik ga weg” op Start.</p>`;
+      <p class="hint">Dit is jullie vaste lijst. Tik op het vakje om af te vinken, tik op de tekst om iets aan te passen of weg te halen. Volgende keer maak je met “Nieuwe keer” de vinkjes weer leeg.</p>`;
   }
   const missingTxt = ph ? `${p.missing} ${p.missing === 1 ? 'ding' : 'dingen'} nog te regelen of kopen` : `${p.missing} ${p.missing === 1 ? 'ding hebben' : 'dingen hebben'} we nog niet binnen`;
   return `
@@ -3118,7 +3167,7 @@ function zorgSave(f) {
   const v = zorgRead(f); if (!v) return;
   const { at, t, so, fl, br8, plas, poep, mtxt, text, feed } = v, medIds = Object.keys(v.medOn).filter(id => v.medOn[id] && state.notes[id] && !state.notes[id].del);
   if (!plas && !poep && !feed && !medIds.length && !mtxt && !text) { toast('Vink of vul eerst iets in'); return; }
-  const made = [], bits = [], add = rec => { const id = uid(); state.notes[id] = { ...stamp(), ...rec, id, at, upd: t }; made.push(id); return state.notes[id]; };
+  const made = [], bits = [], add = rec => { const id = uid(); state.notes[id] = { ...stamp(), ...rec, id, at, via: 'zorg', upd: t }; made.push(id); return state.notes[id]; };
   if (plas || poep) bits.push(luTxt(add({ sit: LU, kind: 'luier', plas, poep, text: '' })).toLowerCase());
   if (feed) { const x = add({ sit: BV, kind: 'bv', ...br8, fl, so, text: '' }); bits.push(x.ml != null || bvFeed(x) ? `${feedTot(x)} ml voeding${x.min ? ' (' + x.min + ' min aan de borst)' : ''}` : `${x.min} min aan de borst`); }
   for (const id of medIds) { const m = state.notes[id]; add({ sit: MEDLOG, kind: 'log', med: id, name: m.name, dose: m.dose || '' }); bits.push(m.name); }
@@ -3377,7 +3426,8 @@ function melkHTML() {
   const past = mkAll().filter(x => x.loc === 'op' || x.loc === 'weg').sort((a, b) => (b.endAt || b.at) - (a.endAt || a.at)).slice(0, 20);
   const sumMl = l => { const t = l.reduce((a, x) => a + (x.ml > 0 ? x.ml : 0), 0); return t ? t + ' ml' : ''; };
   const pooled = x => (x.pool ? `samengevoegd uit ${x.pool} flesjes · oudste van ${mkDay(x.at)}${hhmm(x.at)}` : `neergezet ${mkDay(x.at)}${hhmm(x.at)}`);
-  const row = (x, main, sub, btns, cls) => `<div class="mkrow${cls || ''}" data-id="${esc(x.id)}"><button class="mkbody" data-act="mkedit"><b>${main}${mkMl(x) ? ` <span class="mkml">${mkMl(x)}</span>` : ''}</b><small>${sub}</small>${x.text ? `<small class="mknote">${esc(x.text)}</small>` : ''}</button><div class="mkbtns">${btns}</div></div>`;
+  const fix = x => `<div class="mkfix">${mkCanBack(x) ? `<button class="btn" data-act="mkback" aria-label="Eén stap terugzetten">↩ Terug</button>` : ''}<button class="btn" data-act="mkrm" aria-label="Dit flesje verwijderen">🗑</button></div>`;
+  const row = (x, main, sub, btns, cls) => `<div class="mkrow${cls || ''}" data-id="${esc(x.id)}"><button class="mkbody" data-act="mkedit"><b>${main}${mkMl(x) ? ` <span class="mkml">${mkMl(x)}</span>` : ''}</b><small>${sub}</small>${x.text ? `<small class="mknote">${esc(x.text)}</small>` : ''}</button><div class="mkbtns">${btns}${fix(x)}</div></div>`;
   const b = (act, label) => `<button class="btn" data-act="${act}">${label}</button>`;
   const lim = mkLim(), cfgTxt = lim ? `Grens op kamertemperatuur: ${mkLimTxt()}${mkWarn() ? ` · seintje ${durTxt(mkWarn() * 6e4)} ervoor` : ''} · ${melkSeinOn() ? 'aan op dit toestel' : 'uit op dit toestel'}` : 'Nog geen grens ingesteld: de app noteert alleen de tijden.';
   return `<button class="btn back" data-act="faseback">← Start</button>
@@ -3393,7 +3443,7 @@ function melkHTML() {
       ${fz.map(x => row(x, `Ingevroren ${dnum(x.vriesAt || x.at)} ${hhmm(x.vriesAt || x.at)}`, `${x.pool ? `samengevoegd uit ${x.pool} flesjes · oudste van ` : 'neergezet '}${dnum(x.at)} ${hhmm(x.at)}`, b('mkop', 'Gebruikt'))).join('') || '<p class="hint">Er staat nog niets in de vriezer.</p>'}</div>
     <div class="card mkcard mkcfg"><div class="fphead"><h3>⏰ Seintje</h3><button class="btn" data-act="mkcfg">${lim ? 'Aanpassen' : 'Instellen'}</button></div><p class="hint">${cfgTxt}</p></div>
     ${past.length ? `<details class="card mkcard mkpast"><summary>🗂️ Eerder: gebruikt of weggegooid (${past.length})</summary>${past.map(x => row(x, `${MK_LOC[x.loc]} ${dnum(x.endAt || x.at)} ${hhmm(x.endAt || x.at)}`, `neergezet ${dnum(x.at)} ${hhmm(x.at)}`, '')).join('')}</details>` : ''}
-    <p class="hint">Tik op een flesje om een tijd te verbeteren, de hoeveelheid in te vullen of het te verwijderen. De app zegt niet of melk nog goed is; hij laat alleen zien hoe lang iets ergens staat.</p>`;
+    <p class="hint">Verkeerd getikt? Met ↩ Terug zet je een flesje één stap terug, met 🗑 haal je het van de lijst. Tik op een flesje om een tijd te verbeteren of de hoeveelheid in te vullen. De app zegt niet of melk nog goed is; hij laat alleen zien hoe lang iets ergens staat.</p>`;
 }
 function openMkNew() {
   const room = mkAt('kamer');
@@ -3445,6 +3495,27 @@ function mkMove(id, loc) {
   const x = state.notes[id]; if (!x) return; const t = now(), old = { ...x };
   state.notes[id] = { ...x, loc, ...(loc === 'koel' ? { koelAt: t } : loc === 'vries' ? { vriesAt: t } : { endAt: t }), upd: newer(x) }; commit();
   toast(loc === 'koel' ? `✓ In de koelkast om ${hhmm(t)}` : loc === 'vries' ? `✓ In de vriezer om ${hhmm(t)}` : '✓ Genoteerd als gebruikt', () => { state.notes[id] = { ...old, upd: newer(state.notes[id]) }; commit(); });
+}
+/* Verkeerd getikt: één stap terug (gebruikt → waar het stond, vriezer → koelkast, koelkast → kamertemperatuur, samengevoegd → weer losse flesjes)
+   of het flesje van de lijst halen. Allebei met "Ongedaan maken". */
+const mkParts = x => (x.pool ? mkAll().filter(y => y.loc === 'samen' && y.into === x.id) : []);
+const mkCanBack = x => x.loc === 'op' || x.loc === 'weg' || x.loc === 'vries' || (x.loc === 'koel' && (x.pool ? mkParts(x).length > 0 : !!x.koelAt && x.koelAt !== x.at));
+function mkBack(id) {
+  const x = state.notes[id]; if (!x || !mkCanBack(x)) return; const old = { ...x }, parts = mkParts(x).map(y => ({ ...y }));
+  if (x.loc === 'koel' && x.pool) {
+    for (const y of parts) state.notes[y.id] = { ...y, loc: 'koel', into: null, upd: newer(y) };
+    state.notes[id] = { ...x, del: true, upd: newer(x) }; commit();
+    toast(`↩ Samenvoegen teruggedraaid: weer ${parts.length} flesjes in de koelkast`, () => { for (const y of parts) state.notes[y.id] = { ...y, upd: newer(state.notes[y.id]) }; state.notes[id] = { ...old, upd: newer(state.notes[id]) }; commit(); });
+    return;
+  }
+  const loc = x.loc === 'koel' ? 'kamer' : x.loc === 'vries' ? (x.koelAt ? 'koel' : 'kamer') : x.vriesAt ? 'vries' : x.koelAt ? 'koel' : 'kamer';
+  state.notes[id] = { ...x, loc, endAt: null, ...(x.loc === 'koel' ? { koelAt: null } : x.loc === 'vries' ? { vriesAt: null } : {}), upd: newer(x) }; commit();
+  toast(`↩ Teruggezet: ${MK_LOC[loc].toLowerCase()}`, () => { state.notes[id] = { ...old, upd: newer(state.notes[id]) }; commit(); });
+}
+function mkRemove(id) {
+  const x = state.notes[id]; if (!x) return;
+  state.notes[id] = { ...x, del: true, upd: newer(x) }; commit();
+  toast('🗑 Flesje van de lijst gehaald', () => { state.notes[id] = { ...state.notes[id], del: false, upd: newer(state.notes[id]) }; commit(); });
 }
 function mkPool() {
   const fr = mkAt('koel'); if (fr.length < 2) return;
@@ -4631,6 +4702,84 @@ async function copyKolf() {
   catch { prompt('Kopieer het overzicht:', txt); }
 }
 
+/* ───────── Start op gebruik ─────────
+   Start laat de onderdelen zien in de volgorde waarin jullie ze gebruiken: geteld over de laatste drie weken, uit de gedeelde lijst zelf.
+   Groot (met de snelle knoppen) staan: wat nu aan de beurt is, de drie meest gebruikte en wat is vastgezet. De rest staat er klein onder,
+   zodat alles op één scherm te vinden is. checks.startcfg = { pin: [vastgezet], off: [niet op Start] }, gedeeld. */
+const ST_DAYS = 21, ST_DEF = ['zorg', 'kolf', 'med', 'bv', 'lu', 'log', 'melk', 'uk', 'foto', 'goweg', 'week'];
+const ST_NAME = { zorg: ['🧸', 'Verzorgen'], kolf: ['🍼', 'Kolflijst'], med: ['💊', 'Medicatie'], bv: ['🤱', 'Voeding'], lu: ['🧷', 'Luiers'], melk: ['🥛', 'Moedermelk bewaren'],
+  uk: ['♨️', 'Uitkoken'], log: ['📓', 'Logboek'], foto: ['📷', 'Foto\'s'], week: ['📤', 'Weekoverzicht'], goweg: ['🎒', 'Ik ga weg'] };
+const startCfg = () => { const r = state.checks.startcfg; return r && !r.del ? { pin: (r.pin || []).filter(k => ST_NAME[k]), off: (r.off || []).filter(k => ST_NAME[k]) } : { pin: ['melk'], off: [] }; };
+function startUse() {
+  const since = now() - ST_DAYS * 864e5, u = Object.fromEntries(ST_DEF.map(k => [k, 0]));
+  const by = { [KOLF]: 'kolf', [MEDLOG]: 'med', [BV]: 'bv', [LU]: 'lu', [MK]: 'melk', [UKLOG]: 'uk', [LOG]: 'log', [FOTO]: 'foto' };
+  const rec = live('notes').filter(n => by[n.sit] && n.at >= since), care = n => [LU, BV, LOG, MEDLOG].includes(n.sit), same = {};
+  for (const n of rec) if (care(n)) (same[n.at] = same[n.at] || new Set()).add(n.sit);
+  // Verzorgen legt meerdere regels vast op hetzelfde tijdstip: die tellen samen als één keer Verzorgen, niet als los gebruik.
+  const zorg = new Set();
+  for (const n of rec) { if (n.via === 'zorg' || (care(n) && same[n.at].size > 1)) zorg.add(n.at); else u[by[n.sit]]++; }
+  u.zorg = zorg.size;
+  const days = new Set();
+  for (const c of Object.values(state.checks)) if (c && c.done && c.upd >= since && c.id && c.id.includes(':')) { const st = state.sits[c.id.split(':')[0]]; if (st && !st.del && !st.fase) days.add(new Date(c.upd).toDateString()); }
+  u.goweg = days.size;
+  return u;
+}
+const startRank = u => [...ST_DEF].sort((a, b) => u[b] - u[a] || ST_DEF.indexOf(a) - ST_DEF.indexOf(b));
+function startTilesHTML() {
+  const T = {}, u = startUse(), cfg = startCfg();
+  T.zorg = { act: 'zorg', line: 'luier, voeding en medicijn in één keer vastleggen' };
+  { const l = goSits()[0], t = l ? sitLastUse(l.id) : 0;
+    T.goweg = { act: 'goweg', line: t ? `paklijst afvinken · laatst: ${esc(l.naam)}, ${fmtDate(t)}` : 'kies een paklijst en vink af wat mee moet' }; }
+  { const k = kolfStats(), nx = nextPump();
+    T.kolf = { act: 'kolf', due: !!ktimer(), title: `Kolflijst${ktimer() ? ` · ⏱ ${tPaused(ktimer()) ? '⏸ ' : ''}<span data-ktimer="1">${tClock(ktimer())}</span>` : ''}`,
+      line: `${k.last ? `vandaag ${k.n >= kolfPlan().goal ? k.n + '× (minimum gehaald ✓)' : k.n + ' van ' + kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${nx ? '<br>volgende: ' + nextTxt(nx) : ''}`,
+      extra: `<div class="tileact"><button class="btn pow" data-act="kolfadd">＋ Kolfsessie noteren</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="kolf" aria-label="Kolfsessie inspreken">🎤</button>' : ''}</div>` }; }
+  { const ms = meds().map(m => ({ m, i: medInfo(m) })), due = ms.filter(x => x.i.due && x.m.remind !== false), nx = ms.filter(x => x.i.next != null && !x.i.due).sort((a, b) => a.i.next - b.i.next)[0];
+    const act = ms.filter(x => x.i.due || (medMode(x.m) === 'every' && !medLogs(x.m.id).length));
+    T.med = { act: 'med', due: !!due.length,
+      line: !ms.length ? 'houd bij wat je inneemt, met een seintje' : due.length ? due.map(x => esc(x.m.name)).join(', ') + ': nu aan de beurt' : nx ? `${esc(nx.m.name)}: ${medNextTxt(nx.i)}` : `${ms.length} ${ms.length === 1 ? 'medicijn' : 'medicijnen'} ingesteld`,
+      extra: act.length ? `<div class="tileact">${act.map(x => `<button class="btn pow" data-act="medtake" data-id="${esc(x.m.id)}">✓ ${esc(x.m.name)} genomen</button>`).join('')}</div>` : '', force: !!act.length }; }
+  { const l = bvLogs(), tk = kShift(0), td = l.filter(x => kAuto(x.at) === tk), fd = feedSum(td), ml = fd.tot;
+    T.bv = { act: 'bv', line: td.length ? `vandaag ${ml} ml in ${td.length} keer${fd.mixed ? ' (' + feedParts(fd.b, fd.f, fd.so) + ')' : ''}${feedPlan() && fpDay(feedPlan()) ? ' · plan ' + fpDay(feedPlan()) + ' ml' : ''} · laatst ${whenTxt(l[0].at)}` : l.length ? `laatst ${bvTxt(l[0])} · ${whenTxt(l[0].at)}` : 'noteer wat hij drinkt: aan de borst, fles of sonde',
+      extra: '<div class="tileact"><button class="btn" data-act="bvadd">＋ Noteren</button></div>' }; }
+  { const l = luLogs(), tk = kShift(0), d = luDay(l.filter(x => kAuto(x.at) === tk));
+    T.lu = { act: 'lu', line: d.n ? `vandaag ${d.n} · plas ${d.plas} · poep ${d.poep} · laatst ${whenTxt(l[0].at)}` : l.length ? `laatst ${luTxt(l[0]).toLowerCase()} · ${whenTxt(l[0].at)}` : 'tel de natte luiers en de poepluiers per dag',
+      extra: `<div class="tileact lubtns">${luBtns()}</div>` }; }
+  { const room = mkAt('kamer'), fr = mkAt('koel'), fz = mkAt('vries'), o = room[0], st = room.map(mkState).sort().pop() || '';
+    T.melk = { act: 'melk', due: !!st, line: [o ? `kamertemperatuur sinds ${hhmm(o.at)}: ${mkRoomTxt(o)}${room.length > 1 ? ` (+${room.length - 1})` : ''}` : '', fr.length ? `koelkast ${fr.length}` : '', fz.length ? `vriezer ${fz.length}` : ''].filter(Boolean).join(' · ') || 'noteer wanneer een flesje is neergezet en waar het staat',
+      extra: '<div class="tileact"><button class="btn" data-act="mknew">＋ Nieuw flesje</button></div>' }; }
+  { const i = ukInfo(), td = ukItems().filter(x => x.todo);
+    T.uk = { act: 'uk', due: !!i.due, line: i.due ? `herinnering van ${hhmm(i.due)}: nog doen` : [i.last ? 'laatst ' + whenTxt(i.last.at) : '', i.next ? 'herinnering ' + whenTxt(i.next) : '', td.length ? td.length + (td.length === 1 ? ' ding wacht' : ' dingen wachten') : ''].filter(Boolean).join(' · ') || 'wat moet er uitgekookt, en wanneer was de laatste keer',
+      extra: i.due || td.length ? '<div class="tileact"><button class="btn pow" data-act="ukdone">✓ Uitgekookt</button></div>' : '' }; }
+  { const es = logEntries(), w = es.find(x => x.w), last = es[0];
+    T.log = { act: 'log', line: !es.length ? (measOn('w') ? 'schrijf op wat er gebeurt; metingen komen in een grafiek' : 'schrijf op wat er gebeurt') : (w && measOn('w') ? 'laatste gewicht ' + fmtG(w.w) + (() => { const pw = es.filter(x => x.w)[1]; return pw ? ', ' + pctTxt(w.w, pw.w) + ' sinds ' + dnum(pw.at) : ' (' + dnum(w.at) + ')'; })() + ' · ' : '') + es.length + (es.length === 1 ? ' notitie' : ' notities') + ' · laatst ' + whenTxt(last.at),
+      extra: `<div class="tileact"><button class="btn" data-act="logadd">✍️ Schrijven</button>${MEAS.some(m => measOn(m[0])) ? `<button class="btn" data-act="logweigh">⚖️ ${measOn('w') ? 'Gewicht' : 'Meting'}</button>` : ''}</div>` }; }
+  { const fs = fotos();
+    T.foto = { act: 'foto', line: fs.length ? fs.length + (fs.length === 1 ? ' foto' : ' foto\'s') + ' · laatste ' + whenTxt(fs[0].at) + (fotoPending().length ? ' · ⏳ ' + fotoPending().length + ' nog niet gedeeld' : '') : 'los, als collage of bij een logmoment' }; }
+  T.week = { act: 'week', line: 'zeven dagen op een rij, om te delen' };
+  const ids = startRank(u).filter(k => !cfg.off.includes(k) || T[k].due || T[k].force), top = ids.slice(0, 3);
+  const big = ids.filter(k => T[k].due || T[k].force || top.includes(k) || cfg.pin.includes(k)).sort((a, b) => (T[b].due ? 1 : 0) - (T[a].due ? 1 : 0)), small = ids.filter(k => !big.includes(k));
+  const wide = k => `<button class="tile wide${T[k].due ? ' duetile' : ''}${k === 'zorg' ? ' zorgtile' : ''}" data-act="${T[k].act}" data-st="${k}"><span class="em">${ST_NAME[k][0]}</span><span class="tw"><b>${T[k].title || ST_NAME[k][1]}</b><small>${T[k].line}</small></span><span class="plus">›</span></button>${T[k].extra || ''}`;
+  const mini = k => `<button class="tile mini" data-act="${T[k].act}" data-st="${k}"><span class="em">${ST_NAME[k][0]}</span><b>${ST_NAME[k][1]}</b><small>${T[k].line}</small></button>`;
+  return big.map(wide).join('') + (small.length ? `<h3 class="pkh tilesub">${big.length ? 'Minder vaak gebruikt' : 'Alles'}</h3>` + small.map(mini).join('') : '');
+}
+function openStartCfg() {
+  const u = startUse(), cfg = startCfg(), top = startRank(u).filter(k => !cfg.off.includes(k)).slice(0, 3);
+  $('#dlg').innerHTML = `<form id="startForm"><h3>✏️ Start indelen</h3>
+    <p class="hint">Start zet bovenaan wat jullie de laatste drie weken het meest hebben gebruikt. De drie meest gebruikte staan groot, met hun snelle knoppen. Wat je vastzet blijft ook groot staan, ook als je het nog weinig gebruikt. Dit geldt voor jullie allebei.</p>
+    ${startRank(u).map(k => `<div class="strow"><span class="em">${ST_NAME[k][0]}</span><span class="gb"><b>${ST_NAME[k][1]}</b><small>${u[k] ? u[k] + '× in drie weken' : 'nog niet gebruikt'}${top.includes(k) ? ' · staat groot' : ''}</small></span>
+      <label class="stck"><input type="checkbox" name="pin" value="${k}" ${cfg.pin.includes(k) ? 'checked' : ''}><span>⭐ Vast</span></label>
+      <label class="stck"><input type="checkbox" name="on" value="${k}" ${cfg.off.includes(k) ? '' : 'checked'}><span>Tonen</span></label></div>`).join('')}
+    <p class="hint">Wat je niet toont, vind je nog wel onder Meer. Iets wat nu aan de beurt is (een medicijn, de timer, een flesje bij de grens) komt altijd bovenaan.</p>
+    <div class="actions"><button type="button" class="btn" data-act="closedlg">Annuleren</button><button class="btn pow" type="submit">Opslaan</button></div></form>`;
+  showDlg();
+}
+function saveStartCfg(d) {
+  const on = d.getAll('on'), r = state.checks.startcfg;
+  state.checks.startcfg = { id: 'startcfg', pin: d.getAll('pin').filter(k => ST_NAME[k]), off: ST_DEF.filter(k => !on.includes(k)), del: false, upd: r ? newer(r) : now() };
+  commit();
+}
+
 function renderNu() {
   const el = $('#nuBody');
   if (ui.fase === 'kolf') { el.innerHTML = kolfHTML(); return; }
@@ -4666,41 +4815,14 @@ function renderNu() {
     ${ai ? '' : '<button class="btn addrow bornbtn" data-act="born">👶 De baby is geboren</button>'}
     ${ai ? '<h3 class="pkh todayh">Vandaag</h3>' : ''}
     <div class="tiles">
-      ${ai ? '<button class="tile wide zorgtile" data-act="zorg"><span class="em">🧸</span><span class="tw"><b>Verzorgen</b><small>luier, voeding en medicijn in één keer vastleggen</small></span><span class="plus">›</span></button>' : ''}
-      ${ai ? (() => { const l = goSits()[0], t = l ? sitLastUse(l.id) : 0;
-        return `<button class="tile wide" data-act="goweg"><span class="em">🎒</span><span class="tw"><b>Ik ga weg</b><small>${t ? `paklijst afvinken · laatst: ${esc(l.naam)}, ${fmtDate(t)}` : 'kies een paklijst en vink af wat mee moet'}</small></span><span class="plus">›</span></button>`; })() : ''}
-      ${ai ? (() => { const k = kolfStats(); return `<button class="tile wide${ktimer() ? ' duetile' : ''}" data-act="kolf"><span class="em">🍼</span><span class="tw"><b>Kolflijst${ktimer() ? ` · ⏱ ${tPaused(ktimer()) ? '⏸ ' : ''}<span data-ktimer="1">${tClock(ktimer())}</span>` : ''}</b>
-        <small>${k.last ? `vandaag ${k.n >= kolfPlan().goal ? k.n + '× (minimum gehaald ✓)' : k.n + ' van ' + kolfPlan().goal} · ${k.ml} ml · laatste ${hhmm(k.last.at)}` : 'noteer hoeveel je kolft, per keer'}${(() => { const nx = nextPump(); return nx ? '<br>volgende: ' + nextTxt(nx) : ''; })()}</small></span><span class="plus">›</span></button>
-        <div class="tileact"><button class="btn pow" data-act="kolfadd">＋ Kolfsessie noteren</button>${SR ? '<button class="btn micgo" data-act="micgo" data-v="kolf" aria-label="Kolfsessie inspreken">🎤</button>' : ''}</div>`; })() : ''}
-      ${ai ? (() => { const ms = meds().map(m => ({ m, i: medInfo(m) })), due = ms.filter(x => x.i.due && x.m.remind !== false), nx = ms.filter(x => x.i.next != null && !x.i.due).sort((a, b) => a.i.next - b.i.next)[0];
-        const line = !ms.length ? 'houd bij wat je inneemt, met een seintje' : due.length ? due.map(x => esc(x.m.name)).join(', ') + ': nu aan de beurt' : nx ? `${esc(nx.m.name)}: ${medNextTxt(nx.i)}` : `${ms.length} ${ms.length === 1 ? 'medicijn' : 'medicijnen'} ingesteld`;
-        return `<button class="tile wide${due.length ? ' duetile' : ''}" data-act="med"><span class="em">💊</span><span class="tw"><b>Medicatie</b><small>${line}</small></span><span class="plus">›</span></button>
-        ${(() => { const act = ms.filter(x => x.i.due || (medMode(x.m) === 'every' && !medLogs(x.m.id).length)); return act.length ? `<div class="tileact">${act.map(x => `<button class="btn pow" data-act="medtake" data-id="${esc(x.m.id)}">✓ ${esc(x.m.name)} genomen</button>`).join('')}</div>` : ''; })()}`; })() : ''}
-      ${ai ? (() => { const l = bvLogs(), tk = kShift(0), td = l.filter(x => kAuto(x.at) === tk), fd = feedSum(td), ml = fd.tot;
-        return `<button class="tile wide" data-act="bv"><span class="em">🤱</span><span class="tw"><b>Voeding</b><small>${td.length ? `vandaag ${ml} ml in ${td.length} keer${fd.mixed ? ' (' + feedParts(fd.b, fd.f, fd.so) + ')' : ''}${feedPlan() && fpDay(feedPlan()) ? ' · plan ' + fpDay(feedPlan()) + ' ml' : ''} · laatst ${whenTxt(l[0].at)}` : l.length ? `laatst ${bvTxt(l[0])} · ${whenTxt(l[0].at)}` : 'noteer wat hij drinkt: aan de borst, fles of sonde'}</small></span><span class="plus">›</span></button>
-        <div class="tileact"><button class="btn" data-act="bvadd">＋ Noteren</button></div>`; })() : ''}
-      ${ai ? (() => { const l = luLogs(), tk = kShift(0), d = luDay(l.filter(x => kAuto(x.at) === tk));
-        return `<button class="tile wide" data-act="lu"><span class="em">🧷</span><span class="tw"><b>Luiers</b><small>${d.n ? `vandaag ${d.n} · plas ${d.plas} · poep ${d.poep} · laatst ${whenTxt(l[0].at)}` : l.length ? `laatst ${luTxt(l[0]).toLowerCase()} · ${whenTxt(l[0].at)}` : 'tel de natte luiers en de poepluiers per dag'}</small></span><span class="plus">›</span></button>
-        <div class="tileact lubtns">${luBtns()}</div>`; })() : ''}
-      ${ai ? (() => { const room = mkAt('kamer'), fr = mkAt('koel'), fz = mkAt('vries'), o = room[0], st = room.map(mkState).sort().pop() || '';
-        const line = [o ? `kamertemperatuur sinds ${hhmm(o.at)}: ${mkRoomTxt(o)}${room.length > 1 ? ` (+${room.length - 1})` : ''}` : '', fr.length ? `koelkast ${fr.length}` : '', fz.length ? `vriezer ${fz.length}` : ''].filter(Boolean).join(' · ') || 'noteer wanneer een flesje is neergezet en waar het staat';
-        return `<button class="tile wide${st ? ' duetile' : ''}" data-act="melk"><span class="em">🥛</span><span class="tw"><b>Moedermelk bewaren</b><small>${line}</small></span><span class="plus">›</span></button>
-        <div class="tileact"><button class="btn" data-act="mknew">＋ Nieuw flesje</button></div>`; })() : ''}
-      ${ai ? (() => { const i = ukInfo(), td = ukItems().filter(x => x.todo);
-        const line = i.due ? `herinnering van ${hhmm(i.due)}: nog doen` : [i.last ? 'laatst ' + whenTxt(i.last.at) : '', i.next ? 'herinnering ' + whenTxt(i.next) : '', td.length ? td.length + (td.length === 1 ? ' ding wacht' : ' dingen wachten') : ''].filter(Boolean).join(' · ') || 'wat moet er uitgekookt, en wanneer was de laatste keer';
-        return `<button class="tile wide${i.due ? ' duetile' : ''}" data-act="uk"><span class="em">♨️</span><span class="tw"><b>Uitkoken</b><small>${line}</small></span><span class="plus">›</span></button>
-        ${i.due || td.length ? '<div class="tileact"><button class="btn pow" data-act="ukdone">✓ Uitgekookt</button></div>' : ''}`; })() : ''}
-      ${ai ? (() => { const es = logEntries(), w = es.find(x => x.w), last = es[0];
-        return `<button class="tile wide" data-act="log"><span class="em">📓</span><span class="tw"><b>Logboek</b><small>${!es.length ? (measOn('w') ? 'schrijf op wat er gebeurt; metingen komen in een grafiek' : 'schrijf op wat er gebeurt') : (w && measOn('w') ? 'laatste gewicht ' + fmtG(w.w) + (() => { const pw = es.filter(x => x.w)[1]; return pw ? ', ' + pctTxt(w.w, pw.w) + ' sinds ' + dnum(pw.at) : ' (' + dnum(w.at) + ')'; })() + ' · ' : '') + es.length + (es.length === 1 ? ' notitie' : ' notities') + ' · laatst ' + whenTxt(last.at)}</small></span><span class="plus">›</span></button>
-        <div class="tileact"><button class="btn" data-act="logadd">✍️ Schrijven</button>${MEAS.some(m => measOn(m[0])) ? `<button class="btn" data-act="logweigh">⚖️ ${measOn('w') ? 'Gewicht' : 'Meting'}</button>` : ''}</div>`; })() : ''}
-      ${ai ? (() => { const fs = fotos(); return `<button class="tile wide" data-act="foto"><span class="em">📷</span><span class="tw"><b>Foto's</b><small>${fs.length ? fs.length + (fs.length === 1 ? ' foto' : ' foto\'s') + ' · laatste ' + whenTxt(fs[0].at) + (fotoPending().length ? ' · ⏳ ' + fotoPending().length + ' nog niet gedeeld' : '') : 'los, als collage of bij een logmoment'}</small></span><span class="plus">›</span></button>`; })() : ''}
-      ${ai ? '<button class="tile wide" data-act="week"><span class="em">📤</span><span class="tw"><b>Weekoverzicht</b><small>zeven dagen op een rij, om te delen</small></span><span class="plus">›</span></button>' : ''}
+      ${ai ? startTilesHTML() : ''}
       <button class="tile" data-act="gobuy"><span class="em">🛒</span><b>${s.todo.length} nog nodig</b>
         <small>${need.length ? `waarvan ${need.length} must-have${need.length === 1 ? '' : 's'}` : 'alle must-haves zijn binnen 🎉'}</small>
         <span class="bar"><i style="width:${s.pct}%"></i></span></button>
       ${bag ? `<button class="tile" data-act="sit" data-v="${bagId}"><span class="em">${neoOn ? '👜' : '🏥'}</span><b>${neoOn ? 'Mee naar het ziekenhuis' : 'Ziekenhuistas'}</b>
         <small>${bag.done}/${bag.total} ${neoOn ? 'gepakt voor vandaag' : 'ingepakt'}</small><span class="bar"><i style="width:${pctOf(bag.done, bag.total)}%"></i></span></button>`
         : `<button class="tile" data-act="tab" data-v="sits"><span class="em">🎒</span><b>Paklijsten</b><small>wat moet er mee?</small></button>`}
+      ${ai ? '<button class="btn addrow stcfgbtn" data-act="startcfg">✏️ Start indelen</button>' : ''}
     </div>
     ${feat ? `<h3 class="pkh">📍 Jullie stap nu</h3><div class="phases">${phaseCard(feat, 3)}</div>` : ''}
     ${need.length ? `<h3 class="pkh">${home ? (isHome() ? '🏠 Nog in huis halen' : '🏠 Nog in huis halen voor de thuiskomst') : '🔥 Deze must-haves ontbreken nog'}</h3>${need.slice(0, 3).map(itemHTML).join('')}
@@ -5102,17 +5224,14 @@ const mrow = (v, e, t, s) => `<button class="mrow" data-act="nav" data-v="${v}">
 function meerHTML() {
   return `<h2 class="sithead"><span>☰</span> Alles op een rij</h2>
     <p class="subhead">Hier vind je elk onderdeel van de app. Wat je elke dag gebruikt staat ook in de balk onderaan.</p>
-    <h3 class="pkh">Elke dag</h3>
-    ${born() ? mrow('zorg', '🧸', 'Verzorgen', 'luier, voeding en medicijn in één keer') : ''}
-    ${mrow('kolf', '🍼', 'Kolflijst', 'noteren, timer, dagritme en grafiek')}
-    ${mrow('bv', '🤱', 'Voeding', 'aan de borst, fles en sonde, per keer')}
-    ${mrow('lu', '🧷', 'Luiers', 'plas en poep per dag tellen')}
-    ${mrow('med', '💊', 'Medicatie', 'innames afvinken en herinneringen')}
-    ${mrow('melk', '🥛', 'Moedermelk bewaren', 'kamertemperatuur, koelkast en vriezer, met een seintje')}
-    ${mrow('uk', '♨️', 'Uitkoken', 'wat, wanneer voor het laatst en een herinnering')}
-    ${mrow('log', '📓', 'Logboek', 'notities, metingen, exporteren')}
-    ${mrow('foto', '📷', 'Foto\'s', 'los, als collage of bij een notitie')}
-    ${mrow('week', '📤', 'Weekoverzicht', 'zeven dagen op een rij, om te delen')}
+    <h3 class="pkh">Elke dag <small>· meest gebruikt bovenaan</small></h3>
+    ${(() => { const R = { zorg: born() ? mrow('zorg', '🧸', 'Verzorgen', 'luier, voeding en medicijn in één keer') : '', kolf: mrow('kolf', '🍼', 'Kolflijst', 'noteren, timer, dagritme en grafiek'),
+      bv: mrow('bv', '🤱', 'Voeding', 'aan de borst, fles en sonde, per keer'), lu: mrow('lu', '🧷', 'Luiers', 'plas en poep per dag tellen'), med: mrow('med', '💊', 'Medicatie', 'innames afvinken en herinneringen'),
+      melk: mrow('melk', '🥛', 'Moedermelk bewaren', 'kamertemperatuur, koelkast en vriezer, met een seintje'), uk: mrow('uk', '♨️', 'Uitkoken', 'wat, wanneer voor het laatst en een herinnering'),
+      log: mrow('log', '📓', 'Logboek', 'notities, metingen, exporteren'), foto: mrow('foto', '📷', 'Foto\'s', 'los, als collage of bij een notitie'), week: mrow('week', '📤', 'Weekoverzicht', 'zeven dagen op een rij, om te delen'),
+      goweg: born() ? '<button class="mrow" data-act="goweg"><span class="em">🎒</span><span class="tw"><b>Ik ga weg</b><small>een paklijst openen en afvinken</small></span><span class="plus">›</span></button>' : '' };
+      return startRank(startUse()).map(k => R[k]).join(''); })()}
+    ${born() ? '<button class="btn addrow" data-act="startcfg">✏️ Start indelen</button>' : ''}
     <h3 class="pkh">Regelen en spullen</h3>
     ${mrow('home', '🧭', 'Start: wat nu?', 'de stappen van deze periode en het overzicht')}
     ${mrow('lijst', '📦', 'Kopen', 'wat er nog moet komen')}
@@ -5385,7 +5504,7 @@ function saveTip(f) {
 function tipToList(id) {
   const t = state.tips[id]; if (!t) return;
   const name = t.item || t.title;
-  if (activeItems().some(i => i.name.toLowerCase() === name.toLowerCase())) { toast('Staat al op je lijst 👍'); return; }
+  if (shopItems().some(i => i.name.toLowerCase() === name.toLowerCase())) { toast('Staat al op je lijst 👍'); return; }
   upsertItem({ id: uid(), name, cat: t.cat, status: 'nodig', prio: 'handig', qty: 1, price: null, note: '', url: '', sit: [], addedBy: me()?.ini, addedAt: now() });
   toast(`“${name}” staat nu op je lijst`);
 }
@@ -5512,6 +5631,8 @@ document.addEventListener('click', e => {
     case 'mkvries': mkMove(id, 'vries'); break;
     case 'mkop': mkMove(id, 'op'); break;
     case 'mkpool': mkPool(); break;
+    case 'mkback': mkBack(id); break;
+    case 'mkrm': mkRemove(id); break;
     case 'mkcfg': openMkCfg(); break;
     case 'mkdel': { const kid = el.closest('form').dataset.id, x = state.notes[kid]; if (x && confirm('Dit flesje verwijderen uit de lijst?')) { state.notes[kid] = { ...x, del: true, upd: newer(x) }; $('#dlg').close(); commit(); } break; }
     case 'lu': go({ tab: 'nu', fase: 'lu' }); break;
@@ -5615,6 +5736,7 @@ document.addEventListener('click', e => {
     case 'editsit': openSit(ui.sit); break;
     case 'addsit': openSit(); break;
     case 'goweg': openGo(); break;
+    case 'startcfg': openStartCfg(); break;
     case 'gosopen': afterDlg(() => go({ tab: 'sits', sit: v })); break;
     case 'gosfresh': afterDlg(() => goFresh(v)); break;
     case 'gosnew': openSit(); break; // zelfde venster, andere inhoud
@@ -5637,6 +5759,7 @@ $('#dlg').addEventListener('submit', e => {
   const f = e.target, d = new FormData(f);
   if (f.id === 'exportForm') { openReport({ from: d.get('from') || '', to: d.get('to') || '', notes: !!d.get('notes'), charts: !!d.get('charts'), names: !!d.get('names'), fotos: !!d.get('fotos') }); }
   else if (f.id === 'logForm') { if (saveLog(f, d)) { $('#dlg').close(); commit(); toast('Opgeslagen in het logboek'); } }
+  else if (f.id === 'startForm') { saveStartCfg(d); $('#dlg').close(); toast('✓ Start is opnieuw ingedeeld'); }
   else if (f.id === 'mkNewForm') { if (saveMkNew(f, d)) $('#dlg').close(); }
   else if (f.id === 'mkForm') { if (saveMk(f, d)) { $('#dlg').close(); toast('Aangepast'); } }
   else if (f.id === 'mkCfgForm') { if (saveMkCfg(f, d)) { $('#dlg').close(); toast(mkLim() ? `✓ Grens ${mkLimTxt()}${melkSeinOn() ? ', seintje aan op dit toestel' : ', seintje uit op dit toestel'}` : 'Geen grens: de app noteert alleen de tijden'); } }
@@ -5684,6 +5807,11 @@ document.addEventListener('submit', e => {
     const inp = e.target.querySelector('input'), text = inp.value.trim(); if (!text) return;
     const id = uid(); state.notes[id] = { id, sit: cur(), text, kind: 'todo', upd: now(), addedBy: me()?.ini, addedAt: now() };
     inp.value = ''; commit();
+  } else if (e.target.id === 'packForm') {
+    e.preventDefault();
+    const inp = e.target.querySelector('input'), name = inp.value.trim(); if (!name) return;
+    inp.value = ''; packAdd(cur(), name);
+    requestAnimationFrame(() => { const n = $('#packIn'); if (n) n.focus({ preventScroll: true }); });
   }
 });
 $('#search').addEventListener('input', e => { ui.q = e.target.value; resetListOpen(); renderList(); });
@@ -5759,7 +5887,7 @@ window.addEventListener('online', () => sync(true));
 window.addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== code) { LS.set('bp:code', c); location.reload(); } });
 // Elke 10 seconden (gratis KV: 100.000 leesacties per dag voor je hele Cloudflare-account, dus niet te vaak)
 setInterval(() => { if (document.visibilityState === 'visible') sync(false); }, 10000);
-window.BabyApp = { notifGoto, melkTick, mkAlerts, feedPlan, fpDay, zorgMedList, isHome, setHome, weekText, luLogs, luAdd, measOn, setMeas, bvLogs, medInfo, meds, seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
+window.BabyApp = { startUse, startCfg, guessCat, notifGoto, melkTick, mkAlerts, feedPlan, fpDay, zorgMedList, isHome, setHome, weekText, luLogs, luAdd, measOn, setMeas, bvLogs, medInfo, meds, seasonOf, seasonNow, applyTheme, ukInfo, ukTick, planICS, kolfTick, medTick, medICS, parseLog, parseKolfSpeech, spokenPunct, mergeSpeech, pushItems, reportText, reportFile, timerTick, toast, renderNu }; // voor de geautomatiseerde tests
 setInterval(() => { if (document.visibilityState === 'visible') { kolfTick(); medTick(); ukTick(); melkTick(); } }, 30000);
 fotoGC().then(() => setTimeout(() => fotoUpload(), 2500));
 if (pushMine()) pushCfg();
